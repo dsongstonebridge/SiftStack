@@ -90,13 +90,13 @@ Foreclosure row (living owner, contact is the owner, mailing falls back to the p
 
 | Column | Value |
 |--------|-------|
-| property_street | 123 Oak Ridge Dr |
+| property_street | 123 Example Ridge Dr |
 | property_city | Knoxville |
 | property_state | TN |
 | property_zip | 37918 |
 | owner_first_name | John |
 | owner_last_name | Sample |
-| mailing_street | 123 Oak Ridge Dr |
+| mailing_street | 123 Example Ridge Dr |
 | mailing_city | Knoxville |
 | mailing_state | TN |
 | mailing_zip | 37918 |
@@ -114,7 +114,7 @@ Probate row (deceased owner, contact is the Personal Representative at the PR ma
 | property_zip | (blank) |
 | owner_first_name | Mary |
 | owner_last_name | Example |
-| mailing_street | 456 Birchwood Ln (the PR's address, where creditors send claims) |
+| mailing_street | 456 Sample Birch Ln (the PR's address, where creditors send claims) |
 | mailing_city | Knoxville |
 | mailing_state | TN |
 | mailing_zip | 37919 |

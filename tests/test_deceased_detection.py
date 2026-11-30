@@ -40,7 +40,7 @@ def test_trustee_business_false_positive():
     assert detect_deceased_indicator("FIRST TENNESSEE BANK TRUSTEE") == ""
     assert detect_deceased_indicator("ABC HOLDINGS LLC TRUSTEE") == ""
     assert detect_deceased_indicator("REAL ESTATE DEVELOPMENT CORP TRUSTEE") == ""
-    assert detect_deceased_indicator("EASTSIDE REAL ESTATE AND DEVELOPMENT GROUP LLC") == ""
+    assert detect_deceased_indicator("EXAMPLE REAL ESTATE AND DEVELOPMENT GROUP LLC") == ""
 
 
 def test_no_indicator():
@@ -65,13 +65,13 @@ def test_priority_order():
     assert detect_deceased_indicator("DOE % SMITH ET AL") == "care_of"
 
 
-def test_real_data_examples():
-    """Real owner names from Knox County tax API."""
-    assert detect_deceased_indicator("HALL BRENDA J (LIFE EST)") == "life_estate"
-    assert detect_deceased_indicator("YOUNG CHARLES E SR (LIFE EST)") == "life_estate"
-    assert detect_deceased_indicator("BLALOCK GARY W % BLALOCK MISTY D") == "care_of"
-    assert detect_deceased_indicator("MCGHEE JAMES M ET AL") == "et_al"
-    assert detect_deceased_indicator("EASTSIDE REAL ESTATE AND DEVELOPMENT GROUP LLC") == ""
+def test_tax_roll_examples():
+    """Owner-name shapes from the Knox County tax API (names fictional)."""
+    assert detect_deceased_indicator("HALSTEAD NORMA J (LIFE EST)") == "life_estate"
+    assert detect_deceased_indicator("YANCEY HOMER E SR (LIFE EST)") == "life_estate"
+    assert detect_deceased_indicator("PEMBERTON VAUGHN W % PEMBERTON TAMMY D") == "care_of"
+    assert detect_deceased_indicator("MCFALL CLYDE M ET AL") == "et_al"
+    assert detect_deceased_indicator("EXAMPLE REAL ESTATE AND DEVELOPMENT GROUP LLC") == ""
 
 
 if __name__ == "__main__":

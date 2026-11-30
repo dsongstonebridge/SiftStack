@@ -18,11 +18,11 @@ USAGE
   #
   # 2. First run = SCHEMA DISCOVERY (costs 1 of 100 free searches).
   #    Dumps the raw JSON so we map Enformion's real field names.
-  python src/enformion_heir_test.py --first Sheadrick --last Tillman \
+  python src/enformion_heir_test.py --first Lucius --last Pembrook \
       --city Knoxville --state TN --zip 37909 --raw
 
   # 3. Normal run = ranked heir candidates.
-  python src/enformion_heir_test.py --first Geraldine --last Littlejohn \
+  python src/enformion_heir_test.py --first Geraldine --last Ashcombe \
       --city Knoxville --state TN
 
 COST: 1 Person Search per record. We have ~100 free searches — this script

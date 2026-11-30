@@ -1,7 +1,7 @@
 """Read-only SmrtPhone inbox snapshot - see how the foreclosure MMS threads are doing
 (which homeowners replied, what the list looks like). Loads the saved session, dismisses
 the mic modal, screenshots the inbox, and dumps the visible conversation-list text.
-Sends NOTHING. Safe to run anytime.
+Sends NOTHING. Safe to run anytime. Staff-only: it reads the team's own saved smrtPhone session.
 
   python src/mms_inbox_snapshot.py
 """
@@ -9,14 +9,14 @@ import asyncio
 import sys
 from pathlib import Path
 
-SS = Path(r"c:\Users\Tyrus\OneDrive\SiftStack")
+SS = Path(r"c:\Users\you\OneDrive\SiftStack")
 sys.path.insert(0, str(SS / "src"))
 from playwright.async_api import async_playwright  # noqa: E402
 import datasift_core as dc  # noqa: E402
 
 BASE = "https://phone.smrt.studio"
 STATE = SS / "smrtphone_state.json"
-SHOT = Path(r"c:\Users\Tyrus\OneDrive\Desktop\Deal Room Coaching Call\_api\out\sender\inbox_snapshot.png")
+SHOT = Path(r"c:\Users\you\OneDrive\Desktop\Deal Room Coaching Call\_api\out\sender\inbox_snapshot.png")
 
 
 async def main():

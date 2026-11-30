@@ -2,7 +2,7 @@
 
 The process determines where the data lives. Before you build a pull for any county, you need three facts about that state: how foreclosures move (judicial or nonjudicial), what gets sold at a tax sale (lien, deed, or redeemable deed), and which public-records statute governs your request and its response window. This file is the works-for-any-county reference for all three, plus the edge cases that quietly break a data pull.
 
-Treat every classification and number here as a starting map, not legal advice. State buckets and redemption periods change with legislation, and the 2023 U.S. Supreme Court ruling in Tyler v. Hennepin County has already pushed several states to amend their tax-sale and surplus rules. Verify the current statute and the specific county office before you build a pipeline or quote a window to a seller.
+Treat every classification and number here as a starting map, not legal advice. State buckets and redemption periods change with legislation, and the U.S. Supreme Court's 2023 ruling in Tyler v. Hennepin County has already pushed several states to amend their tax-sale and surplus rules. Verify the current statute and the specific county office before you build a pipeline or quote a window to a seller.
 
 ## Table of Contents
 
@@ -201,7 +201,7 @@ Set your pull cadence to the process, not to a one-size schedule. A daily nonjud
 
 ## Verify Locally (read this before acting)
 
-State bucket assignments and redemption periods are not uniform across published sources, and they change with legislation. The 2023 U.S. Supreme Court ruling in Tyler v. Hennepin County (on surplus equity from tax sales) has already pushed several states to amend their tax-sale and surplus rules. Before you build a pipeline or quote a redemption window to a seller, confirm the current rule against the actual state statute and the specific county tax collector, treasurer, or chancery clerk page. Treat the lists above as a starting map, not as legal advice.
+State bucket assignments and redemption periods are not uniform across published sources, and they change with legislation. The U.S. Supreme Court's 2023 ruling in Tyler v. Hennepin County (on surplus equity from tax sales) has already pushed several states to amend their tax-sale and surplus rules. Before you build a pipeline or quote a redemption window to a seller, confirm the current rule against the actual state statute and the specific county tax collector, treasurer, or chancery clerk page. Treat the lists above as a starting map, not as legal advice.
 
 Foreclosure classifications shift too. A handful of states have judicial-only or nonjudicial-only mandates that move with legislation, and the "either" states can drift toward one path as case law and lender practice evolve. Re-confirm the process type, the security instrument, and the records statute and its response window for any new target state before you commit engineering time to a pull. The foreclosure and tax-sale buckets here are a routing map for where to look, not a substitute for the current statute or county practice.
 

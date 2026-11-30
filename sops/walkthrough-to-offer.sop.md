@@ -6,7 +6,7 @@ This SOP turns walkthrough media for a single property into one Excel workbook w
 
 ## Parameters
 
-- **property_address** (required): Street address of the subject, e.g. "1342 Grainger Ave"
+- **property_address** (required): Street address of the subject, e.g. "1342 Example Ave"
 - **media_folder** (required): Folder holding the walkthrough videos and stills
 - **zip_code** (required): Subject ZIP, used for the comp pull
 - **city** (optional, default: "Knoxville"): Subject city
@@ -116,12 +116,12 @@ Load the saved workbook with the `formulas` package and compute it the way Excel
 
 ## Examples
 
-**1342 Grainger Ave, Knoxville TN 37917 (the worked example).** A 1920 four bed, one bath, 1,332 sf estate property, vacant, probate not yet opened. Two videos totalling 6:14 with no usable narration, reviewed as 187 frames. The county card corrected Zillow. The drawn polygon held 27 sold comps, and the engine's same-bed ARV of $481,000 was rejected because two of its three comps sat on the pocket's premium streets; the size-peer read with the bath gap measured landed at $348,000. Listing remarks on the comps showed preserved original trim, doors and windows, so the scope became a renovation rather than a gut, at $134,680. Result: buyer maximum $108,920, assignment fee $15,000, **offer to seller $93,920**.
+**1342 Example Ave, Knoxville TN 37917 (the worked example).** A 1920 four bed, one bath, 1,332 sf estate property, vacant, probate not yet opened. Two videos totalling 6:14 with no usable narration, reviewed as 187 frames. The county card corrected Zillow. The drawn polygon held 27 sold comps, and the engine's same-bed ARV of $481,000 was rejected because two of its three comps sat on the pocket's premium streets; the size-peer read with the bath gap measured landed at $348,000. Listing remarks on the comps showed preserved original trim, doors and windows, so the scope became a renovation rather than a gut, at $134,680. Result: buyer maximum $108,920, assignment fee $15,000, **offer to seller $93,920**.
 
 ```bash
-python src/post_walkthrough.py --address "1342 Grainger Ave" --city Knoxville --zip 37917     --beds 4 --baths 1 --sqft 1332 --year-built 1920 --months 24     --polygon output/1342_grainger_polygon.json --walkthrough walk_1342_grainger.json     --save-pack output/1342_grainger_pack.json
+python src/post_walkthrough.py --address "1342 Example Ave" --city Knoxville --zip 37917     --beds 4 --baths 1 --sqft 1332 --year-built 1920 --months 24     --polygon output/1342_example_polygon.json --walkthrough walk_1342_example.json     --save-pack output/1342_example_pack.json
 
-python src/offer_sheet.py --pack output/1342_grainger_pack.json     --walk walk_1342_grainger.json --out "1342_Grainger_Ave_Offer.xlsx"
+python src/offer_sheet.py --pack output/1342_example_pack.json     --walk walk_1342_example.json --out "1342_Example_Ave_Offer.xlsx"
 ```
 
 ## Troubleshooting

@@ -67,7 +67,7 @@ A multi-tab Excel workbook (`<County>_<State>_Buyer_Analysis.xlsx`) with these c
 | Column | Description |
 |--------|-------------|
 | ResearchPriority | High (entity needs research) or Low (individual, skip trace directly) |
-| BuyerPurchases6MSum | Number of purchases in last 6 months — the activity indicator |
+| BuyerPurchases6MSum | Purchases in the last 6 months across the buyer's whole region (the same total repeats on each county row), so rank buyers by it but never add it up across counties |
 | County Name / County State | Where this buyer has been purchasing |
 | BuyerFullName | Entity or individual name |
 | EntityType | LLC, TRUST, CORPORATION, ESTATE, INDIVIDUAL, etc. |
@@ -198,7 +198,7 @@ As you research each entity, fill in all decision-maker columns. This is critica
 
 **Successful Research Example:**
 ```
-BuyerFullName: GDP PROPERTIES LLC
+BuyerFullName: SAMPLE RIDGE PROPERTIES LLC
 EntityType: LLC
 → DecisionMaker_FullName: John Smith
 → DecisionMaker_FirstName: John
@@ -209,11 +209,11 @@ EntityType: LLC
 
 **Trust Name Analysis Example:**
 ```
-BuyerFullName: BENNETT REVOCABLE LIVING TRUST
+BuyerFullName: HARLAN REVOCABLE LIVING TRUST
 EntityType: TRUST
-→ DecisionMaker_FullName: [First Name] Bennett
+→ DecisionMaker_FullName: [First Name] Harlan
 → DecisionMaker_FirstName: [First Name]
-→ DecisionMaker_LastName: Bennett
+→ DecisionMaker_LastName: Harlan
 → DecisionMaker_Role: Trustee
 → Verification_Source: Trust naming convention (revocable living trust)
 ```
@@ -258,7 +258,7 @@ import pandas as pd
 df = pd.read_excel('output_file.xlsx', sheet_name='All Records')
 
 # Update records (example)
-mask = df['BuyerFullName'] == 'GDP PROPERTIES LLC'
+mask = df['BuyerFullName'] == 'SAMPLE RIDGE PROPERTIES LLC'
 df.loc[mask, 'DecisionMaker_FullName'] = 'John Smith'
 df.loc[mask, 'DecisionMaker_FirstName'] = 'John'
 df.loc[mask, 'DecisionMaker_LastName'] = 'Smith'

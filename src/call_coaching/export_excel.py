@@ -21,7 +21,7 @@ Sheets:
 USAGE (from SiftStack root, venv python):
   python src/call_coaching/export_excel.py                              # cold_call reports
   python src/call_coaching/export_excel.py --dir output/call_coaching/reports/cold_call_v2 \
-      --caller tinaa --out output/call_coaching/reports/tinaa.xlsx
+      --caller sloane --out output/call_coaching/reports/sloane.xlsx
 """
 from __future__ import annotations
 

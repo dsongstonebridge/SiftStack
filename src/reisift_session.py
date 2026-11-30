@@ -1,15 +1,16 @@
-"""In-process impersonation session for acting on a DataSift account.
+"""In-process impersonation session for acting on a DataSift account. Staff-only: it reads the team's own saved
+login on one workstation; a user connects with their own Open API key instead.
 
-Built for the ty+1 staging build-out: the only live credential is the ty+2
-staff JWT in the Deal Room _api auth store, and ty+1's own token is expired.
+Built for the staging-account staging build-out: the only live credential is the prod-account
+staff JWT in the Deal Room _api auth store, and staging-account's own token is expired.
 This module reads that staff token (READ-ONLY, it never writes the shared
-config, so it cannot race the ty+2 cron jobs the pin_impersonation hack
+config, so it cannot race the prod-account cron jobs the pin_impersonation hack
 exists for), impersonates the target email, and holds the resulting token in
 process memory only.
 
 The part that matters: verify_target() is a hard gate that every write phase
 runs before touching anything. active_account in the shared store points at
-PRODUCTION ty+2, so nothing here ever falls back to it.
+PRODUCTION prod-account, so nothing here ever falls back to it.
 
 Duck-compatible with siftmap_pull.Map (needs .token and ._mint()) and
 siftmap_pull.usage (needs .call()).
@@ -17,7 +18,7 @@ siftmap_pull.usage (needs .call()).
 Env overrides:
     REISIFT_STAFF_JWT    use this staff token instead of reading the store
     REISIFT_TARGET_JWT   skip impersonation, use this token as the target
-                         (fresh ty+1 paste); verify_target() still gates it
+                         (fresh staging-account paste); verify_target() still gates it
 """
 from __future__ import annotations
 
@@ -29,10 +30,10 @@ import urllib.error
 import urllib.request
 
 API = "https://apiv2.reisift.io"
-STAFF_CONFIG = (r"C:\Users\Tyrus\OneDrive\Desktop\Deal Room Coaching Call"
+STAFF_CONFIG = (r"C:\Users\you\OneDrive\Desktop\Deal Room Coaching Call"
                 r"\_api\clients\config\reisift_auth.json")
-STAFF_ACCOUNT = "ty2-direct"
-DEFAULT_TARGET = "ty+1@dataflik.com"
+STAFF_ACCOUNT = "account-direct"
+DEFAULT_TARGET = "staging@example.com"
 
 HEADERS_STD = {
     "accept": "application/json, text/plain, */*",
@@ -67,7 +68,7 @@ def load_staff_jwt(min_left_s: int = 2 * 3600) -> str:
     if left < min_left_s:
         raise SessionError(
             "staff token (%s) has %.0f min left (< %.0f min). Refresh the "
-            "ty2-direct cURL paste or set REISIFT_STAFF_JWT."
+            "account-direct cURL paste or set REISIFT_STAFF_JWT."
             % (claims.get("email"), left / 60, min_left_s / 60))
     if "staff" not in (claims.get("feature_flags") or []):
         raise SessionError("token for %s has no staff flag; cannot impersonate"
@@ -127,7 +128,7 @@ class Session:
 
     def _config_target_token(self) -> str:
         """A directly-pasted token for the target account in the _api store
-        (account 'datasift-admin' for ty+1). Preferred over impersonation:
+        (account 'datasift-admin' for staging-account). Preferred over impersonation:
         staff-to-staff impersonation is refused (403, verified 2026-08-19).
         """
         try:

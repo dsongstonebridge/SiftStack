@@ -31,7 +31,7 @@ curl --location --request GET \
 ```json
 {
   "id": "Phone.3dbb6fef-a2df-4b08-cfe3-bc7128b6f5b4",
-  "phone_number": "2069735100",
+  "phone_number": "2065550100",
   "is_valid": true,
   "activity_score": 57,
   "country_calling_code": "1",

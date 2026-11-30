@@ -82,7 +82,7 @@ def build_note(h, scores, phones):
     alive = not h.get("smartskip_deceased")
     top = h["heirs"][0]["rel"] if h["heirs"] else None
 
-    # Source names carry trailing punctuation on 23 of 490 records ("Pershing
+    # Source names carry trailing punctuation on 23 of 490 records ("Thaddeus
     # Jones,"). Cosmetic, but this page is read aloud off a screen by a caller.
     owner = re.sub(r"[\s,;.]+$", "", h["owner"] or "")
     L = [MARKER, "Owner of record: %s" % owner, "Property: %s" % h["property"], ""]
@@ -168,7 +168,7 @@ def upsert_phones(api, owner_uuid, tags, max_retries=6):
 
     ONE bad number rejects the WHOLE batch, so a single unassigned area code
     silently costs a record all of its tags. DataSift's validation cannot be
-    predicted from the outside (745-843-9015 is well-formed NANP and Trestle
+    predicted from the outside (745-555-0115 is well-formed NANP and Trestle
     does not flag it, but the API refuses it), so rather than guess the rules
     we read the rejected INDEX out of the error body and retry without it.
 

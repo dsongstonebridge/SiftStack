@@ -30,30 +30,30 @@ def _n(nid: str, addr: str, published: str, ntype: str = "foreclosure",
 class TestReissuedNotices:
     def test_same_property_two_notice_ids_collapses(self):
         out = deduplicate([
-            _n("472732", "5713 Gaboury Ln", "2025-09-05"),
-            _n("474407", "5713 Gaboury Ln", "2025-09-26"),
+            _n("471905", "5713 Example Ln", "2025-09-05"),
+            _n("473618", "5713 Example Ln", "2025-09-26"),
         ])
         assert len(out) == 1
 
     def test_most_recent_publication_wins(self):
         out = deduplicate([
-            _n("472732", "5713 Gaboury Ln", "2025-09-05", owner="old"),
-            _n("474407", "5713 Gaboury Ln", "2025-09-26", owner="new"),
+            _n("471905", "5713 Example Ln", "2025-09-05", owner="old"),
+            _n("473618", "5713 Example Ln", "2025-09-26", owner="new"),
         ])
         assert out[0].owner_name == "new"
 
     def test_order_does_not_matter(self):
         newest_first = deduplicate([
-            _n("474407", "5713 Gaboury Ln", "2025-09-26", owner="new"),
-            _n("472732", "5713 Gaboury Ln", "2025-09-05", owner="old"),
+            _n("473618", "5713 Example Ln", "2025-09-26", owner="new"),
+            _n("471905", "5713 Example Ln", "2025-09-05", owner="old"),
         ])
         assert len(newest_first) == 1
         assert newest_first[0].owner_name == "new"
 
     def test_case_and_whitespace_insensitive(self):
         out = deduplicate([
-            _n("1", "5713 Gaboury Ln", "2025-09-05"),
-            _n("2", "  5713 GABOURY LN ", "2025-09-26"),
+            _n("1", "5713 Example Ln", "2025-09-05"),
+            _n("2", "  5713 EXAMPLE LN ", "2025-09-26"),
         ])
         assert len(out) == 1
 
@@ -61,8 +61,8 @@ class TestReissuedNotices:
 class TestThingsThatMustNotCollapse:
     def test_different_properties_both_kept(self):
         out = deduplicate([
-            _n("1", "5713 Gaboury Ln", "2025-09-05"),
-            _n("2", "2131 Bishops Bridge Rd", "2025-09-05"),
+            _n("1", "5713 Example Ln", "2025-09-05"),
+            _n("2", "2131 Sample Bridge Rd", "2025-09-05"),
         ])
         assert len(out) == 2
 

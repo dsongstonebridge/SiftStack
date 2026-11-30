@@ -15,7 +15,7 @@ contract as serp_materials_pull.py. Tier grading:
   - allowances: services and lump scopes with no HD SKU (dumpsters, termite
     treatment, fitting kits). Flagged as ALLOWANCE on the sheet.
 
-Quantities default to the 158 Old State walk facts (1,946 sqft finished 3/2,
+Quantities default to the 158 Example State walk facts (1,946 sqft finished 3/2,
 11 window openings already replaced, 60% of drywall already hung) and are
 overridable by CLI.
 
@@ -173,8 +173,8 @@ CASE_SQFT = {"lvp": 20.1, "tile": 15.6, "backsplash": 12.5}
 #            ("allow", amount or {tier: amount}) no HD SKU; stated allowance
 
 
-def build_lines_sanland(q) -> list:
-    """3014 Sanland Ave (Burlington): 948 sqft 3/1 ranch on a crawl. Scope is
+def build_lines_sampleville(q) -> list:
+    """3014 Sample Land Ave (Burlington): 948 sqft 3/1 ranch on a crawl. Scope is
     driven by the 2026-07-26 video walk: hoarding cleanout, full roof assumed
     until a roofer scopes it, carport framing rot, ceiling failure in 2-3
     rooms, vines on the siding, kitchen and bath dated but intact (kept at
@@ -309,7 +309,7 @@ def build_lines_sanland(q) -> list:
 
 
 def build_lines(q) -> list:
-    """158 Old State: q carries the subject-derived quantities."""
+    """158 Example State: q carries the subject-derived quantities."""
     return [
         ("Demo and disposal", "Dumpster pulls (30 yd)", {1: 2, 2: 3, 3: 3}, "each",
          ("allow", 475), "Service, not an HD SKU"),
@@ -1090,13 +1090,13 @@ def build_master_workbook(prices: dict, meta: dict, out_path: str):
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="Tiered material list priced from Home Depot")
-    ap.add_argument("--address", default="158 Old State Rd")
+    ap.add_argument("--address", default="158 Example State Rd")
     ap.add_argument("--zip", dest="zip_code", default="37914")
     ap.add_argument("--sqft", type=int, default=1946)
     ap.add_argument("--beds", type=int, default=3, help="FINISHED config")
     ap.add_argument("--baths", type=float, default=2.0, help="FINISHED config")
     ap.add_argument("--year-built", type=int, default=1938)
-    ap.add_argument("--profile", default="158", choices=["158", "sanland"],
+    ap.add_argument("--profile", default="158", choices=["158", "sampleville"],
                     help="Walk-driven line catalog to use")
     ap.add_argument("--master", action="store_true",
                     help="Build the property-agnostic master standardization list instead")
@@ -1133,7 +1133,7 @@ def main() -> int:
 
     cache = OUTPUT_DIR / f"hd_materials_list_{args.zip_code}.json"
     if not args.master:
-        lines = build_lines_sanland(q) if args.profile == "sanland" else build_lines(q)
+        lines = build_lines_sampleville(q) if args.profile == "sampleville" else build_lines(q)
         needed = set()
         for (_cat, _item, _qty, _unit, pricing, _note) in lines:
             kind, ref = pricing
@@ -1170,7 +1170,7 @@ def main() -> int:
             "Bath 2 (the 48 in shower kit, 24 in vanity, second toilet) exists only in the "
             "3/2 reconfig, which is still gated on layout verification.",
         ],
-        "sanland": [
+        "sampleville": [
             "Quantities are scoped from the 2026-07-26 video walk: hoarding cleanout first, "
             "a FULL roof assumed until a roofer scopes it (multi-room ceiling failure), "
             "carport framing rot, and vines hiding the siding condition.",

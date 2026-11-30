@@ -33,7 +33,7 @@ Human officers pulled from `usCorpFilings` and `newBusinessFilings`.
 - **commercial registered-agent fronts** (Northwest Registered Agent, US Corp Agents and
   similar), which otherwise present as the "principal" and are dead ends
 
-## The reverse-address unmask (the Harper move)
+## The reverse-address unmask (the reverse-address move)
 
 When an LLC's mailing address is a **residence** rather than an office, reverse-look-up
 that address through the SiftMap owner endpoint and take the human owner as the principal.

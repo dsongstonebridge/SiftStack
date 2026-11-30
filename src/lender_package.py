@@ -29,7 +29,7 @@ Everything is a live Excel formula off workbook defined names, sentences
 included. Blue cells are inputs. Grey cells are calculated.
 
 Usage:
-    python src/lender_package.py --spec deals/158_old_state_lender.json
+    python src/lender_package.py --spec deals/158_example_state_lender.json
 """
 
 from __future__ import annotations

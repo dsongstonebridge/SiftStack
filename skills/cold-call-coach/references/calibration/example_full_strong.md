@@ -6,7 +6,7 @@
 
 Note on recording link: the transcript header for this call has no recording URL, so the call ID above links to the CRM record instead. Call metadata: SmrtPhone call EXAMPLE-1, contact Daniel Reyes (+15550142233).
 
-Label check: AGENT is Caller A (our caller, asks about buying the property at 412 Maplewood Road); SELLER is the answering party. Labels are correct, not swapped.
+Label check: AGENT is Caller A (our caller, asks about buying the property at 412 Examplewood Road); SELLER is the answering party. Labels are correct, not swapped.
 
 Gate: live human answered, the property was named, a substantive exchange occurred (69s, disposition Correct Number). The seller never declined, so this is not a short call; the transcript ends mid-opener with no resolution. Graded FULL with unreachable categories N/A. Only 10 of 24 criteria were reachable, so read this total as opener plus tonality quality only, not full-call performance.
 
@@ -59,7 +59,7 @@ CRITERION SCORES (every criterion, one table row each: number, short name, score
 
 Criterion evidence:
 - 1.1 (3): "May I speak to Hank Reyes?" confirms a name before pitching, but the record contact is Daniel Reyes (name flubbed) and ownership or decision authority was never confirmed, only the name. Anchor 3: name confirmed, not ownership.
-- 1.2 (4): "I was calling about the property on 412 Maplewood Road, Ridgeville, Tennessee. Uh wanted to see if you had any plans for it." Exact street plus the plans question, then she stopped talking. Held back from 5 because the repeat added a value-prop frame ("we're a group of local investors in your area") and steered to "selling it or anything."
+- 1.2 (4): "I was calling about the property on 412 Examplewood Road, Ridgeville, Tennessee. Uh wanted to see if you had any plans for it." Exact street plus the plans question, then she stopped talking. Held back from 5 because the repeat added a value-prop frame ("we're a group of local investors in your area") and steered to "selling it or anything."
 - 1.3 (4): "I know it's a little random but [laughs]" is the sanctioned pattern interrupt, delivered before the ask; docked one point because it runs straight into the ask with no pause.
 - 1.4 (3): The seller's confusion ("I don't want what?") was met with a re-pitch of the same lines plus a company intro rather than a clarifying beat; right lines, wrong rung for the trigger that appeared.
 - 3.2 (5): No distress named anywhere; pure curiosity framing ("any plans for it"); the seller was never made to feel surveilled.
@@ -79,8 +79,8 @@ TOP 3 STRENGTHS (quote the transcript)
 3. "May I speak to Hank Reyes?": name confirmation attempted before investing in the pitch (criterion 1.1), even though the name itself was wrong.
 
 TOP 3 IMPROVEMENT AREAS (quote, then prescribe the playbook line)
-1. They said: "May I speak to Hank Reyes?". Use instead: the contact's actual name from the record, "Hi, is this Daniel?", then confirm authority: "And are you the owner of the property on Maplewood Road?". A flubbed name plants telemarketer suspicion before the opener even starts.
-2. They said: "Yeah, so we're a group of local investors in your area and I was calling about the property on 412 Maplewood Road, Ridgeville, Tennessee." Use instead (on seller confusion): slow down and shrink it, "Sorry, let me back up. This is Caller A. I was just asking about your property on Maplewood Road. Do you have any plans for it?". Replaying the script does not cure confusion; a shorter, slower sentence does.
+1. They said: "May I speak to Hank Reyes?". Use instead: the contact's actual name from the record, "Hi, is this Daniel?", then confirm authority: "And are you the owner of the property on Examplewood Road?". A flubbed name plants telemarketer suspicion before the opener even starts.
+2. They said: "Yeah, so we're a group of local investors in your area and I was calling about the property on 412 Examplewood Road, Ridgeville, Tennessee." Use instead (on seller confusion): slow down and shrink it, "Sorry, let me back up. This is Caller A. I was just asking about your property on Examplewood Road. Do you have any plans for it?". Replaying the script does not cure confusion; a shorter, slower sentence does.
 3. They said: "Wanted to see if you have any plans for it, selling it or anything." Use instead: keep the plans question pure and hold the fallback for a real stall: "Just out of curiosity, would you have any interest in selling now or in the near future?". Tacking "selling it or anything" onto the plans question collapses the soft frame into a sales frame.
 
 ONE DRILL FOR THIS WEEK

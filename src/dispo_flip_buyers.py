@@ -1,4 +1,4 @@
-"""Dispo buyer engine: pending-flip owners -> ty+2 records -> principal skip trace.
+"""Dispo buyer engine: pending-flip owners -> prod-account records -> principal skip trace.
 
 The premise (Ty, 2026-08-20): a property whose last sale is an ACTIVE investor
 transaction is owned RIGHT NOW by a buyer. Pull those properties into the CRM
@@ -8,10 +8,10 @@ THE SEMANTIC TRAP THIS SCRIPT EXISTS TO AVOID (verified live on Knox samples):
 SiftMap's filter key is `extra_last_sale_investor_transaction_type` and it
 labels the LAST SALE, not the current owner.
   * "pending"  = investor bought, exit pending. Current owner IS the investor
-                 (VOLHOMES LLC, WEAVER DOORS LLC on the live sample). This is
+                 (BRIARHOMES LLC, KESTREL DOORS LLC on the live sample). This is
                  the bucket that gets pulled into records.
   * "flip"     = the flip EXIT was the last sale. Current owner is the RETAIL
-                 homebuyer (Christine Korf, bought from GDP PROPERTIES LLC).
+                 homebuyer (Melinda Varga, bought from BKR PROPERTIES LLC).
                  Texting these records reaches ordinary homeowners. The flipper
                  is the last-sale SELLER, so this bucket feeds the ranked
                  flipper sweep (--phase flippers), never a record pull.
@@ -20,7 +20,7 @@ Options: pending / wholesale / wholetail / flip / rental (from the live
 SiftMapPage bundle, module 47865 FINANCIAL_DETAILS).
 
 Sizes measured 2026-08-20: Knox pending 1,654 / flip 2,023; Blount pending 430
-/ flip 329. Most pending records are ALREADY in ty+2 as old acquisition leads,
+/ flip 329. Most pending records are ALREADY in prod-account as old acquisition leads,
 so their CRM owner is the PREVIOUS seller. The pull deliberately keeps
 replace_owners False (doctrine: never blanket-overwrite resolved owners);
 --phase trace writes the verified buyer + phones per record instead.
@@ -60,9 +60,6 @@ from collections import defaultdict
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-os.environ.setdefault("REISIFT_ACCOUNT", "datasift-apikey")
-_API_CLIENTS = Path(r"C:\Users\Tyrus\OneDrive\Desktop\Deal Room Coaching Call\_api\clients")
-sys.path.insert(0, str(_API_CLIENTS))
 
 from datasift_api_upload import Api, attach_to_record  # noqa: E402
 
@@ -423,7 +420,7 @@ def load_trace_state() -> dict:
 
 
 def phase_trace(c: Client, commit: bool, limit: int, entities_only: bool):
-    from siftmap_api import SiftMapClient  # noqa: E402  (Deal Room _api)
+    from siftmap_standalone import SiftMapClient  # noqa: E402  (the Open API key)
     import enformion_business  # noqa: E402
     from enformion_heir import person_search, first_match  # noqa: E402
     from enformion_ftm import enf_phones, clean_owner_name  # noqa: E402
@@ -485,7 +482,7 @@ def phase_trace(c: Client, commit: bool, limit: int, entities_only: bool):
 
         principal, how = "", ""
         if is_entity:
-            # 1) FREE: the Harper move - if the entity's mailing address is a
+            # 1) FREE: the reverse-address move - if the entity's mailing address is a
             #    residence, its SiftMap owner is the human principal.
             if mail and not mail.upper().startswith("PO BOX"):
                 try:
@@ -553,8 +550,8 @@ def phase_trace(c: Client, commit: bool, limit: int, entities_only: bool):
                        sale.get("sale_price") or "?",
                        " CASH" if sale.get("is_cash_sale") else "",
                        how or "deed"))
-            c.internal("/api/internal/property/%s/add-notes/" % uuid,
-                       "POST", {"notes": note[:2000]})
+            c.internal("/api/internal/property/%s/message/" % uuid,
+                       "POST", {"message": note[:2000]})
             # Tags ACCUMULATE onto the record and the owner is left alone.
             # (Was an address-upsert on POST /property/; that Open API route
             # 403s for everyone since 2026-09-01, and we hold the uuid anyway.)
@@ -819,7 +816,7 @@ def phase_flippers(c: Client, limit: int, months: int = 24):
     about who is buying today).
     """
     from datetime import date, timedelta
-    from siftmap_api import SiftMapClient  # noqa: E402
+    from siftmap_standalone import SiftMapClient  # noqa: E402  (the Open API key)
     sm = SiftMapClient()
     since = (date.today() - timedelta(days=months * 30)).isoformat()
     out = defaultdict(lambda: {"n": 0, "sales": [], "counties": set()})
@@ -901,8 +898,8 @@ def main() -> int:
 
     c = Client()
     print("account: %s (%s)\n" % (c.api.email, c.account[:8]))
-    if c.api.email.split("@")[0] != "ty+2":
-        raise SystemExit("expected ty+2 credentials in .env, got %s - REFUSING"
+    if c.api.email.split("@")[0] != "prod-account":
+        raise SystemExit("expected prod-account credentials in .env, got %s - REFUSING"
                          % c.api.email)
 
     if args.phase == "infra":

@@ -25,11 +25,13 @@ from account_blueprint import apply as A  # noqa: E402
 from account_blueprint import blueprint as B  # noqa: E402
 from account_blueprint import client as C  # noqa: E402
 from account_blueprint import export as E  # noqa: E402
+from account_blueprint import staff_creds as S  # noqa: E402
 from account_blueprint import translate as T  # noqa: E402
+from account_blueprint import report as R  # noqa: E402
 from account_blueprint.report import Log  # noqa: E402
 
-SRC_ACCT = "bfa7e948-fab0-4819-8635-b15c3f8bcfd4"
-TGT_ACCT = "e2415c08-d4f0-4b1e-9d2a-0123456789ab"
+SRC_ACCT = "5ca1ab1e-0000-4000-8000-00000000a001"
+TGT_ACCT = "5ca1ab1e-0000-4000-8000-00000000b002"
 U = {  # source uuids
     "tag_p1": "11111111-1111-1111-1111-111111111111",
     "tag_rs": "22222222-2222-2222-2222-222222222222",
@@ -126,11 +128,11 @@ def rows(*items):
 
 def source_index():
     idx = T.SourceIndex()
-    idx.lists = {U["list_auction"]: "Auction", U["list_junk"]: "744e99ae-f140-458a-beed-38a17700acb8"}
+    idx.lists = {U["list_auction"]: "Auction", U["list_junk"]: "3d5f7a9c-0000-4000-8000-00000000c003"}
     idx.tags = {U["tag_p1"]: "Priority 1", U["tag_rs"]: "recently sold", U["tag_junk"]: "2026-W27"}
     idx.boards = {U["board_lm"]: "Lead Management"}
     idx.columns = {U["col_new"]: ("Lead Management", "New Lead (Unqualified)")}
-    idx.users = {U["user_adr"]: "Adriana"}
+    idx.users = {U["user_adr"]: "Emerson"}
     idx.task_presets = {U["tp_call"]: ("Lead Management", "Call New Lead")}
     idx.task_groups = {U["grp_lm"]: "Lead Management"}
     idx.sequence_folders = {U["seqf_lm"]: "Lead Management"}
@@ -150,7 +152,7 @@ def test_preset_refs_dedupe_drop_and_account_removed():
     assert "account" not in out, "filters.account must never reach the blueprint"
     assert out["must"]["any_tags"] == [B.ref("tag", "Priority 1")], "duplicated uuids collapse to one ref"
     assert out["must"]["must_not"]["any_lists"] == [B.ref("list", "Auction")], "gone + junk lists dropped, dup deduped"
-    assert out["must"]["assigned_to"] == B.ref("user", "Adriana")
+    assert out["must"]["assigned_to"] == B.ref("user", "Emerson")
     assert out["must"]["must_not"]["any_neighborhood"] == ["Farrport"], "market strings pass through export"
     dropped = [e for e in log.entries if e["action"] == "dropped"]
     assert len(dropped) == 2 and "junk" in dropped[1]["detail"], "junk list is DROPPED, never remapped to Auction"
@@ -169,7 +171,7 @@ def test_sniffer_catches_unknown_key_and_unresolved():
 def test_sequence_refs_strip_meta_manual_actions_and_end_of_day():
     log = Log()
     seq = {"uuid": "deadbeef-dead-dead-dead-deaddeaddead", "created": "x", "runs": 3,
-           "created_by": {"email": "ty+2@dataflik.com"}, "account_uuid": SRC_ACCT,
+           "created_by": {"email": "you@example.com"}, "account_uuid": SRC_ACCT,
            "title": "Call New Lead", "is_active": True, "trigger": "property.status.updated",
            "folder": {"uuid": U["seqf_lm"], "title": "Lead Management"},
            "conditions": [{"condition": "has_all", "payload": {"field": "tags_uuid", "values": [U["tag_rs"]], "resource": True}},
@@ -178,10 +180,10 @@ def test_sequence_refs_strip_meta_manual_actions_and_end_of_day():
            "actions": [{"action": "create-task-by-preset",
                         "payload": {"task_preset": U["tp_call"], "end_of_day": "2026-03-04T04:59:59.999Z",
                                     "timezone": "America/New_York", "uuid": "1757520000000"}},
-                       {"action": "send-sms", "payload": {"origin_number": "+18653241736",
-                                                          "send_to_custom": ["865-951-8118"], "message": "New Lead"}},
-                       {"action": "send-email", "payload": {"integration_uuid": "1f5a3fcd-d162-45a4-90f4-d1efa4fe7e49",
-                                                            "send_to_custom": ["rami@volunteerhomebuyers.com"]}},
+                       {"action": "send-sms", "payload": {"origin_number": "+18655550173",
+                                                          "send_to_custom": ["865-555-0118"], "message": "New Lead"}},
+                       {"action": "send-email", "payload": {"integration_uuid": "6a0b2c3d-0000-4000-8000-00000000d004",
+                                                            "send_to_custom": ["teammate@example.com"]}},
                        {"action": "property-assign", "payload": {"field": "assigned_to", "value": U["user_adr"]}}]}
     out = T.sequence_to_refs(seq, source_index(), log)
     for k in ("uuid", "created", "runs", "created_by", "account_uuid"):
@@ -194,8 +196,8 @@ def test_sequence_refs_strip_meta_manual_actions_and_end_of_day():
     assert a0["task_preset"] == B.ref("task_preset", "Call New Lead", group="Lead Management")
     assert "end_of_day" not in a0 and a0["timezone"] == "America/New_York"
     assert out["actions"][1].get("$manual") and out["actions"][2].get("$manual")
-    assert "origin_number" not in json.dumps(out) and "rami@" not in json.dumps(out)
-    assert out["actions"][3]["payload"]["value"] == B.ref("user", "Adriana")
+    assert "origin_number" not in json.dumps(out) and "kendrick@" not in json.dumps(out)
+    assert out["actions"][3]["payload"]["value"] == B.ref("user", "Emerson")
     assert len(out["manual"]) == 2
     text = json.dumps(out)
     assert "deadbeef" not in text and SRC_ACCT not in text
@@ -204,14 +206,31 @@ def test_sequence_refs_strip_meta_manual_actions_and_end_of_day():
 def test_leak_scan_refuses_phone_email_uuid():
     bp = B.empty()
     bp["source"]["account_uuid"] = SRC_ACCT
-    bp["sequences"] = [{"title": "S", "folder": None, "actions": [{"payload": {"x": "865-951-8118"}}]}]
+    bp["sequences"] = [{"title": "S", "folder": None, "actions": [{"payload": {"x": "865-555-0118"}}]}]
     assert any("phone" in p for p in B.scan_leaks(bp))
-    bp["sequences"] = [{"title": "S", "actions": [{"payload": {"x": "rami@volunteerhomebuyers.com"}}]}]
+    bp["sequences"] = [{"title": "S", "actions": [{"payload": {"x": "teammate@example.com"}}]}]
     assert any("email" in p for p in B.scan_leaks(bp))
     bp["sequences"] = [{"title": "S", "actions": [{"payload": {"x": U["col_new"]}}]}]
     assert any("uuid" in p for p in B.scan_leaks(bp))
     bp["sequences"] = [{"title": "S", "actions": [{"payload": {"x": {"$unresolved": U["col_new"], "path": "p"}}}]}]
     assert B.scan_leaks(bp) == [], "$unresolved markers are allowed (apply treats them as gaps)"
+    hook = "https://brain.example.com/hooks/datasift/" + "s3cr3t" * 5 + "/deep-prospect"
+    bp["sequences"] = [{"title": "S", "actions": [{"payload": {"webhook_url": hook}}]}]
+    leaks = B.scan_leaks(bp)
+    assert any("webhook URL" in p for p in leaks) and not any("s3cr3t" in p for p in leaks), \
+        "a webhook receiver's URL is refused, and the refusal never prints its secret"
+
+
+def test_send_webhook_action_never_carries_its_url():
+    """2026-11-23: the live export carried the brain's receiver URL, secret and all, in Send to Deep Prospecting."""
+    log = Log()
+    seq = {"title": "Send to Deep Prospecting", "trigger": "property.status.updated", "conditions": [],
+           "actions": [{"action": "send-webhook", "payload": {"label": "send.webhook", "webhook_name": "receiver",
+                                                              "webhook_url": "https://brain.example.com/hooks/datasift/abc/x"}}]}
+    out = T.sequence_to_refs(seq, source_index(), log)
+    pl = out["actions"][0]["payload"]
+    assert "webhook_url" not in pl and pl["webhook_name"] == "receiver"
+    assert "/hooks/" not in json.dumps(out)
 
 
 def test_validate_catches_missing_color_junk_tag_empty_must_and_account():
@@ -235,14 +254,14 @@ def fake_export_client():
         {"uuid": "s1", "title": "new_lead", "color": "#7431d7", "is_active": True, "created_by": None, "order": 1},
         {"uuid": "s2", "title": "Hot Lead", "color": "#ff0000", "is_active": True, "created_by": {"x": 1}, "order": 5})
     s[("GET", "/api/internal/list/?limit=999")] = rows(
-        {"uuid": U["list_auction"], "title": "Auction"}, {"uuid": U["list_junk"], "title": "744e99ae-f140-458a-beed-38a17700acb8"})
+        {"uuid": U["list_auction"], "title": "Auction"}, {"uuid": U["list_junk"], "title": "3d5f7a9c-0000-4000-8000-00000000c003"})
     s[("GET", "/api/internal/tag/?offset=0&limit=10000&ordering=title")] = rows(
         {"uuid": U["tag_p1"], "title": "Priority 1"}, {"uuid": U["tag_rs"], "title": "recently sold"},
         {"uuid": U["tag_junk"], "title": "2026-W27"}, {"uuid": "t4", "title": "Buy Box - Knox"},
         {"uuid": "t5", "title": "pulled_2026-08-20"}, {"uuid": "t6", "title": "Courthouse Data, code_violation, Knox"})
     s[("GET", "/api/internal/account/user/?offset=0&limit=999")] = [
-        {"uuid": U["user_adr"], "first_name": "Adriana", "last_name": "M", "role": "prospector", "is_active": True,
-         "email": "adriana@x.com"}]
+        {"uuid": U["user_adr"], "first_name": "Emerson", "last_name": "M", "role": "prospector", "is_active": True,
+         "email": "emerson@x.com"}]
     s[("GET", "/api/internal/custom-fields/group/")] = rows({"id": 294, "label": "TN Public Notice", "entity_type": "property"})
     s[("GET", "/api/internal/custom-fields/?limit=999")] = rows(
         {"id": 1, "uuid": "cf-1", "label": "Notice Type", "field_type": "select", "entity_type": "property",
@@ -250,7 +269,7 @@ def fake_export_client():
     s[("GET", "/api/internal/task-group/?offset=0&limit=999")] = rows({"uuid": U["grp_lm"], "title": "Lead Management"})
     s[("GET", "/api/internal/task-group/%s/task-preset/?offset=0&limit=999" % U["grp_lm"])] = rows(
         {"uuid": U["tp_call"], "title": "Call New Lead", "round_robin": True, "expires_in": {"times": "1", "period": "day"},
-         "all_day": False, "due_time": "02:00:00", "assigned_to_user": {"uuid": U["user_adr"], "first_name": "Adriana"},
+         "all_day": False, "due_time": "02:00:00", "assigned_to_user": {"uuid": U["user_adr"], "first_name": "Emerson"},
          "assigned_to_users": [U["user_adr"]], "order": 1, "skip_weekends": False})
     s[("GET", "/api/internal/siftline/board/?offset=0&limit=999")] = rows({"uuid": U["board_lm"], "title": "Lead Management"})
     s[("GET", "/api/internal/siftline/board/%s/column/?offset=0&limit=999" % U["board_lm"])] = rows(
@@ -258,7 +277,7 @@ def fake_export_client():
     s[("GET", "/api/internal/sequence-folder/?limit=999")] = rows({"uuid": U["seqf_lm"], "title": "Lead Management"})
     s[("GET", "/api/internal/sequence/?limit=999")] = rows(
         {"uuid": "q1", "title": "Recently Sold to Sold Status", "is_active": True, "account_uuid": SRC_ACCT,
-         "created_by": {"email": "ty+2@dataflik.com"}, "folder": {"uuid": U["seqf_lm"], "title": "Lead Management"},
+         "created_by": {"email": "you@example.com"}, "folder": {"uuid": U["seqf_lm"], "title": "Lead Management"},
          "trigger": "property.tags.added",
          "conditions": [{"condition": "has_all", "payload": {"field": "tags_uuid", "values": [U["tag_rs"]], "resource": True}}],
          "actions": [{"action": "set-field-value", "payload": {"field": "status", "value": "sold"}},
@@ -291,11 +310,11 @@ def fake_export_client():
 
 def test_export_end_to_end_shape():
     c = fake_export_client()
-    bp = E.Exporter(c, with_counts=True, label="t", email="ty+2@dataflik.com").run()
+    bp = E.Exporter(c, with_counts=True, label="t", email="you@example.com").run()
     errors, warnings = B.validate(bp)
     assert errors == [], errors
     assert bp["source"]["account_uuid"] == SRC_ACCT, "source account derived from the presets' own account key"
-    assert [u["first_name"] for u in bp["users"]] == ["Adriana"], "users come back from a FLAT ARRAY"
+    assert [u["first_name"] for u in bp["users"]] == ["Emerson"], "users come back from a FLAT ARRAY"
     assert "last_name" not in bp["users"][0], "staff last names never enter the public file"
     assert "email" not in bp["users"][0]
     folders = {f["title"]: f for f in bp["preset_folders"]}
@@ -312,7 +331,7 @@ def test_export_end_to_end_shape():
     assert [m["name"] for m in bp["siftmap_presets"]] == ["Knox - Tier 2 - Vacant"], "next followed, inactive skipped"
     assert bp["siftmap_presets"][0]["counties"] == ["Knox"]
     tp = bp["task_presets"][0]
-    assert tp["assigned_to_user"] == B.ref("user", "Adriana") and tp["assigned_to_users"] == [B.ref("user", "Adriana")]
+    assert tp["assigned_to_user"] == B.ref("user", "Emerson") and tp["assigned_to_users"] == [B.ref("user", "Emerson")]
     assert bp["custom_fields"][0]["group"] == "TN Public Notice"
     assert bp["statuses"][0]["system"] is True and bp["statuses"][1]["system"] is False
     # the ONLY uuid in the file is the source account
@@ -330,18 +349,18 @@ def test_export_writes_nothing():
 
 def min_blueprint():
     bp = B.empty()
-    bp["source"] = {"label": "t", "email": "ty+2@dataflik.com", "account_uuid": SRC_ACCT, "auth_by_family": {}}
+    bp["source"] = {"label": "t", "email": "you@example.com", "account_uuid": SRC_ACCT, "auth_by_family": {}}
     bp["statuses"] = [{"title": "new_lead", "color": "#7431d7", "is_active": True, "order": 1, "system": True},
                       {"title": "Hot Lead", "color": "#ff0000", "is_active": True, "order": 5, "system": False}]
     bp["lists"] = [{"title": "Auction"}]
     bp["tags"] = [{"title": "Priority 1", "why": ["preset:P"]}]
     bp["boards"] = [{"title": "Lead Management", "columns": ["New Lead (Unqualified)"]}]
-    bp["users"] = [{"first_name": "Adriana", "last_name": "M", "role": "prospector", "is_active": True},
-                   {"first_name": "Tinaa", "last_name": "G", "role": "prospector", "is_active": True}]
+    bp["users"] = [{"first_name": "Emerson", "last_name": "M", "role": "prospector", "is_active": True},
+                   {"first_name": "Sloane", "last_name": "G", "role": "prospector", "is_active": True}]
     bp["task_groups"] = [{"title": "Lead Management"}]
     bp["task_presets"] = [{"group": "Lead Management", "title": "Call New Lead", "notes": None, "round_robin": True,
                            "expires_in": {"times": "1", "period": "day"}, "all_day": False, "due_time": "02:00:00",
-                           "assigned_to_user": B.ref("user", "Adriana"), "assigned_to_users": [], "assigned_to_role": None,
+                           "assigned_to_user": B.ref("user", "Emerson"), "assigned_to_users": [], "assigned_to_role": None,
                            "order": 1, "skip_weekends": False}]
     bp["sequence_folders"] = [{"title": "Lead Management"}]
     bp["sequences"] = [{"title": "Sold Tag", "folder": "Lead Management", "is_active": True, "trigger": "property.tags.added",
@@ -351,7 +370,7 @@ def min_blueprint():
     bp["preset_folders"] = [{"title": "01. HOTTEST - CALL", "type": "properties", "numbered": True, "presets": [
         {"title": "Hottest - 02 Ready to Call", "quick_filter": True, "source_count": 72,
          "filters": {"must": {"any_tags": [B.ref("tag", "Priority 1")], "phone": 1,
-                              "assigned_to": B.ref("user", "Tinaa"),
+                              "assigned_to": B.ref("user", "Sloane"),
                               "must_not": {"any_lists": [B.ref("list", "Auction")], "any_neighborhood": ["Farrport"],
                                            "any_property_status": ["Cold Lead"]}}}}]},
         {"title": "default", "type": "properties", "numbered": False, "presets": [
@@ -412,10 +431,9 @@ def test_gate_refuses_wrong_email():
     assert c.writes() == []
 
 
-def test_gate_refuses_same_account_and_staff_and_api_key_and_short_token():
+def test_gate_refuses_same_account_and_staff_and_short_token():
     for claims, kind in ((good_claims(account=SRC_ACCT), "jwt"),
                          (good_claims(feature_flags=["staff"]), "jwt"),
-                         (good_claims(), "api_key"),
                          (good_claims(exp=int(time.time()) + 600), "jwt"),
                          (good_claims(impersonated=True), "jwt")):
         c = Stub(target_script(), kind=kind, claims=claims)
@@ -442,6 +460,148 @@ def test_gate_allows_same_account_only_with_reason():
     c = Stub(target_script(), claims=good_claims(account=SRC_ACCT, feature_flags=["staff"]))
     code = run(min_blueprint(), c, allow_same_account="restore test", allow_staff_target=True)
     assert code == 0 and c.writes() == [], "dry run makes no writes"
+
+
+# ---- the Open API key: the community path
+
+def key_user(**over):
+    me = {"email": "target@x.com", "account": TGT_ACCT, "uuid": "user-self-uuid",
+          "feature_flags": [], "addons": []}
+    me.update(over)
+    return me
+
+
+def key_stub(script, **over):
+    s = dict(script)
+    s[("GET", "/api/internal/user/")] = key_user(**over)
+    return Stub(s, kind="api_key")
+
+
+def test_key_gate_reads_the_keys_own_user_and_plans_without_writes():
+    c = key_stub(target_script())
+    code = run(min_blueprint(), c)
+    assert code == 0 and c.writes() == [], c.writes()
+    assert ("GET", "/api/internal/user/") in [(m, p) for m, p, _, _ in c.calls], "the key's own user decides"
+    ident = A.verify_target(c, min_blueprint(), "target@x.com", opts())
+    assert ident["kind"] == "api_key" and ident["account"] == TGT_ACCT and ident["user_id"] == "user-self-uuid"
+
+
+def test_key_gate_refuses_wrong_user_source_account_staff_and_live_mismatch():
+    cases = [key_stub(target_script(), email="someone@example.com"),
+             key_stub(target_script(), account=SRC_ACCT),
+             key_stub(target_script(), account="not-a-uuid"),
+             key_stub(target_script(), feature_flags=["staff"])]
+    s = target_script()
+    s[("GET", "/api/internal/sequence/?limit=5")] = rows({"uuid": "q", "account_uuid": SRC_ACCT})
+    cases.append(key_stub(s))
+    for c in cases:
+        try:
+            run(min_blueprint(), c, commit=True)
+            assert False, c.script.get(("GET", "/api/internal/user/"))
+        except SystemExit as e:
+            assert e.code == 3
+        assert c.writes() == []
+
+
+def test_key_commit_creates_published_families_and_checklists_the_rest():
+    created = []
+    s = commit_script(created)
+    bp = min_blueprint()
+    bp["boards"].append({"title": "Deep Prospecting", "columns": ["Research", "Signer Found"]})
+    bp["boards"][0]["columns"].append("Send to Acquisitions")
+    c = key_stub(s)
+    import tempfile
+    rp = os.path.join(tempfile.mkdtemp(), "apply")
+    code = A.run_apply(c, bp, "target@x.com", opts(commit=True, report_path=rp))
+    assert code == 0, code
+    kinds = [k for k, _ in created]
+    assert kinds == ["list", "tag", "task_group", "task_preset", "folder", "preset", "siftmap"], kinds
+    posted = {p for m, p, _, _ in c.calls if m == "POST"}
+    for never in ("/api/internal/status/", "/api/internal/sequence-folder/", "/api/internal/sequence/",
+                  "/api/internal/siftline/board/", "/api/internal/siftline/board/tb1/column/",
+                  "/api/internal/upload/usage/"):
+        assert never not in posted, never
+    r = json.load(open(rp + ".json", encoding="utf-8"))
+    todo = {(e["family"], e["object"]): e for e in r["log"] if e["action"] == "manual_todo"}
+    assert todo[("statuses", "Hot Lead")]["steps"] == [
+        "In the DataSift app, add a custom lead status titled Hot Lead with the color #ff0000."]
+    assert todo[("boards", "Deep Prospecting")]["steps"] == [
+        "In SiftLine, add a board titled Deep Prospecting.",
+        "On board Deep Prospecting, add the column Research (position 1).",
+        "On board Deep Prospecting, add the column Signer Found (position 2)."]
+    assert todo[("boards", "Lead Management")]["steps"] == [
+        "On board Lead Management, add the column Send to Acquisitions (position 2)."]
+    assert ("sequences", "folder Lead Management") in todo
+    steps = todo[("sequences", "Sold Tag")]["steps"]
+    assert steps[1] == 'Drag the trigger card "Property Tags Added" onto the trigger area.'
+    assert steps[2] == "Add the condition: the record has all of the tags: Priority 1."
+    assert steps[4] == "Drag the action card: Change Property Status to sold."
+    md = open(rp + ".md", encoding="utf-8").read()
+    assert "    - Drag the trigger card \"Property Tags Added\" onto the trigger area." in md
+    assert "credential: api_key" in md
+
+
+def test_key_verify_reports_by_hand_families_as_gaps_without_writes():
+    c = key_stub(target_script())
+    bp = min_blueprint()
+    bp["boards"].append({"title": "Deep Prospecting", "columns": ["Research"]})
+    assert run(bp, c, verify_only=True) == 0 and c.writes() == []
+
+
+def test_sequence_steps_name_every_card_in_order():
+    q = {"title": "Send back to LM", "folder": "Acquisitions", "is_active": True, "trigger": "card.moved",
+         "conditions": [{"condition": "from_to", "payload": {
+             "field": "column", "meta": {"boards": [B.ref("board", "Acquisitions"), B.ref("board", "Acquisitions")]},
+             "updated_to": B.ref("column", "Send Back to Lead Management", board="Acquisitions")}}],
+         "actions": [{"action": "move-siftline-card", "payload": {"values": {
+                         "to": {"board": B.ref("board", "Lead Management"),
+                                "column": B.ref("column", "Needs Review", board="Lead Management")},
+                         "from": {"board": B.ref("board", "Acquisitions")}}}},
+                     {"action": "create-task-by-preset", "payload": {
+                         "task_preset": B.ref("task_preset", "Call New Lead", group="Lead Management")}},
+                     {"action": "send-sms", "$manual": True, "kept": {"message": "hi"}}]}
+    steps = R.sequence_steps(q)
+    assert steps[0] == "Open Sequences and click Create Sequence. Title: Send back to LM. Folder: Acquisitions."
+    assert steps[1] == 'Drag the trigger card "SiftLine Card Moved" onto the trigger area.'
+    assert steps[2] == "Add the condition: the card's column changes to Send Back to Lead Management (board Acquisitions)."
+    assert steps[4] == "Drag the action card: Move Card to board Lead Management, column Needs Review (from board Acquisitions)."
+    assert steps[5].endswith("Create New Task from the task preset Call New Lead (task group Lead Management).")
+    assert "Send SMS, with your own integration" in steps[6]
+    assert steps[-1].startswith("Turn it off"), "a sequence that lost a send action starts inactive"
+
+
+def test_cli_runs_on_the_key_and_hides_staff_flags():
+    import argparse
+    import contextlib
+    import io
+    from account_blueprint import cli
+    os.environ["BP_TEST_KEY"] = "test-key-value"
+    try:
+        ns = argparse.Namespace(target="target@x.com", key_env="BP_TEST_KEY", jwt=None, jwt_file=None,
+                                email=None, password=None, impersonate=False)
+        saved = os.environ.pop("REISIFT_TARGET_JWT", None)
+        old_store = S.STORE
+        S.STORE = os.path.join(os.path.dirname(__file__), "no-such-store.json")
+        try:
+            c = cli.target_client(ns)
+        finally:
+            S.STORE = old_store
+            if saved is not None:
+                os.environ["REISIFT_TARGET_JWT"] = saved
+        assert c.kind == "api_key" and c._auth_header() == "Api-Key test-key-value"
+        assert c.min_interval >= 0.75, "a key client stays near 80 requests a minute"
+    finally:
+        os.environ.pop("BP_TEST_KEY", None)
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        try:
+            cli.main(["--help"])
+        except SystemExit:
+            pass
+    text = out.getvalue()
+    assert "--key-env" in text
+    for hidden in ("--jwt", "--password", "--email", "--impersonate", "--allow-staff-target", "--source-account"):
+        assert hidden not in text, hidden
 
 
 def test_empty_user_index_refuses():
@@ -518,7 +678,7 @@ def commit_script(created):
 def test_commit_creates_everything_in_order_with_readbacks():
     created = []
     c = Stub(commit_script(created), claims=good_claims())
-    code = run(min_blueprint(), c, commit=True, user_map={"Tinaa": "Jane"})
+    code = run(min_blueprint(), c, commit=True, user_map={"Sloane": "Jane"})
     assert code == 0, code
     kinds = [k for k, _ in created]
     assert kinds == ["status", "list", "tag", "task_group", "task_preset", "folder", "preset", "seq_folder",
@@ -533,7 +693,7 @@ def test_commit_creates_everything_in_order_with_readbacks():
     assert pr["filters"]["account"] == TGT_ACCT, "filters.account rewritten to the TARGET"
     assert must["any_tags"] == ["t-0"] and must["must_not"]["any_lists"] == ["l-0"], "refs resolved to target uuids"
     assert "any_neighborhood" not in must["must_not"], "market strings stripped by default"
-    assert must["assigned_to"] == "user-jane", "--user-map Tinaa=Jane resolved"
+    assert must["assigned_to"] == "user-jane", "--user-map Sloane=Jane resolved"
     assert must["must_not"]["any_property_status"] == ["cold lead"], "status matched by case to the target's title"
     assert pr["quick_filter"] is True and pr["folder"] == "fo-1"
     sq = dict(created[8][1])
@@ -630,7 +790,7 @@ def test_boards_and_columns_created_through_probe_and_property_assign_falls_back
         "title": "Call New Lead", "folder": "Lead Management", "is_active": True,
         "trigger": "property.status.updated",
         "conditions": [{"condition": "from_to", "payload": {"field": "status", "updated_to": "new_lead"}}],
-        "actions": [{"action": "property-assign", "payload": {"field": "assigned_to", "value": B.ref("user", "Rami")}},
+        "actions": [{"action": "property-assign", "payload": {"field": "assigned_to", "value": B.ref("user", "Kendrick")}},
                     {"action": "create-siftline-card", "payload": {"values": {
                         "board": B.ref("board", "Deep Prospecting"),
                         "column": B.ref("column", "Research", board="Deep Prospecting")}}},
@@ -736,7 +896,7 @@ def test_network_error_after_post_relists_before_counting():
 
 
 def test_list_title_whitespace_and_case_adopt_target_form():
-    """ty+2 holds "Arrests " (trailing space); the server refuses a create that
+    """prod-account holds "Arrests " (trailing space); the server refuses a create that
     differs from an existing list only by case or whitespace. Export strips,
     apply adopts the target's form, and a 400 unique still resolves."""
     created = []
@@ -781,7 +941,7 @@ def test_task_preset_assigned_to_users_never_empty_and_failed_route_not_sticky()
     keys = ("assigned_to_user", "assigned_to_users", "assigned_to_role")
     for b in tps:
         assert sum(1 for k in keys if k in b) == 1, "exactly ONE assignee key, the other two absent: %s" % b
-    assert tps[0]["assigned_to_user"] == "user-self-uuid", "Adriana unmapped -> the applying user"
+    assert tps[0]["assigned_to_user"] == "user-self-uuid", "Emerson unmapped -> the applying user"
     assert tps[1] == {**tps[1], "assigned_to_role": "sensei"} and "assigned_to_users" not in tps[1]
     # a state file remembering a payload rejection must not block the retry
     import tempfile
@@ -819,7 +979,7 @@ def test_verify_phase_reports_missing_as_gaps_without_writes():
 
 def test_client_retry_hint_and_get_all_shapes():
     assert C._RETRY_HINT.search("Request was throttled. Expected available in 42 seconds.").group(1) == "42"
-    assert C.decode_claims(jwt(email="a@b.c"))["email"] == "a@b.c"
+    assert S.decode_claims(jwt(email="a@b.c"))["email"] == "a@b.c"
     st = Stub({("GET", "/x"): [{"uuid": "1"}]})
     assert st.get_all("/x") == [{"uuid": "1"}], "flat array listing"
 

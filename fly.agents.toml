@@ -1,0 +1,54 @@
+# SiftStack agents brain: one always-on machine, SQLite queue on its own volume.
+# Your own team: python deploy/agents_up.py --app <your-team-name> [--commit]. It creates the app and
+# its volume, sends your keys, deploys this file under YOUR app name and sets AGENTS_PUBLIC_URL, so the
+# name and URL below (ours) never reach your app. By hand, the same steps are:
+#   fly apps create <your-team-name>
+#   fly volumes create agents_data --size 1 --region iad -a <your-team-name>
+#   python deploy/sync_agents_secrets.py --app <your-team-name> --commit
+#   fly deploy -c fly.agents.toml -a <your-team-name>
+# A separate app from the SMS agent (siftstack) and the FTM pull (siftstack-ftm): a long deep
+# prospect run must never sit in front of an SMS webhook, and each app keeps its own volume.
+app = "siftstack-agents"
+primary_region = "iad"
+
+[build]
+  dockerfile = "deploy/Dockerfile.agents"
+
+[env]
+  AGENTS_PUBLIC_URL = "https://siftstack-agents.fly.dev"
+  AGENTS_SANDBOX_MEM_MB = "1280"   # one sandbox run; the brain and the Claude engine keep the rest of 2 GB
+  # Secrets beat [env]: if AGENTS_MODE is ever set as a secret, that value wins and this line
+  # lies. Ask the box: GET /health reports the effective mode. demo | dry | free | live:
+  #   demo  a new install: the team answers you in Slack, all dry, and runs nothing on its own
+  #   dry   plan mode: every stage in the playbook runs on its schedule and reports what it WOULD do
+  #   free  a stage marked live in team/autopilot.yaml that spends nothing acts; everything else stays dry
+  #   live  live stages and the workflows spend within the caps below and write back
+  # Move between them with a secret (fly secrets set AGENTS_MODE=dry -a <your-team-name>).
+  AGENTS_MODE = "demo"
+  AGENTS_RUN_CAP_USD = "5"
+  AGENTS_DAILY_CAP_USD = "25"            # the team's own work: the employees' turns and skills, the stages' data spend
+  AGENTS_RESEARCH_DAILY_CAP_USD = "25"   # research (every deep prospect) on its own cap, never the team's
+  AGENTS_DP_COLUMN = "Check Relatives"
+  # The deep prospect's research runs on the low-cost engine (two inexpensive models, cross-checked,
+  # a referee on a hard disagreement; measured $1.21 a record live against more than $4). The
+  # analysis passes stay on Claude. Remove this line and the Claude researcher does the research.
+  AGENTS_RESEARCH_ENGINE = "open"
+  # MLS offers: the public HMDA and Freddie Mac downloads behind the modeled mortgages, kept on the
+  # volume so a deploy does not make the next ask download them again.
+  MORTGAGE_MODEL_CACHE = "/data/mortgage_model"
+
+[mounts]
+  source = "agents_data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # Never auto-stop: a stopped machine drops the DataSift webhook and nothing replays it.
+  auto_stop_machines = false
+  auto_start_machines = true
+  min_machines_running = 1
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "2gb"   # the code sandbox (pandas) runs beside an employee turn

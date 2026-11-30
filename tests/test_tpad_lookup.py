@@ -5,7 +5,7 @@ address, so every one of them was dropped later as "missing address":
   1. TPAD 403s any request without a browser User-Agent.
   2. The HTML page ships an empty table shell; rows come from a JSON endpoint.
 
-TPAD also prints the house number LAST ("LAKESHORE DR  5705"), which fails
+TPAD also prints the house number LAST ("EXAMPLE DR  5705"), which fails
 validation and Smarty standardization if passed through unchanged.
 """
 
@@ -24,10 +24,10 @@ class TestAddressNormalization:
     @pytest.mark.parametrize(
         "raw,expected",
         [
-            ("LAKESHORE DR  5705", "5705 Lakeshore Dr"),
-            ("E BROADWAY AVE 213", "213 E Broadway Ave"),
-            ("OLD NILES FERRY DR 425", "425 Old Niles Ferry Dr"),
-            ("WRIGHTS FERRY RD 3532", "3532 Wrights Ferry Rd"),
+            ("EXAMPLE DR  5705", "5705 Example Dr"),
+            ("E SAMPLE AVE 213", "213 E Sample Ave"),
+            ("OLD SAMPLE FERRY DR 425", "425 Old Sample Ferry Dr"),
+            ("EXAMPLE FERRY RD 3532", "3532 Example Ferry Rd"),
         ],
     )
     def test_house_number_moves_to_the_front(self, raw, expected):
@@ -44,7 +44,7 @@ class TestAddressNormalization:
         assert _tpad_normalize_address(None) == ""
 
     def test_collapses_whitespace(self):
-        assert _tpad_normalize_address("  LAKESHORE   DR   5705 ") == "5705 Lakeshore Dr"
+        assert _tpad_normalize_address("  EXAMPLE   DR   5705 ") == "5705 Example Dr"
 
 
 class TestHeaders:
@@ -60,10 +60,10 @@ class TestHeaders:
 class TestParsing:
     def test_parses_json_rows(self, monkeypatch):
         rows = [{
-            "owner": "SMITH FELICIA & JOHN T JR ",
-            "propertyAddress": "LAKESHORE DR  5705",
+            "owner": "PRESCOTT LANETTE & DUANE T JR ",
+            "propertyAddress": "EXAMPLE DR  5705",
             "class": "Residential",
-            "parcelId": "104J H 03300 000",
+            "parcelId": "104J H 03812 000",
         }]
 
         class FakeResp:
@@ -76,9 +76,9 @@ class TestParsing:
         monkeypatch.setattr(property_lookup.requests, "post", lambda *a, **k: FakeResp())
         out = _tpad_lookup("SMITH JOHN")
         assert len(out) == 1
-        assert out[0]["address"] == "5705 Lakeshore Dr"
-        assert out[0]["owner"] == "SMITH FELICIA & JOHN T JR"
-        assert out[0]["parcel_id"] == "104J H 03300 000"
+        assert out[0]["address"] == "5705 Example Dr"
+        assert out[0]["owner"] == "PRESCOTT LANETTE & DUANE T JR"
+        assert out[0]["parcel_id"] == "104J H 03812 000"
         assert out[0]["classification"] == "Residential"
 
     def test_rows_without_an_address_are_skipped(self, monkeypatch):

@@ -281,7 +281,7 @@ Prepare analysis data as JSON with this structure:
 ```json
 {
     "subject_property": {
-        "address": "123 Main St",
+        "address": "123 Example St",
         "city": "Austin",
         "state": "TX",
         "zip": "78701",
@@ -297,7 +297,7 @@ Prepare analysis data as JSON with this structure:
     },
     "comps": [
         {
-            "address": "456 Oak Ave",
+            "address": "456 Sample Ave",
             "sale_date": "2025-12-15",
             "sale_price": 485000,
             "gla": 1780,
@@ -362,7 +362,7 @@ Prepare analysis data as JSON with this structure:
     "adjustments_applied": [
         {
             "comp_number": 1,
-            "comp_address": "456 Oak Ave",
+            "comp_address": "456 Sample Ave",
             "adjustment_type": "GLA",
             "reason": "Subject 70 sqft larger",
             "amount": -5000

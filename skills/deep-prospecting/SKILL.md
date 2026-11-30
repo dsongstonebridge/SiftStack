@@ -237,7 +237,7 @@ When the notice has a decedent name and PR/executor but NO property address (com
 - Score results by token overlap between search name and owner-on-file
 - Accept matches scoring 0.4 or higher (40% token overlap)
 - Try multiple name variations in order: full name, first+last only, without suffix (JR/SR/III)
-- For female decedents with 4+ name parts (e.g., "LULA ELIZABETH MASSIE JONES"), also try penultimate name as surname (maiden name variant)
+- For female decedents with 4+ name parts (e.g., "NETTIE ELIZABETH PRUITT JONES"), also try penultimate name as surname (maiden name variant)
 
 **Tier 2: Executor Family Search (if Tier 1 fails)**
 - Search county assessor by the executor/PR name instead
@@ -619,8 +619,8 @@ DECISION-MAKER: {FULL NAME}
   3  | (xxx) xxx-xxxx  | Mobile   | CBC             | MEDIUM
 
 --- EMAIL ADDRESSES ------------------------------------------------
-  1  | xxxx@xxxxx.com  | CBC, FPS
-  2  | xxxx@xxxxx.com  | CBC
+  1  | xxxx@example.com | CBC, FPS
+  2  | xxxx@example.com | CBC
 
 --- ADDRESSES ------------------------------------------------------
   Current:  {ADDRESS} (confirmed on TPS + FPS)

@@ -1,8 +1,8 @@
 """Name splitting for DataSift upload.
 
 A spelled-out middle name was being folded into the surname: the live probate
-record for personal representative "ERIC LEE SHARP" uploaded as
-first="Eric", last="Lee Sharp", which breaks record matching, mail merge and
+record for a personal representative named like "WENDELL LEE HARLOW" uploaded as
+first="Wendell", last="Lee Harlow", which breaks record matching, mail merge and
 any skip trace keyed on the surname.
 """
 
@@ -18,16 +18,16 @@ from datasift_formatter import _clean_and_split_name as split  # noqa: E402
 
 class TestMiddleNames:
     def test_spelled_out_middle_name_is_not_surname(self):
-        assert split("Eric Lee Sharp") == ("Eric", "Sharp")
+        assert split("Wendell Lee Harlow") == ("Wendell", "Harlow")
 
     def test_middle_initial_still_stripped(self):
-        assert split("Eric J. Yopp") == ("Eric", "Yopp")
+        assert split("Dwight J. Thacker") == ("Dwight", "Thacker")
 
     def test_two_middle_names(self):
         assert split("John Paul George Ringo") == ("John", "Ringo")
 
     def test_simple_two_part_name_unchanged(self):
-        assert split("Doris Young") == ("Doris", "Young")
+        assert split("Lorene Baskin") == ("Lorene", "Baskin")
 
     def test_single_token(self):
         assert split("Cher") == ("Cher", "")
@@ -48,8 +48,8 @@ class TestSurnameParticles:
         assert split(full) == (first, last)
 
     def test_st_prefix_survives_initial_stripping(self):
-        """'Richard C. St. Leger', the initial goes, the particle stays."""
-        assert split("Richard C. St. Leger") == ("Richard", "St. Leger")
+        """'Howard C. St. Leger', the initial goes, the particle stays."""
+        assert split("Howard C. St. Leger") == ("Howard", "St. Leger")
 
 
 class TestExistingBehaviourPreserved:
@@ -60,7 +60,7 @@ class TestExistingBehaviourPreserved:
         assert split("John AND Jane Smith") == ("John", "Smith")
 
     def test_entity_returns_empty(self):
-        assert split("Volunteer Home Buyers LLC") == ("", "")
+        assert split("Example Home Buyers LLC") == ("", "")
 
     def test_empty_input(self):
         assert split("") == ("", "")

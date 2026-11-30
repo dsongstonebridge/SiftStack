@@ -30,23 +30,23 @@ Four failures, each from one real row:
 
 | Input | Wrong output | Rule |
 |---|---|---|
-| `E J E Bourgeois` | "Hi E," | A bare initial is not a first name. |
-| `J A Murphy Group Llc` | "Hi Murphy," | A person-name rule applied to a company. Check entity first. |
-| `Haddad Amer Michael` | "Hi Haddad," | County records write LAST FIRST. |
-| `William David Faulkner Sr` | "Hi William David Faulkner Sr team," | A person is not a "team". |
+| `E J E Castellano` | "Hi E," | A bare initial is not a first name. |
+| `J A Pruett Group Llc` | "Hi Pruett," | A person-name rule applied to a company. Check entity first. |
+| `Nassar Karim Joseph` | "Hi Nassar," | County records write LAST FIRST. |
+| `Walter Dean Holloway Sr` | "Hi Walter Dean Holloway Sr team," | A person is not a "team". |
 
 An entity has an oracle for the last-first problem: the company name. A bare
 person name has none, so a person name of 3+ tokens is **ambiguous and gets no
-addressee at all**. That costs a correct "William" on one row to avoid a wrong
-"Haddad" on another, which is the right trade in a cold text: no name reads
+addressee at all**. That costs a correct "Walter" on one row to avoid a wrong
+"Nassar" on another, which is the right trade in a cold text: no name reads
 fine, the wrong name reads like a list.
 
 For entities, keep the brand intact. Strip only the legal suffix; PROPERTIES,
 HOLDINGS, GROUP and PARTNERS are part of the name. If a message runs long, fit
 it by choosing a shorter VARIANT, never by trimming the company's name — that
-produced "Affordable Houses and Real team".
+produced "Example Houses and Real team".
 
-When you cannot name the signer, say so. "Hi Smithbilt team (sorry, couldn't
+When you cannot name the signer, say so. "Hi Samplebilt team (sorry, couldn't
 find the signing member)" is more honest, and reads better, than pretending.
 
 ## The audit

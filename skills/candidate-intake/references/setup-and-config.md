@@ -8,7 +8,7 @@ Run this once per role, or whenever the role or criteria change. The output is
 
 Ask in one or two grouped questions, not an interrogation. Collect:
 
-1. **Role and company.** e.g. "Cold Caller" at "Volunteer Home Buyers". The
+1. **Role and company.** e.g. "Cold Caller" at "Example Home Buyers". The
    role name appears in outreach templates, so keep it short and natural.
 2. **Must-haves.** 2-4 dealbreaker criteria. For each, write a `label` and a
    list of lowercase `keywords` that would appear in a candidate's resume,

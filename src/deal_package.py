@@ -1,4 +1,4 @@
-"""Spec-driven deal-package workbook generator (the 158 Old State structure,
+"""Spec-driven deal-package workbook generator (the 158 Example State structure,
 generalized). One clean Excel file per property with six sheets:
 
   1 Deal Summary    the numbers to use, value anchors, done-work story, gates

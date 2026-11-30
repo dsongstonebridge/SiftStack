@@ -34,7 +34,7 @@ the richest channel: it usually has a resume, screener answers, and location.
   approves outreach.
 - Resumes are sometimes images or PDFs rendered in a viewer. Read what renders;
   if unreadable, set `resume_url` to the resume tab URL and note it.
-- Indeed masks emails as relay addresses (`...@indeedemail.com`). A relay
+- Indeed masks emails as relay addresses on the `indeedemail.com` domain. A relay
   address is still valid for dedupe and for email outreach; record it as-is.
 
 ## Outreach on this channel

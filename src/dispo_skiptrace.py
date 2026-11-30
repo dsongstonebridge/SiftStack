@@ -1,6 +1,6 @@
 """Three-source dispo skip-trace waterfall with a per-contact audit matrix.
 
-Built from the 158 Old State dispo run. For every contact it runs:
+Built from the 158 Example State dispo run. For every contact it runs:
   Source 1  Enformion Person Search (devapi PersonSearch, address-anchored)
   Source 2  Tracerfy batch trace ($0.02/record)
   Source 3  web people-search cross-check  (MANUAL: this module leaves a slot

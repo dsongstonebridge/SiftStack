@@ -1,5 +1,6 @@
 """Route B MMS sender: drives the smrtPhone web-app Inbox to text each foreclosure
-homeowner their auction-notice screenshot + the personalized message.
+homeowner their auction-notice screenshot + the personalized message. Staff-only: it runs
+on the team's own workstation with a saved smrtPhone browser session, and it is paused.
 
 Consumes the send plan (mms_send_plan.csv / mms_send_queue.csv), reuses the saved
 smrtPhone session (smrtphone_state.json), downloads each Dropbox screenshot to a
@@ -27,8 +28,8 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-SS = Path(r"c:\Users\Tyrus\OneDrive\SiftStack")
-API = Path(r"c:\Users\Tyrus\OneDrive\Desktop\Deal Room Coaching Call\_api")
+SS = Path(r"c:\Users\you\OneDrive\SiftStack")
+API = Path(r"c:\Users\you\OneDrive\Desktop\Deal Room Coaching Call\_api")
 sys.path.insert(0, str(SS / "src"))
 sys.path.insert(0, str(API))
 from playwright.async_api import async_playwright  # noqa: E402

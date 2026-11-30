@@ -22,13 +22,13 @@ Combines property valuation (comping) and renovation cost estimation (rehab) int
 
 ### Option 1: Natural Language
 Just describe what you need:
-- "Analyze this deal at 123 Main St, Dayton OH"
+- "Analyze this deal at 123 Example St, Dayton OH"
 - "I've got photos of a property — what's it worth and what would the rehab cost?"
 - "Run the numbers on this house"
 
 ### Option 2: Slash Command
 ```
-/analyze-deal 123 Main St, Dayton OH 45402
+/analyze-deal 123 Example St, Dayton OH 45402
 ```
 
 ### Best Results

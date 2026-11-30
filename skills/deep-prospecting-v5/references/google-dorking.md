@@ -8,7 +8,7 @@ Google dorking uses advanced search operators to find specific information about
 |----------|---------|---------|
 | `site:` | Search specific website | `site:legacy.com "John Smith"` |
 | `intitle:` | Words in page title | `intitle:obituary "John Smith"` |
-| `filetype:` | Specific file types | `filetype:pdf "123 Main St"` |
+| `filetype:` | Specific file types | `filetype:pdf "123 Example St"` |
 | `"exact phrase"` | Exact match | `"John A Smith" Knoxville` |
 | `-exclude` | Remove results | `"John Smith" -facebook` |
 
@@ -28,7 +28,7 @@ intitle:obituary "John Smith" Tennessee
 
 **Property records search:**
 ```
-"John Smith" "123 Main Street" deed
+"John Smith" "123 Example Street" deed
 site:tn.gov "John Smith" property
 filetype:pdf "John Smith" deed Knox County
 ```
@@ -37,13 +37,13 @@ filetype:pdf "John Smith" deed Knox County
 
 **Property address search:**
 ```
-"123 Main Street" Knoxville owner
-"123 Main St" Knox County deed
+"123 Example Street" Knoxville owner
+"123 Example St" Knox County deed
 ```
 
 **Tax records:**
 ```
-site:kgis.org "123 Main Street"
+site:kgis.org "123 Example Street"
 "parcel" "123 Main" Knox County
 ```
 

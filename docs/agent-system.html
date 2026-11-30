@@ -249,22 +249,22 @@ footer p { margin:0 0 6px; }
 <div class="mast">
   <div class="wrap mast-in">
     <p class="eyebrow">
-      <span>SiftStack</span><span class="sep">/</span><span>Build 1.0.54</span>
-      <span class="sep">/</span><span>2026-09-21</span>
+      <span>SiftStack</span><span class="sep">/</span><span>Build 1.0.98</span>
+      <span class="sep">/</span><span>2026-11-24</span>
     </p>
     <h1>SiftStack AI Agent Org Chart</h1>
     <p class="lede">Every agent, what triggers it, what it touches, where a human still signs off, and the specific trap each one exists to avoid.</p>
 
     <div class="stats">
-      <div class="stat"><b>82</b><span>agents</span></div>
+      <div class="stat"><b>101</b><span>agents</span></div>
       <div class="stat"><b>9</b><span>divisions</span></div>
-      <div class="stat"><b>75</b><span>live in production</span></div>
-      <div class="stat"><b>55</b><span>with a human gate</span></div>
+      <div class="stat"><b>86</b><span>live in production</span></div>
+      <div class="stat"><b>74</b><span>with a human gate</span></div>
     </div>
 
     <div class="install">
       <h2>Install the skill library</h2>
-      <p>27 Claude skills that drive the agents below. One command, into Claude Code.
+      <p>35 Claude skills that drive the agents below. One command, into Claude Code.
          No clone, no pip, no virtualenv.</p>
       <div class="cmd">
         <code id="cmd">curl -fsSL https://raw.githubusercontent.com/DataSift-Ty-Personal/SiftStack/main/install.py | python3 -</code>
@@ -621,7 +621,7 @@ footer p { margin:0 0 6px; }
   <header class="dept-head">
     <h3>Enrichment &amp; Identity</h3>
     <p class="dept-tag">Who actually owns it and who can legally sign</p>
-    <span class="dept-count"><b>10</b> agents</span>
+    <span class="dept-count"><b>15</b> agents</span>
   </header>
   <div class="grid"><article class="agent" data-dept="enrich" data-status="live" data-phase="1" data-human="yes" data-search="enrichment pipeline ten-plus step chain that takes a bare address to a dialable decision maker. src/enrichment_pipeline.py every step is optional and states its own failure. one dead api must never take the record with it. enrichment_pipeline.py">
   <details>
@@ -742,7 +742,7 @@ footer p { margin:0 0 6px; }
       <div class="trap"><div class="trap-k">The trap this exists to avoid</div><p>Entities cannot be name-traced. 35 of 321 vacant owners were LLCs or trusts, so filter them out of the consumer skip-trace batch up front or you burn the spend. The v1 BusinessSearch type is access-denied; only BusinessV2 works.</p></div>
     </div>
   </details>
-</article><article class="agent" data-dept="enrich" data-status="live" data-phase="1" data-human="no" data-search="tracerfy skip trace cheap batch phone and email fill at about two cents a record. src/tracerfy_skip_tracer.py, src/tracerfy_ftm.py datasift merges phones rather than replacing them, so tracerfy and enformion accumulate. run them sequentially, then re-score and re-tag. one live run went from 109 to 302 phones across 33 records. tracerfy">
+</article><article class="agent" data-dept="enrich" data-status="live" data-phase="1" data-human="no" data-search="tracerfy skip trace cheap batch phone and email fill at about two cents a record. src/tracerfy_skip_tracer.py, src/tracerfy_ftm.py, src/enformion_ftm.py, src/phone_tiers.py datasift merges phones rather than replacing them, so tracerfy and enformion accumulate. each re-skip reads the account&#x27;s own list, quotes the most it can cost and buys nothing without --commit; phone_tiers.py (or --score) then scores only the numbers with no tier. one live run went from 109 to 302 phones across 33 records. tracerfy">
   <details>
     <summary>
       <span class="dot dot-live" aria-hidden="true"></span>
@@ -752,14 +752,14 @@ footer p { margin:0 0 6px; }
         
       </span>
       <span class="agent-role">Cheap batch phone and email fill at about two cents a record.</span>
-      <code class="src">src/tracerfy_skip_tracer.py, src/tracerfy_ftm.py</code>
+      <code class="src">src/tracerfy_skip_tracer.py, src/tracerfy_ftm.py, src/enformion_ftm.py, src/phone_tiers.py</code>
     </summary>
     <div class="agent-body">
-      <div class="fact"><div class="fact-k">Trigger</div><div class="fact-v">Any record or relative missing contact data.</div></div><div class="fact"><div class="fact-k">What it does</div><ul class="fact-v steps"><li>Batch submission</li><li>Merge found phones back by address upsert</li></ul></div><div class="fact"><div class="fact-k">Human signs off</div><div class="fact-v muted">Nobody. Runs unattended.</div></div><div class="fact"><div class="fact-k">Outputs</div><div class="fact-v">Phone numbers, Emails</div></div><div class="fact"><div class="fact-k">Touches</div><div class="fact-v chips"><span class="chip">Tracerfy</span></div></div>
-      <div class="trap"><div class="trap-k">The trap this exists to avoid</div><p>DataSift MERGES phones rather than replacing them, so Tracerfy and Enformion accumulate. Run them sequentially, then re-score and re-tag. One live run went from 109 to 302 phones across 33 records.</p></div>
+      <div class="fact"><div class="fact-k">Trigger</div><div class="fact-v">Any record or relative missing contact data: python src/tracerfy_ftm.py (dry), then --commit.</div></div><div class="fact"><div class="fact-k">What it does</div><ul class="fact-v steps"><li>Batch submission</li><li>Merge found phones back by address upsert</li></ul></div><div class="fact"><div class="fact-k">Human signs off</div><div class="fact-v muted">Nobody. Runs unattended.</div></div><div class="fact"><div class="fact-k">Outputs</div><div class="fact-v">Phone numbers, Emails</div></div><div class="fact"><div class="fact-k">Touches</div><div class="fact-v chips"><span class="chip">Tracerfy</span></div></div>
+      <div class="trap"><div class="trap-k">The trap this exists to avoid</div><p>DataSift MERGES phones rather than replacing them, so Tracerfy and Enformion accumulate. Each re-skip reads the account&#x27;s own list, quotes the most it can cost and buys nothing without --commit; phone_tiers.py (or --score) then scores only the numbers with no tier. One live run went from 109 to 302 phones across 33 records.</p></div>
     </div>
   </details>
-</article><article class="agent" data-dept="enrich" data-status="live" data-phase="1" data-human="no" data-search="phone validator scores every number and sorts the call list into dial tiers. src/phone_validator.py on a shared household line the owner rule wins: the number carries source and tier only, never a relationship tag, or the dial sheet labels the owner&#x27;s own landline &#x27;husband&#x27;. trestle iq">
+</article><article class="agent" data-dept="enrich" data-status="live" data-phase="1" data-human="no" data-search="phone validator scores every number and sorts the call list into dial tiers. src/phone_validator.py, src/phone_tiers.py on a shared household line the owner rule wins: the number carries source and tier only, never a relationship tag, or the dial sheet labels the owner&#x27;s own landline &#x27;husband&#x27;. trestle iq">
   <details>
     <summary>
       <span class="dot dot-live" aria-hidden="true"></span>
@@ -769,10 +769,10 @@ footer p { margin:0 0 6px; }
         
       </span>
       <span class="agent-role">Scores every number and sorts the call list into dial tiers.</span>
-      <code class="src">src/phone_validator.py</code>
+      <code class="src">src/phone_validator.py, src/phone_tiers.py</code>
     </summary>
     <div class="agent-body">
-      <div class="fact"><div class="fact-k">Trigger</div><div class="fact-v">After every skip-trace pass.</div></div><div class="fact"><div class="fact-k">What it does</div><ul class="fact-v steps"><li>Trestle phone_intel scores activity and line type</li><li>Tiers: 81-100 dial first, 61-80 second, 41-60 third, 21-40 fourth, 0-20 drop</li><li>Litigator risk check</li><li>Writes phone tags back to DataSift</li></ul></div><div class="fact"><div class="fact-k">Human signs off</div><div class="fact-v muted">Nobody. Runs unattended.</div></div><div class="fact"><div class="fact-k">Outputs</div><div class="fact-v">Tiered dial list, DataSift phone tags</div></div><div class="fact"><div class="fact-k">Touches</div><div class="fact-v chips"><span class="chip">Trestle IQ</span></div></div>
+      <div class="fact"><div class="fact-k">Trigger</div><div class="fact-v">After every skip-trace pass: python src/phone_tiers.py --list &lt;list&gt; (dry), then --commit.</div></div><div class="fact"><div class="fact-k">What it does</div><ul class="fact-v steps"><li>Trestle phone_intel scores activity and line type</li><li>Tiers: 81-100 dial first, 61-80 second, 41-60 third, 21-40 fourth, 0-20 drop</li><li>Litigator risk check</li><li>Writes phone tags back to DataSift</li></ul></div><div class="fact"><div class="fact-k">Human signs off</div><div class="fact-v muted">Nobody. Runs unattended.</div></div><div class="fact"><div class="fact-k">Outputs</div><div class="fact-v">Tiered dial list, DataSift phone tags</div></div><div class="fact"><div class="fact-k">Touches</div><div class="fact-v chips"><span class="chip">Trestle IQ</span></div></div>
       <div class="trap"><div class="trap-k">The trap this exists to avoid</div><p>On a shared household line the owner rule wins: the number carries source and tier only, never a relationship tag, or the dial sheet labels the owner&#x27;s own landline &#x27;Husband&#x27;.</p></div>
     </div>
   </details>
@@ -793,12 +793,97 @@ footer p { margin:0 0 6px; }
       <div class="trap"><div class="trap-k">The trap this exists to avoid</div><p>Courthouse probate records have decedent and executor names but no property address. Without this three-tier lookup the entire probate niche is unusable.</p></div>
     </div>
   </details>
+</article><article class="agent" data-dept="enrich" data-status="gated" data-phase="2" data-human="yes" data-search="research agent deep prospects one record on its own when its status changes to deep prospecting, then writes the decision makers and their numbers back. src/agents/research/deep_prospect.py an obituary on the record does not mean the owner died: it is often the spouse&#x27;s. the owner is marked deceased only when an obituary opened in this run backs it and the decedent shares two name tokens with the owner of record. claude smartskip trestle datasift api fly.io">
+  <details>
+    <summary>
+      <span class="dot dot-gated" aria-hidden="true"></span>
+      <span class="agent-name">Research Agent</span>
+      <span class="agent-meta">
+        <span class="badge badge-gated">Gated</span>
+        <span class="badge badge-gate">Human gate</span>
+      </span>
+      <span class="agent-role">Deep prospects one record on its own when its status changes to Deep Prospecting, then writes the decision makers and their numbers back.</span>
+      <code class="src">src/agents/research/deep_prospect.py</code>
+    </summary>
+    <div class="agent-body">
+      <div class="fact"><div class="fact-k">Trigger</div><div class="fact-v">DataSift sequence: status changed to Deep Prospecting, webhook to the siftstack-agents box.</div></div><div class="fact"><div class="fact-k">What it does</div><ul class="fact-v steps"><li>The webhook queues a task and answers in milliseconds</li><li>Runs the single-record v5 chain with Claude as the researcher, using web search and fetch</li><li>A claim that cites a page Claude never opened in this run moves to unresolved</li><li>Spends only inside a per-run and a daily cap, and skips a paid phase rather than crossing one</li><li>Writes phones, notes and death fields back, then posts the property file to Slack</li></ul></div><div class="fact"><div class="fact-k">Human signs off</div><ul class="fact-v steps"><li>Dry by default: no vendor spend and no CRM write until live mode is switched on</li></ul></div><div class="fact"><div class="fact-k">Outputs</div><div class="fact-v">Property file, CRM write-back, Slack post</div></div><div class="fact"><div class="fact-k">Touches</div><div class="fact-v chips"><span class="chip">Claude</span><span class="chip">SmartSkip</span><span class="chip">Trestle</span><span class="chip">DataSift API</span><span class="chip">Fly.io</span></div></div>
+      <div class="trap"><div class="trap-k">The trap this exists to avoid</div><p>An obituary on the record does not mean the owner died: it is often the spouse&#x27;s. The owner is marked deceased only when an obituary opened in this run backs it AND the decedent shares two name tokens with the owner of record.</p></div>
+    </div>
+  </details>
+</article><article class="agent" data-dept="enrich" data-status="live" data-phase="1" data-human="yes" data-search="single-record deep prospect runs deep prospecting v5 on any one record by its street line, including the heir pass an estate needs. src/deep_prospect_record.py drop obituary middle names on heir traces: three of four children came back empty with them and all three matched without. query the county tax api by street, never by the crm parcel id, because the search is fuzzy and a parcel id returned 22 unrelated parcels. smartskip tracerfy trestle real contact knox county tax api datasift api">
+  <details>
+    <summary>
+      <span class="dot dot-live" aria-hidden="true"></span>
+      <span class="agent-name">Single-Record Deep Prospect</span>
+      <span class="agent-meta">
+        <span class="badge badge-live">Live</span>
+        <span class="badge badge-gate">Human gate</span>
+      </span>
+      <span class="agent-role">Runs deep prospecting v5 on any one record by its street line, including the heir pass an estate needs.</span>
+      <code class="src">src/deep_prospect_record.py</code>
+    </summary>
+    <div class="agent-body">
+      <div class="fact"><div class="fact-k">Trigger</div><div class="fact-v">python src/deep_prospect_record.py --address &quot;&lt;street&gt;&quot; --phase records, then smartskip, heirs, score, verify, build, writeback</div></div><div class="fact"><div class="fact-k">What it does</div><ul class="fact-v steps"><li>Reuses every Dream 100 deep-prospecting phase</li><li>Heir pass: a second SmartSkip bulk order with each decision maker as the subject, at a street, never name plus city</li><li>Trestle Real Contact says whose number each one really is</li><li>Gap-fills a decision maker with no live number</li></ul></div><div class="fact"><div class="fact-k">Human signs off</div><ul class="fact-v steps"><li>A researcher writes the research and analysis files (the Research agent automates this)</li><li>--commit to spend or write</li></ul></div><div class="fact"><div class="fact-k">Outputs</div><div class="fact-v">Property pack PDF, CRM write-back</div></div><div class="fact"><div class="fact-k">Touches</div><div class="fact-v chips"><span class="chip">SmartSkip</span><span class="chip">Tracerfy</span><span class="chip">Trestle Real Contact</span><span class="chip">Knox County Tax API</span><span class="chip">DataSift API</span></div></div>
+      <div class="trap"><div class="trap-k">The trap this exists to avoid</div><p>Drop obituary middle names on heir traces: three of four children came back empty with them and all three matched without. Query the county tax API by street, never by the CRM parcel id, because the search is fuzzy and a parcel id returned 22 unrelated parcels.</p></div>
+    </div>
+  </details>
+</article><article class="agent" data-dept="enrich" data-status="live" data-phase="1" data-human="yes" data-search="dream 100 deep prospect researches the top of the dream 100 until each record names who must sign and which number reaches them. src/dream100_dp.py every record changed once researched: three of the top five owners were dead and the team had been calling all three by name. audio models also invent speech on short call recordings (660 words from 11 seconds), so a transcript counts only at 3 words a second or less of real audio. smartskip tracerfy trestle openrouter / gemini datasift api">
+  <details>
+    <summary>
+      <span class="dot dot-live" aria-hidden="true"></span>
+      <span class="agent-name">Dream 100 Deep Prospect</span>
+      <span class="agent-meta">
+        <span class="badge badge-live">Live</span>
+        <span class="badge badge-gate">Human gate</span>
+      </span>
+      <span class="agent-role">Researches the top of the Dream 100 until each record names who must sign and which number reaches them.</span>
+      <code class="src">src/dream100_dp.py</code>
+    </summary>
+    <div class="agent-body">
+      <div class="fact"><div class="fact-k">Trigger</div><div class="fact-v">python src/dream100_dp.py --phase records | smartskip | merge | gapfill | score | build | writeback | qa</div></div><div class="fact"><div class="fact-k">What it does</div><ul class="fact-v steps"><li>Pulls the record, its activity log and the county title</li><li>SmartSkip relatives and phones, then gap-fill and Trestle tiers</li><li>A researcher writes sourced facts; the module never invents a relative</li><li>Builds a pack per property and writes the findings back</li></ul></div><div class="fact"><div class="fact-k">Human signs off</div><ul class="fact-v steps"><li>Every claim in the research layer carries a URL and a verbatim quote</li></ul></div><div class="fact"><div class="fact-k">Outputs</div><div class="fact-v">Pack PDF per property, Workbook plus a redacted demo twin, CRM write-back</div></div><div class="fact"><div class="fact-k">Touches</div><div class="fact-v chips"><span class="chip">SmartSkip</span><span class="chip">Tracerfy</span><span class="chip">Trestle</span><span class="chip">OpenRouter / Gemini</span><span class="chip">DataSift API</span></div></div>
+      <div class="trap"><div class="trap-k">The trap this exists to avoid</div><p>Every record changed once researched: three of the top five owners were dead and the team had been calling all three by name. Audio models also invent speech on short call recordings (660 words from 11 seconds), so a transcript counts only at 3 words a second or less of real audio.</p></div>
+    </div>
+  </details>
+</article><article class="agent" data-dept="enrich" data-status="live" data-phase="1" data-human="yes" data-search="curative title ranking ranks every house in the account tied to an owner&#x27;s death on its odds of being a curative title deal: the owner died, the title is still in that name, no probate, taxes or liens behind, and enough equity for every heir&#x27;s share. src/curative_title.py an obituary on the record is not proof the owner died: it can be the co-owner&#x27;s, and a married couple&#x27;s house passes to the survivor, so it is stuck only after the second death. a death counts when the age at death fits the owner&#x27;s age; a name alone never does. datasift api siftmap county tax rolls obituary index probate index smartskip">
+  <details>
+    <summary>
+      <span class="dot dot-live" aria-hidden="true"></span>
+      <span class="agent-name">Curative Title Ranking</span>
+      <span class="agent-meta">
+        <span class="badge badge-live">Live</span>
+        <span class="badge badge-gate">Human gate</span>
+      </span>
+      <span class="agent-role">Ranks every house in the account tied to an owner&#x27;s death on its odds of being a curative title deal: the owner died, the title is still in that name, no probate, taxes or liens behind, and enough equity for every heir&#x27;s share.</span>
+      <code class="src">src/curative_title.py</code>
+    </summary>
+    <div class="agent-body">
+      <div class="fact"><div class="fact-k">Trigger</div><div class="fact-v">python src/curative_title.py rank --county &quot;&lt;County, ST&gt;&quot;</div></div><div class="fact"><div class="fact-k">What it does</div><ul class="fact-v steps"><li>Reads every record on the Obituary, Probate and Foreclosure lists in full, with its SiftMap detail (records in the account only)</li><li>Reads the county&#x27;s live tax roll, the city&#x27;s own bill, the obituary index and the probate index where the county has a built-in source</li><li>Checks each owner&#x27;s death against the obituary index by age, catching the spouse trap and the same-name stranger</li><li>Scores 105 points (death and title, no probate, taxes and liens, money, disconnection, penalties) and sets a tier and a play</li></ul></div><div class="fact"><div class="fact-k">Human signs off</div><ul class="fact-v steps"><li>Reads the workbook and picks how deep to research</li><li>--commit and an approved count for any paid step</li></ul></div><div class="fact"><div class="fact-k">Outputs</div><div class="fact-v">The ranked workbook (work list, all ranked, taxes behind, probate deals, family trees, ruled out), scored.json for the heir research and the loader</div></div><div class="fact"><div class="fact-k">Touches</div><div class="fact-v chips"><span class="chip">DataSift API</span><span class="chip">SiftMap</span><span class="chip">County tax rolls</span><span class="chip">Obituary index</span><span class="chip">Probate index</span><span class="chip">SmartSkip</span></div></div>
+      <div class="trap"><div class="trap-k">The trap this exists to avoid</div><p>An obituary on the record is not proof the owner died: it can be the co-owner&#x27;s, and a married couple&#x27;s house passes to the survivor, so it is stuck only after the second death. A death counts when the age at death fits the owner&#x27;s age; a name alone never does.</p></div>
+    </div>
+  </details>
+</article><article class="agent" data-dept="enrich" data-status="live" data-phase="1" data-human="yes" data-search="heir story research researches one curative house at a time: every death and its order, whose estate holds the house, every heir tied by a record that names the parent, each share under the state&#x27;s law, and where each heir lives. src/curative_engine/stories.py a spouse&#x27;s children are stepchildren and inherit nothing unless adopted, and children from an earlier marriage inherit the same share as any other child: every heir needs a record that names the decedent as the parent. claude code web search enformion scrapfly trestle real contact">
+  <details>
+    <summary>
+      <span class="dot dot-live" aria-hidden="true"></span>
+      <span class="agent-name">Heir Story Research</span>
+      <span class="agent-meta">
+        <span class="badge badge-live">Live</span>
+        <span class="badge badge-gate">Human gate</span>
+      </span>
+      <span class="agent-role">Researches one curative house at a time: every death and its order, whose estate holds the house, every heir tied by a record that names the parent, each share under the state&#x27;s law, and where each heir lives.</span>
+      <code class="src">src/curative_engine/stories.py</code>
+    </summary>
+    <div class="agent-body">
+      <div class="fact"><div class="fact-k">Trigger</div><div class="fact-v">python src/curative_title.py stories select, then stories run (each house in its own Claude Code session)</div></div><div class="fact"><div class="fact-k">What it does</div><ul class="fact-v steps"><li>Builds each house&#x27;s input from the ranking, the family tree, the obituary index and the probate index</li><li>Runs each house in a clean headless Claude Code session following heir_method.md, capped per house and per day</li><li>Writes heirs.json and a one-page story.md per house, then a verdict (work now, research more, will or probate, under $50K a share, not curative)</li><li>Checks each heir&#x27;s numbers with Trestle Real Contact before any are loaded</li></ul></div><div class="fact"><div class="fact-k">Human signs off</div><ul class="fact-v steps"><li>A person may correct a house with heirs_verified.json, which wins</li><li>An attorney confirms who inherits before any share is bought</li></ul></div><div class="fact"><div class="fact-k">Outputs</div><div class="fact-v">heirs.json and story.md per house, stories_results.json for the loader, phones_checked.json</div></div><div class="fact"><div class="fact-k">Touches</div><div class="fact-v chips"><span class="chip">Claude Code</span><span class="chip">Web search</span><span class="chip">Enformion</span><span class="chip">Scrapfly</span><span class="chip">Trestle Real Contact</span></div></div>
+      <div class="trap"><div class="trap-k">The trap this exists to avoid</div><p>A spouse&#x27;s children are stepchildren and inherit nothing unless adopted, and children from an earlier marriage inherit the same share as any other child: every heir needs a record that names the decedent as the parent.</p></div>
+    </div>
+  </details>
 </article></div>
 </section><section class="dept" id="dept-deal" data-dept="deal">
   <header class="dept-head">
     <h3>Deal Analysis</h3>
     <p class="dept-tag">What it is worth, what it costs, what you can pay</p>
-    <span class="dept-count"><b>13</b> agents</span>
+    <span class="dept-count"><b>14</b> agents</span>
   </header>
   <div class="grid"><article class="agent" data-dept="deal" data-status="live" data-phase="1" data-human="yes" data-search="post-walkthrough package the one workbook you build the hour after walking a house. nine sheets, sift-linked. src/post_walkthrough.py exact numbers, not ranges, in the cells. a wide band is not an answer you can take to a seller or a buyer. the lo/hi still drives the math and surfaces as one &#x27;if it moves&#x27; sensitivity line. sift deal room api siftmap zillow openpyxl">
   <details>
@@ -936,6 +1021,23 @@ footer p { margin:0 0 6px; }
       <div class="trap"><div class="trap-k">The trap this exists to avoid</div><p>The template&#x27;s six exit slots were placeholders, not a quota. If nothing clears its gate, the two closest misses render under an explicit banner rather than fabricating a recommendation. Novation is not modelled at all, it was removed rather than hidden.</p></div>
     </div>
   </details>
+</article><article class="agent" data-dept="deal" data-status="live" data-phase="1" data-human="yes" data-search="mls offer engine every active listing in a market gets a cash offer priced off what investors paid nearby and, where the seller&#x27;s loan allows, a subject-to or seller-finance offer, with the listing agent to call. src/mls_offers.py, src/mls_offers_api.py, src/mortgage_model.py datasift&#x27;s acceptable use allows siftmap detail reads in volume only for records in your own account, so the screen runs on search alone and only the shortlist is read in full. a listing&#x27;s active status also lags: check the listing before an offer goes out. siftmap hmda freddie mac census geocoder zillow (optional) openpyxl">
+  <details>
+    <summary>
+      <span class="dot dot-live" aria-hidden="true"></span>
+      <span class="agent-name">MLS Offer Engine</span>
+      <span class="agent-meta">
+        <span class="badge badge-live">Live</span>
+        <span class="badge badge-gate">Human gate</span>
+      </span>
+      <span class="agent-role">Every active listing in a market gets a cash offer priced off what investors paid nearby and, where the seller&#x27;s loan allows, a subject-to or seller-finance offer, with the listing agent to call.</span>
+      <code class="src">src/mls_offers.py, src/mls_offers_api.py, src/mortgage_model.py</code>
+    </summary>
+    <div class="agent-body">
+      <div class="fact"><div class="fact-k">Trigger</div><div class="fact-v">python src/mls_offers.py --county &quot;Knox, TN&quot; --phase all, or ask Roma in Slack (mls_offers)</div></div><div class="fact"><div class="fact-k">What it does</div><ul class="fact-v steps"><li>SiftMap search screens every active single-family listing: days on market, distress flags, equity</li><li>Investor purchases nearby, split into price bands by search, set what our buyers pay</li><li>Shortlists the best, then reads full details only for listings already in the account, or added on the operator&#x27;s yes</li><li>Models each seller&#x27;s loan from public data (HMDA, Freddie Mac) for the subject-to math</li><li>Writes the offer workbook and a draft first text to each listing agent</li></ul></div><div class="fact"><div class="fact-k">Human signs off</div><ul class="fact-v steps"><li>A person sends every offer; the workflow drafts and never sends</li><li>Adding listings to the account uses the record allowance and needs the operator&#x27;s yes</li></ul></div><div class="fact"><div class="fact-k">Outputs</div><div class="fact-v">Offer workbook (Offers, Subject-to, Agents, Price watch), Agent outreach CSV</div></div><div class="fact"><div class="fact-k">Touches</div><div class="fact-v chips"><span class="chip">SiftMap</span><span class="chip">HMDA</span><span class="chip">Freddie Mac</span><span class="chip">Census geocoder</span><span class="chip">Zillow (optional)</span><span class="chip">openpyxl</span></div></div>
+      <div class="trap"><div class="trap-k">The trap this exists to avoid</div><p>DataSift&#x27;s acceptable use allows SiftMap detail reads in volume only for records in your own account, so the screen runs on search alone and only the shortlist is read in full. A listing&#x27;s Active status also lags: check the listing before an offer goes out.</p></div>
+    </div>
+  </details>
 </article><article class="agent" data-dept="deal" data-status="live" data-phase="1" data-human="yes" data-search="deal analyzer mao, roi, and financing scenarios across multiple loan structures. src/deal_analyzer.py transfer tax defaults are tennessee-specific. the skill ships a state reference table because shipping one state&#x27;s number as universal is how community users get burned. deal_analyzer.py">
   <details>
     <summary>
@@ -970,7 +1072,7 @@ footer p { margin:0 0 6px; }
       <div class="trap"><div class="trap-k">The trap this exists to avoid</div><p>ROI reads as cash-on-cash when financed, and a financed flip must ALSO clear the $10K wholesale floor to stay suggested. No financing block means the old cash-basis math, byte identical.</p></div>
     </div>
   </details>
-</article><article class="agent" data-dept="deal" data-status="live" data-phase="2" data-human="yes" data-search="lot split underwriter underwrites splitting a parcel as its own exit lane. src/lot_split_underwrite.py run on 306 n morgan and 2810 barton. treat the split as an exit lane that competes with the others, not as free upside stacked on top. knox tax api siftmap">
+</article><article class="agent" data-dept="deal" data-status="live" data-phase="2" data-human="yes" data-search="lot split underwriter underwrites splitting a parcel as its own exit lane. src/lot_split_underwrite.py run on two live deals. treat the split as an exit lane that competes with the others, not as free upside stacked on top. knox tax api siftmap">
   <details>
     <summary>
       <span class="dot dot-live" aria-hidden="true"></span>
@@ -984,7 +1086,7 @@ footer p { margin:0 0 6px; }
     </summary>
     <div class="agent-body">
       <div class="fact"><div class="fact-k">Trigger</div><div class="fact-v">python src/lot_split_underwrite.py</div></div><div class="fact"><div class="fact-k">What it does</div><ul class="fact-v steps"><li>Parcel and zoning review</li><li>Split scenario economics</li><li>Comparison against the standard lanes</li></ul></div><div class="fact"><div class="fact-k">Human signs off</div><ul class="fact-v steps"><li>Zoning confirmation before relying on it</li></ul></div><div class="fact"><div class="fact-k">Outputs</div><div class="fact-v">Lot split underwrite workbook</div></div><div class="fact"><div class="fact-k">Touches</div><div class="fact-v chips"><span class="chip">Knox Tax API</span><span class="chip">SiftMap</span></div></div>
-      <div class="trap"><div class="trap-k">The trap this exists to avoid</div><p>Run on 306 N Morgan and 2810 Barton. Treat the split as an exit lane that competes with the others, not as free upside stacked on top.</p></div>
+      <div class="trap"><div class="trap-k">The trap this exists to avoid</div><p>Run on two live deals. Treat the split as an exit lane that competes with the others, not as free upside stacked on top.</p></div>
     </div>
   </details>
 </article><article class="agent" data-dept="deal" data-status="live" data-phase="1" data-human="yes" data-search="lender package builder the 8-piece set handed to a private money lender to fund one named property. src/lender_package.py read the workbook back before regenerating over it. ty reviews in excel and edits inputs directly; on one review he made three changes and mentioned one. also: dayone = loan minus rehabtotal is derived, never typed, because typing the closing advance let financed closing costs land in the draw tranche and the holdback disagreed with the repair budget by $1,608. openpyxl deal spec json">
@@ -1026,7 +1128,7 @@ footer p { margin:0 0 6px; }
   <header class="dept-head">
     <h3>Dispo &amp; Buyers</h3>
     <p class="dept-tag">Deed-verified buyers before you need them</p>
-    <span class="dept-count"><b>8</b> agents</span>
+    <span class="dept-count"><b>10</b> agents</span>
   </header>
   <div class="grid"><article class="agent" data-dept="dispo" data-status="live" data-phase="1" data-human="yes" data-search="deal package generator six-sheet workbook that turns analysis into a dial sheet somebody can work today. src/deal_package.py per-buyer ask prices are tuned to each buyer&#x27;s model, self-performer above landlord above out-of-state. one blast number leaves money on the table and burns credibility. openpyxl buyer_sweep output">
   <details>
@@ -1045,7 +1147,7 @@ footer p { margin:0 0 6px; }
       <div class="trap"><div class="trap-k">The trap this exists to avoid</div><p>Per-buyer ask prices are tuned to each buyer&#x27;s model, self-performer above landlord above out-of-state. One blast number leaves money on the table and burns credibility.</p></div>
     </div>
   </details>
-</article><article class="agent" data-dept="dispo" data-status="live" data-phase="1" data-human="no" data-search="buyer sweep deed-level sweep of who actually buys in a zip, ranked by fit. src/buyer_sweep.py the harper move. when an llc&#x27;s mailing address is a residence, reverse-look up that address and take the human owner as the principal. live run resolved 175 of 193 sales and unmasked tn super props to jonathan harper, braden family to joshua braden. siftmap zillow /search enformion businessv2">
+</article><article class="agent" data-dept="dispo" data-status="live" data-phase="1" data-human="no" data-search="buyer sweep deed-level sweep of who actually buys in a zip, ranked by fit. src/buyer_sweep.py the reverse-address move. when an llc&#x27;s mailing address is a residence, reverse-look up that address and take the human owner as the principal. live run resolved 175 of 193 sales and unmasked two llcs to the people living at their mailing addresses, one of them a family-named llc. siftmap zillow /search enformion businessv2">
   <details>
     <summary>
       <span class="dot dot-live" aria-hidden="true"></span>
@@ -1059,7 +1161,7 @@ footer p { margin:0 0 6px; }
     </summary>
     <div class="agent-body">
       <div class="fact"><div class="fact-k">Trigger</div><div class="fact-v">python src/buyer_sweep.py --zip</div></div><div class="fact"><div class="fact-k">What it does</div><ul class="fact-v steps"><li>Pulls the sold universe, filters to the investor band</li><li>Per sale runs SiftMap autocomplete then get_detail for the DEED sale history</li><li>Aggregates buyer name, cash flag, portfolio size, equity, mailing</li><li>Ranks by purchase count, band fit, and portfolio</li></ul></div><div class="fact"><div class="fact-k">Human signs off</div><div class="fact-v muted">Nobody. Runs unattended.</div></div><div class="fact"><div class="fact-k">Outputs</div><div class="fact-v">Ranked buyer list JSON and CSV</div></div><div class="fact"><div class="fact-k">Touches</div><div class="fact-v chips"><span class="chip">SiftMap</span><span class="chip">Zillow /search</span><span class="chip">Enformion BusinessV2</span></div></div>
-      <div class="trap"><div class="trap-k">The trap this exists to avoid</div><p>THE HARPER MOVE. When an LLC&#x27;s mailing address is a residence, reverse-look up that address and take the human owner as the principal. Live run resolved 175 of 193 sales and unmasked TN Super Props to Jonathan Harper, Braden Family to Joshua Braden.</p></div>
+      <div class="trap"><div class="trap-k">The trap this exists to avoid</div><p>THE REVERSE-ADDRESS MOVE. When an LLC&#x27;s mailing address is a residence, reverse-look up that address and take the human owner as the principal. Live run resolved 175 of 193 sales and unmasked two LLCs to the people living at their mailing addresses, one of them a family-named LLC.</p></div>
     </div>
   </details>
 </article><article class="agent" data-dept="dispo" data-status="live" data-phase="1" data-human="yes" data-search="dispo skiptrace three-source waterfall with a built-in audit matrix showing which source missed. src/dispo_skiptrace.py the audit matrix answers the question everyone forgets to ask: did we skip-trace this landline at both tracerfy and enformion? single-source numbers get flagged so you know what you are actually dialing. enformion tracerfy trestle iq">
@@ -1164,27 +1266,61 @@ footer p { margin:0 0 6px; }
       <div class="trap"><div class="trap-k">The trap this exists to avoid</div><p>COUNTER-DRIVEN, NOT TAG-DRIVEN. A preset that gates calling behind a &#x27;texted&#x27; tag shows zero forever and reads as broken. Progression rides sms_attempts and predictivecall_attempts, which the dialer increments itself.</p></div>
     </div>
   </details>
+</article><article class="agent" data-dept="dispo" data-status="live" data-phase="1" data-human="yes" data-search="deal buyer match finds the top ten buyers for one contracted house and the number that reaches each one&#x27;s decision maker. src/deal_buyer_match.py, src/deal_buyer_dp.py the buyer registry prices an exited flipper at the exit, the sale to the retail homebuyer, so its price band is a resale band. one operator read a $307,500 median on a book of $100,000 to $200,000 buys. the match recovers the buy from the deed before the exit. siftmap smartskip trestle real contact">
+  <details>
+    <summary>
+      <span class="dot dot-live" aria-hidden="true"></span>
+      <span class="agent-name">Deal Buyer Match</span>
+      <span class="agent-meta">
+        <span class="badge badge-live">Live</span>
+        <span class="badge badge-gate">Human gate</span>
+      </span>
+      <span class="agent-role">Finds the top ten buyers for one contracted house and the number that reaches each one&#x27;s decision maker.</span>
+      <code class="src">src/deal_buyer_match.py, src/deal_buyer_dp.py</code>
+    </summary>
+    <div class="agent-body">
+      <div class="fact"><div class="fact-k">Trigger</div><div class="fact-v">python src/deal_buyer_match.py --slug &lt;deal&gt; --phase all, then python src/deal_buyer_dp.py --phase crm | dossier | trace | verify | export</div></div><div class="fact"><div class="fact-k">What it does</div><ul class="fact-v steps"><li>Polygon sweep of comps and investor buys around the subject</li><li>Recovers unlabeled flips from the deed chain</li><li>One slot per operator, and three or more lifetime purchases</li><li>Trestle Real Contact tests each number against a named decision maker</li></ul></div><div class="fact"><div class="fact-k">Human signs off</div><ul class="fact-v steps"><li>Decision makers come from a researched file, never the module</li></ul></div><div class="fact"><div class="fact-k">Outputs</div><div class="fact-v">Buyers workbook, Dial sheet CSV</div></div><div class="fact"><div class="fact-k">Touches</div><div class="fact-v chips"><span class="chip">SiftMap</span><span class="chip">SmartSkip</span><span class="chip">Trestle Real Contact</span></div></div>
+      <div class="trap"><div class="trap-k">The trap this exists to avoid</div><p>The buyer registry prices an exited flipper at the EXIT, the sale to the retail homebuyer, so its price band is a resale band. One operator read a $307,500 median on a book of $100,000 to $200,000 buys. The match recovers the buy from the deed before the exit.</p></div>
+    </div>
+  </details>
+</article><article class="agent" data-dept="dispo" data-status="gated" data-phase="2" data-human="yes" data-search="builder land desk reads each builder&#x27;s buy box off their own deeds, then matches the lots on the ground to the builders who would buy them. src/builder_land.py staff only: the buy boxes are read off the read-only properties index (the opensearch mcp), which a user&#x27;s key cannot reach; on a user&#x27;s install buildable_lots works the lots instead. a lot wholesaled at 1.5 times before the build reads as the builder&#x27;s purchase plus the new-home sale unless the exit is priced like a finished house, which misattributes the builder and hides the middleman. opensearch mcp siftmap">
+  <details>
+    <summary>
+      <span class="dot dot-gated" aria-hidden="true"></span>
+      <span class="agent-name">Builder Land Desk</span>
+      <span class="agent-meta">
+        <span class="badge badge-gated">Gated</span>
+        <span class="badge badge-gate">Human gate</span>
+      </span>
+      <span class="agent-role">Reads each builder&#x27;s buy box off their own deeds, then matches the lots on the ground to the builders who would buy them.</span>
+      <code class="src">src/builder_land.py</code>
+    </summary>
+    <div class="agent-body">
+      <div class="fact"><div class="fact-k">Trigger</div><div class="fact-v">python src/builder_land.py --market &lt;name&gt; --fips &lt;codes&gt; --phase all</div></div><div class="fact"><div class="fact-k">What it does</div><ul class="fact-v steps"><li>Counts purchases by deed date, so a 13-lot takedown is one purchase</li><li>Buy box: where they buy, lot size, price paid, what they build and sell</li><li>A lot fits a builder when one of their own lots sits nearby at a size inside their range</li><li>Offer is what the fitting builders paid nearby, minus the fee</li></ul></div><div class="fact"><div class="fact-k">Human signs off</div><ul class="fact-v steps"><li>Decides which market to work and calls the builders</li></ul></div><div class="fact"><div class="fact-k">Outputs</div><div class="fact-v">Builder Land Desk workbook, Lot mail list</div></div><div class="fact"><div class="fact-k">Touches</div><div class="fact-v chips"><span class="chip">opensearch MCP</span><span class="chip">SiftMap</span></div></div>
+      <div class="trap"><div class="trap-k">The trap this exists to avoid</div><p>Staff only: the buy boxes are read off the read-only properties index (the opensearch MCP), which a user&#x27;s key cannot reach; on a user&#x27;s install buildable_lots works the lots instead. A lot wholesaled at 1.5 times before the build reads as the builder&#x27;s purchase plus the new-home sale unless the exit is priced like a finished house, which misattributes the builder and hides the middleman.</p></div>
+    </div>
+  </details>
 </article></div>
 </section><section class="dept" id="dept-outreach" data-dept="outreach">
   <header class="dept-head">
     <h3>Outreach &amp; Marketing</h3>
     <p class="dept-tag">The seller should feel found, not targeted</p>
-    <span class="dept-count"><b>9</b> agents</span>
+    <span class="dept-count"><b>14</b> agents</span>
   </header>
-  <div class="grid"><article class="agent" data-dept="outreach" data-status="gated" data-phase="2" data-human="yes" data-search="two-way sms agent sends outreach, reads replies live, classifies them, writes back to the crm, hands positives to a prospector. src/sms_agent/ datasift webhooks cannot see an inbound text. webhooks shipped as a sequence action, so all ten triggers are crm state changes. smrtphone&#x27;s smsincoming is the only inbound leg. that single constraint shapes the entire architecture. smrtphone api datasift api slack fly.io sqlite">
+  <div class="grid"><article class="agent" data-dept="outreach" data-status="live" data-phase="1" data-human="yes" data-search="two-way sms agent sends outreach, reads replies live on smrtphone and smarter contact, classifies them, writes back to the crm, hands positives to a prospector. src/sms_agent/ datasift webhooks cannot see an inbound text. webhooks shipped as a sequence action, so all ten triggers are crm state changes. smrtphone&#x27;s smsincoming is the only inbound leg. that single constraint shapes the entire architecture. smrtphone api smarter contact datasift api slack fly.io sqlite">
   <details>
     <summary>
-      <span class="dot dot-gated" aria-hidden="true"></span>
+      <span class="dot dot-live" aria-hidden="true"></span>
       <span class="agent-name">Two-Way SMS Agent <span class="lead-tag">lead</span></span>
       <span class="agent-meta">
-        <span class="badge badge-gated">Gated</span>
+        <span class="badge badge-live">Live</span>
         <span class="badge badge-gate">Human gate</span>
       </span>
-      <span class="agent-role">Sends outreach, reads replies live, classifies them, writes back to the CRM, hands positives to a prospector.</span>
+      <span class="agent-role">Sends outreach, reads replies live on smrtPhone and Smarter Contact, classifies them, writes back to the CRM, hands positives to a prospector.</span>
       <code class="src">src/sms_agent/</code>
     </summary>
     <div class="agent-body">
-      <div class="fact"><div class="fact-k">Trigger</div><div class="fact-v">smrtPhone smsIncoming webhook, or a seeded outreach touch.</div></div><div class="fact"><div class="fact-k">What it does</div><ul class="fact-v steps"><li>Receiver ingests the webhook into a SQLite event log</li><li>Classifier decides intent, opt-outs decided by regex and never by a model</li><li>Responder drafts inside a hard output validator</li><li>CRM writes phone status, opt-outs, and lead status; Slack gets the handoff</li></ul></div><div class="fact"><div class="fact-k">Human signs off</div><ul class="fact-v steps"><li>Autonomy ladder. Phase 2 delivers the handoff with zero AI-authored text sent.</li></ul></div><div class="fact"><div class="fact-k">Outputs</div><div class="fact-v">Classified replies, CRM writes, Slack handoffs</div></div><div class="fact"><div class="fact-k">Touches</div><div class="fact-v chips"><span class="chip">smrtPhone API</span><span class="chip">DataSift API</span><span class="chip">Slack</span><span class="chip">Fly.io</span><span class="chip">SQLite</span></div></div>
+      <div class="fact"><div class="fact-k">Trigger</div><div class="fact-v">smrtPhone smsIncoming webhook, the Smarter Contact reply webhook, or a seeded outreach touch.</div></div><div class="fact"><div class="fact-k">What it does</div><ul class="fact-v steps"><li>Receiver ingests the webhook into a SQLite event log</li><li>Classifier decides intent, opt-outs decided by regex and never by a model</li><li>Responder drafts inside a hard output validator</li><li>CRM writes phone status, opt-outs, and lead status; Slack gets the handoff</li></ul></div><div class="fact"><div class="fact-k">Human signs off</div><ul class="fact-v steps"><li>Runs live at autonomy phase 2: classifies, writes back and hands off. The seller auto-campaign stays switched off.</li></ul></div><div class="fact"><div class="fact-k">Outputs</div><div class="fact-v">Classified replies, CRM writes, Slack handoffs</div></div><div class="fact"><div class="fact-k">Touches</div><div class="fact-v chips"><span class="chip">smrtPhone API</span><span class="chip">Smarter Contact</span><span class="chip">DataSift API</span><span class="chip">Slack</span><span class="chip">Fly.io</span><span class="chip">SQLite</span></div></div>
       <div class="trap"><div class="trap-k">The trap this exists to avoid</div><p>DataSift webhooks CANNOT see an inbound text. Webhooks shipped as a sequence ACTION, so all ten triggers are CRM state changes. smrtPhone&#x27;s smsIncoming is the only inbound leg. That single constraint shapes the entire architecture.</p></div>
     </div>
   </details>
@@ -1222,7 +1358,7 @@ footer p { margin:0 0 6px; }
       <div class="trap"><div class="trap-k">The trap this exists to avoid</div><p>A DISPO AGENT MAY QUOTE EXACTLY ONE FIGURE: the approved asking price on the deal sheet. An invented number is blocked, and the contract price is blocked without the audit ever being told what it is, because every money token must equal the approved price. On an address-forward deal the address is whitelisted the same way; the lockbox code is never in the facts at all, so the agent can offer it but cannot give it.</p></div>
     </div>
   </details>
-</article><article class="agent" data-dept="outreach" data-status="live" data-phase="1" data-human="yes" data-search="text touch builder four pre-call sms touches per hot record, varied like cold email so nothing looks blasted. skills/text-touch-builder clean_first(&#x27;e a henry&#x27;) took the first token of length 2 or more, walked past the initials, and greeted people by their surname. the fix is positional: only tokens before the surname can supply a first name. this bug shipped in two places and was fixed in both. datasift add-data text-touch-builder skill">
+</article><article class="agent" data-dept="outreach" data-status="live" data-phase="1" data-human="yes" data-search="text touch builder four pre-call sms touches per hot record, varied like cold email so nothing looks blasted. skills/text-touch-builder clean_first(&#x27;e a whitfield&#x27;) took the first token of length 2 or more, walked past the initials, and greeted people by their surname. the fix is positional: only tokens before the surname can supply a first name. this bug shipped in two places and was fixed in both. datasift add-data text-touch-builder skill">
   <details>
     <summary>
       <span class="dot dot-live" aria-hidden="true"></span>
@@ -1236,7 +1372,7 @@ footer p { margin:0 0 6px; }
     </summary>
     <div class="agent-body">
       <div class="fact"><div class="fact-k">Trigger</div><div class="fact-v">A ready-to-call list export.</div></div><div class="fact"><div class="fact-k">What it does</div><ul class="fact-v steps"><li>Renders identity check, drip, soft ask, and breakup touches</li><li>Rotates copy variants across the pools</li><li>Writes back into Text Touch 1-4 custom fields via CSV re-import</li></ul></div><div class="fact"><div class="fact-k">Human signs off</div><ul class="fact-v steps"><li>Caller copies the next touch into the dialer before calling</li></ul></div><div class="fact"><div class="fact-k">Outputs</div><div class="fact-v">Four touches per record in DataSift</div></div><div class="fact"><div class="fact-k">Touches</div><div class="fact-v chips"><span class="chip">DataSift Add-Data</span><span class="chip">text-touch-builder skill</span></div></div>
-      <div class="trap"><div class="trap-k">The trap this exists to avoid</div><p>clean_first(&#x27;E A Henry&#x27;) took the first token of length 2 or more, walked past the initials, and greeted people by their SURNAME. The fix is positional: only tokens BEFORE the surname can supply a first name. This bug shipped in two places and was fixed in both.</p></div>
+      <div class="trap"><div class="trap-k">The trap this exists to avoid</div><p>clean_first(&#x27;E A Whitfield&#x27;) took the first token of length 2 or more, walked past the initials, and greeted people by their SURNAME. The fix is positional: only tokens BEFORE the surname can supply a first name. This bug shipped in two places and was fixed in both.</p></div>
     </div>
   </details>
 </article><article class="agent" data-dept="outreach" data-status="gated" data-phase="2" data-human="yes" data-search="mms screenshot sender texts each foreclosure homeowner the actual auction notice image. src/mms_sender.py smrtphone has an api for text but not for mms, which is what forced the browser route. replies carry no image, so the api is the right transport for conversation and the browser is only for the original screenshot send. smrtphone web app playwright dropbox">
@@ -1256,7 +1392,7 @@ footer p { margin:0 0 6px; }
       <div class="trap"><div class="trap-k">The trap this exists to avoid</div><p>smrtPhone has an API for TEXT but not for MMS, which is what forced the browser route. Replies carry no image, so the API is the right transport for conversation and the browser is only for the original screenshot send.</p></div>
     </div>
   </details>
-</article><article class="agent" data-dept="outreach" data-status="live" data-phase="2" data-human="yes" data-search="obituary mail campaign builds and validates the direct mail drop for the obituary list. src/obituary_campaign.py, src/obituary_mail_export.py never name the list. foreclosure, probate, inherited, tax, lien: none of those words appear in outreach copy, because the seller should feel found, not targeted. datasift api address validation">
+</article><article class="agent" data-dept="outreach" data-status="live" data-phase="2" data-human="yes" data-search="obituary mail campaign works the obituary list on a clock: holds each record a month, sends one soft letter before month three, then a letter a month to the &lt;surname&gt; family until research settles the heirs. src/agents/autopilot/obituary.py never name the list. foreclosure, probate, inherited, tax, lien: none of those words appear in outreach copy, because the seller should feel found, not targeted. datasift open api key">
   <details>
     <summary>
       <span class="dot dot-live" aria-hidden="true"></span>
@@ -1265,11 +1401,11 @@ footer p { margin:0 0 6px; }
         <span class="badge badge-live">Live</span>
         <span class="badge badge-gate">Human gate</span>
       </span>
-      <span class="agent-role">Builds and validates the direct mail drop for the obituary list.</span>
-      <code class="src">src/obituary_campaign.py, src/obituary_mail_export.py</code>
+      <span class="agent-role">Works the Obituary list on a clock: holds each record a month, sends one soft letter before month three, then a letter a month to The &lt;Surname&gt; Family until research settles the heirs.</span>
+      <code class="src">src/agents/autopilot/obituary.py</code>
     </summary>
     <div class="agent-body">
-      <div class="fact"><div class="fact-k">Trigger</div><div class="fact-v">After the obituary opportunity ranking.</div></div><div class="fact"><div class="fact-k">What it does</div><ul class="fact-v steps"><li>Export, validate addresses, produce the mail file</li></ul></div><div class="fact"><div class="fact-k">Human signs off</div><ul class="fact-v steps"><li>Operator approves the drop</li></ul></div><div class="fact"><div class="fact-k">Outputs</div><div class="fact-v">Validated mail export</div></div><div class="fact"><div class="fact-k">Touches</div><div class="fact-v chips"><span class="chip">DataSift API</span><span class="chip">Address validation</span></div></div>
+      <div class="fact"><div class="fact-k">Trigger</div><div class="fact-v">The obituary_lane stage (agents brain), 09:40 Mon-Fri.</div></div><div class="fact"><div class="fact-k">What it does</div><ul class="fact-v steps"><li>Holds a new obituary record for a month</li><li>One soft letter before month three, research at three months</li><li>A letter a month to The &lt;Surname&gt; Family until the heirs are known</li><li>Matches each death against the county&#x27;s probate filings</li><li>Tags a record Obituary 30+ Days, which puts it in the estate call presets</li></ul></div><div class="fact"><div class="fact-k">Human signs off</div><ul class="fact-v steps"><li>Releases each staged batch of letters</li></ul></div><div class="fact"><div class="fact-k">Outputs</div><div class="fact-v">Validated mail export</div></div><div class="fact"><div class="fact-k">Touches</div><div class="fact-v chips"><span class="chip">DataSift Open API key</span></div></div>
       <div class="trap"><div class="trap-k">The trap this exists to avoid</div><p>Never name the list. Foreclosure, probate, inherited, tax, lien: none of those words appear in outreach copy, because the seller should feel found, not targeted.</p></div>
     </div>
   </details>
@@ -1307,7 +1443,7 @@ footer p { margin:0 0 6px; }
       <div class="trap"><div class="trap-k">The trap this exists to avoid</div><p>THE POOL FELL BACK TO THE SELLER NUMBERS. pool() returned every number in the account when the owner had no pool of their own, so a dispo blast spread across all 24 numbers including the 19 acquisitions lines. Three things break at once: the 10DLC cap is counted per database so the other program&#x27;s budget is spent invisibly, one number carries two programs, and a callback rings the wrong flow. No numbers is a loud failure; the seller pool is a silent one.</p></div>
     </div>
   </details>
-</article><article class="agent" data-dept="outreach" data-status="gated" data-phase="2" data-human="yes" data-search="obituary mail export turns the ranked obituary opportunity list into a validated mail file. src/obituary_mail_export.py every row ships a must-verify note. whether the person who died is the owner of record is not verifiable from crm data, and the spouse-obituary trap is live on every single row: an obituary on the record does not mean the owner died. datasift api smarty">
+</article><article class="agent" data-dept="outreach" data-status="gated" data-phase="2" data-human="yes" data-search="obituary mail export prints the obituary lane&#x27;s letters as a file for an outside printer, never through datasift&#x27;s own mail, which would print the owner of record&#x27;s name, and that may be the person who died. src/agents/autopilot/obituary.py, src/agents/release.py every row ships a must-verify note. whether the person who died is the owner of record is not verifiable from crm data, and the spouse-obituary trap is live on every single row: an obituary on the record does not mean the owner died. datasift open api key">
   <details>
     <summary>
       <span class="dot dot-gated" aria-hidden="true"></span>
@@ -1316,12 +1452,97 @@ footer p { margin:0 0 6px; }
         <span class="badge badge-gated">Gated</span>
         <span class="badge badge-gate">Human gate</span>
       </span>
-      <span class="agent-role">Turns the ranked obituary opportunity list into a validated mail file.</span>
-      <code class="src">src/obituary_mail_export.py</code>
+      <span class="agent-role">Prints the obituary lane&#x27;s letters as a file for an outside printer, never through DataSift&#x27;s own mail, which would print the owner of record&#x27;s name, and that may be the person who died.</span>
+      <code class="src">src/agents/autopilot/obituary.py, src/agents/release.py</code>
     </summary>
     <div class="agent-body">
-      <div class="fact"><div class="fact-k">Trigger</div><div class="fact-v">After obituary_opportunity ranks the list.</div></div><div class="fact"><div class="fact-k">What it does</div><ul class="fact-v steps"><li>Pulls the ranked records</li><li>Validates deliverable mailing addresses</li><li>Writes the mail-house export</li></ul></div><div class="fact"><div class="fact-k">Human signs off</div><ul class="fact-v steps"><li>Approves the drop and the spend</li></ul></div><div class="fact"><div class="fact-k">Outputs</div><div class="fact-v">Mail export CSV</div></div><div class="fact"><div class="fact-k">Touches</div><div class="fact-v chips"><span class="chip">DataSift API</span><span class="chip">Smarty</span></div></div>
+      <div class="fact"><div class="fact-k">Trigger</div><div class="fact-v">A staged obituary_mail batch, released by a person (confirm N uploaded once the file has gone to the printer).</div></div><div class="fact"><div class="fact-k">What it does</div><ul class="fact-v steps"><li>Pulls the ranked records</li><li>Validates deliverable mailing addresses</li><li>Writes the mail-house export</li></ul></div><div class="fact"><div class="fact-k">Human signs off</div><ul class="fact-v steps"><li>Approves the drop and the spend, and confirms the upload</li></ul></div><div class="fact"><div class="fact-k">Outputs</div><div class="fact-v">Mail export CSV</div></div><div class="fact"><div class="fact-k">Touches</div><div class="fact-v chips"><span class="chip">DataSift Open API key</span></div></div>
       <div class="trap"><div class="trap-k">The trap this exists to avoid</div><p>Every row ships a must-verify note. Whether the person who died is the owner of record is NOT verifiable from CRM data, and the spouse-obituary trap is live on every single row: an obituary on the record does not mean the OWNER died.</p></div>
+    </div>
+  </details>
+</article><article class="agent" data-dept="outreach" data-status="live" data-phase="1" data-human="yes" data-search="smarter contact reply agent reads every smarter contact reply the moment it lands, files the disposition in datasift and answers the who-is-this questions, so a human only takes the interested owners. src/sms_agent/sc_inbound.py smarter contact labels never reach datasift on their own. its integration only sends on a manual export to crm, so 14 of 17 not-interested records read blank until the agent set the status itself. the record comes from the contact&#x27;s own apn field, not the phone map, which pointed somewhere else on 9 of 74 threads. smarter contact datasift api zillow slack fly.io">
+  <details>
+    <summary>
+      <span class="dot dot-live" aria-hidden="true"></span>
+      <span class="agent-name">Smarter Contact Reply Agent</span>
+      <span class="agent-meta">
+        <span class="badge badge-live">Live</span>
+        <span class="badge badge-gate">Human gate</span>
+      </span>
+      <span class="agent-role">Reads every Smarter Contact reply the moment it lands, files the disposition in DataSift and answers the who-is-this questions, so a human only takes the interested owners.</span>
+      <code class="src">src/sms_agent/sc_inbound.py</code>
+    </summary>
+    <div class="agent-body">
+      <div class="fact"><div class="fact-k">Trigger</div><div class="fact-v">Smarter Contact reply webhook to /hooks/smartercontact on the Fly box.</div></div><div class="fact"><div class="fact-k">What it does</div><ul class="fact-v steps"><li>Checks the bearer token, stores the reply in the event log, then claims it once so a retry is never processed twice</li><li>Opt-outs, insults and a bare no are decided by rules before any model reads the text</li><li>Writes phone status, the DNC list, Do Not Market and lead status on every record carrying the number</li><li>Answers who and how questions from fixed pools, once per thread, then hands off</li><li>An interested owner gets NO reply: Slack tags the prospector with a link that opens the thread</li></ul></div><div class="fact"><div class="fact-k">Human signs off</div><ul class="fact-v steps"><li>Prospector takes every interested owner by phone</li><li>Auto reply and auto label each sit behind their own switch</li></ul></div><div class="fact"><div class="fact-k">Outputs</div><div class="fact-v">DataSift dispositions, Smarter Contact labels and DNC, Slack handoffs</div></div><div class="fact"><div class="fact-k">Touches</div><div class="fact-v chips"><span class="chip">Smarter Contact</span><span class="chip">DataSift API</span><span class="chip">Zillow</span><span class="chip">Slack</span><span class="chip">Fly.io</span></div></div>
+      <div class="trap"><div class="trap-k">The trap this exists to avoid</div><p>SMARTER CONTACT LABELS NEVER REACH DATASIFT ON THEIR OWN. Its integration only sends on a manual Export to CRM, so 14 of 17 not-interested records read blank until the agent set the status itself. The record comes from the contact&#x27;s own APN field, not the phone map, which pointed somewhere else on 9 of 74 threads.</p></div>
+    </div>
+  </details>
+</article><article class="agent" data-dept="outreach" data-status="live" data-phase="1" data-human="yes" data-search="smarter contact campaign builder builds the templates and groups and schedules each touch in smarter contact, split by time zone and held to the account&#x27;s approved throughput. src/smarter_contact_launch.py a follow-up draft snapshots its recipients into a hidden group nobody can edit, and smarter contact has no call to add a contact to a campaign, so a removal from a sending campaign cannot be undone. touch 2 and 3 are built as plain campaigns on groups the audit has already cleaned. smarter contact">
+  <details>
+    <summary>
+      <span class="dot dot-live" aria-hidden="true"></span>
+      <span class="agent-name">Smarter Contact Campaign Builder</span>
+      <span class="agent-meta">
+        <span class="badge badge-live">Live</span>
+        <span class="badge badge-gate">Human gate</span>
+      </span>
+      <span class="agent-role">Builds the templates and groups and schedules each touch in Smarter Contact, split by time zone and held to the account&#x27;s approved throughput.</span>
+      <code class="src">src/smarter_contact_launch.py</code>
+    </summary>
+    <div class="agent-body">
+      <div class="fact"><div class="fact-k">Trigger</div><div class="fact-v">python src/smarter_contact_launch.py --phase campaign | touch (dry by default; --commit --schedule sends)</div></div><div class="fact"><div class="fact-k">What it does</div><ul class="fact-v steps"><li>Templates, labels, quick replies and workflows are created and read back by smarter_contact_setup.py</li><li>Groups split by the phone&#x27;s area code, because the send window runs on the account&#x27;s Eastern clock</li><li>Follow-ups go out as standard campaigns on audited groups, never as Smarter Contact follow-up drafts</li><li>Refuses more than 6 texts a minute per campaign</li></ul></div><div class="fact"><div class="fact-k">Human signs off</div><ul class="fact-v steps"><li>Owns the go on every scheduled campaign</li></ul></div><div class="fact"><div class="fact-k">Outputs</div><div class="fact-v">Scheduled Smarter Contact campaigns</div></div><div class="fact"><div class="fact-k">Touches</div><div class="fact-v chips"><span class="chip">Smarter Contact</span></div></div>
+      <div class="trap"><div class="trap-k">The trap this exists to avoid</div><p>A follow-up draft snapshots its recipients into a hidden group nobody can edit, and Smarter Contact has no call to add a contact to a campaign, so a removal from a sending campaign cannot be undone. Touch 2 and 3 are built as plain campaigns on groups the audit has already cleaned.</p></div>
+    </div>
+  </details>
+</article><article class="agent" data-dept="outreach" data-status="live" data-phase="1" data-human="yes" data-search="pre-send audit rebuilds who a touch would text from first principles and drops anyone a do-not source says to leave alone. src/smarter_contact_audit.py the first priority 1 push never filtered sift status or dnc. the touch 2 audit flagged 478 of 1,054 recipients (146 sold, 157 not interested, 102 on the do-not-call registry) and every one of them had already received touch 1. smarter contact datasift api zillow">
+  <details>
+    <summary>
+      <span class="dot dot-live" aria-hidden="true"></span>
+      <span class="agent-name">Pre-Send Audit</span>
+      <span class="agent-meta">
+        <span class="badge badge-live">Live</span>
+        <span class="badge badge-gate">Human gate</span>
+      </span>
+      <span class="agent-role">Rebuilds who a touch would text from first principles and drops anyone a do-not source says to leave alone.</span>
+      <code class="src">src/smarter_contact_audit.py</code>
+    </summary>
+    <div class="agent-body">
+      <div class="fact"><div class="fact-k">Trigger</div><div class="fact-v">python src/smarter_contact_audit.py before every follow-up; smarter_contact_remaining.py before a first touch.</div></div><div class="fact"><div class="fact-k">What it does</div><ul class="fact-v steps"><li>The previous touch&#x27;s group minus everyone who replied by text or call</li><li>Checks Smarter Contact suppressions, the agent&#x27;s suppression table, Sift status, the DNC list, the Do Not Market tag and the registry do-not-call flag</li><li>Checks Zillow agent listings, because Sift&#x27;s MLS field lags</li><li>Writes the cleaned group the touch phase reads</li></ul></div><div class="fact"><div class="fact-k">Human signs off</div><ul class="fact-v steps"><li>Reviews the flagged counts before the touch is scheduled</li></ul></div><div class="fact"><div class="fact-k">Outputs</div><div class="fact-v">Audited groups, Flag counts by reason</div></div><div class="fact"><div class="fact-k">Touches</div><div class="fact-v chips"><span class="chip">Smarter Contact</span><span class="chip">DataSift API</span><span class="chip">Zillow</span></div></div>
+      <div class="trap"><div class="trap-k">The trap this exists to avoid</div><p>The first Priority 1 push never filtered Sift status or DNC. The Touch 2 audit flagged 478 of 1,054 recipients (146 sold, 157 not interested, 102 on the do-not-call registry) and every one of them had already received Touch 1.</p></div>
+    </div>
+  </details>
+</article><article class="agent" data-dept="outreach" data-status="live" data-phase="1" data-human="yes" data-search="deliverability readout answers whether the texts actually reached a handset, per pool and per number, from the raw event log. src/sms_agent/deliverability.py sent means handed to the carrier, not delivered. only delivered and undelivered are verdicts, and until the receiver dedupe fix shipped it kept only the first callback per message, so every rate it reports for that period is a floor. sqlite event log smrtphone">
+  <details>
+    <summary>
+      <span class="dot dot-live" aria-hidden="true"></span>
+      <span class="agent-name">Deliverability Readout</span>
+      <span class="agent-meta">
+        <span class="badge badge-live">Live</span>
+        <span class="badge badge-gate">Human gate</span>
+      </span>
+      <span class="agent-role">Answers whether the texts actually reached a handset, per pool and per number, from the raw event log.</span>
+      <code class="src">src/sms_agent/deliverability.py</code>
+    </summary>
+    <div class="agent-body">
+      <div class="fact"><div class="fact-k">Trigger</div><div class="fact-v">python src/sms_agent/cli.py deliverability [--days 30 --full]</div></div><div class="fact"><div class="fact-k">What it does</div><ul class="fact-v steps"><li>Reads the receiver&#x27;s delivery callbacks, never the send path</li><li>Share of sends that got a final carrier verdict</li><li>What the carrier said when it refused</li><li>Whether replies per send are trending down</li></ul></div><div class="fact"><div class="fact-k">Human signs off</div><ul class="fact-v steps"><li>Decides whether to rest or replace a number</li></ul></div><div class="fact"><div class="fact-k">Outputs</div><div class="fact-v">Verdict by pool and by number</div></div><div class="fact"><div class="fact-k">Touches</div><div class="fact-v chips"><span class="chip">SQLite event log</span><span class="chip">smrtPhone</span></div></div>
+      <div class="trap"><div class="trap-k">The trap this exists to avoid</div><p>Sent means handed to the carrier, not delivered. Only delivered and undelivered are verdicts, and until the receiver dedupe fix shipped it kept only the first callback per message, so every rate it reports for that period is a floor.</p></div>
+    </div>
+  </details>
+</article><article class="agent" data-dept="outreach" data-status="live" data-phase="1" data-human="yes" data-search="curative title board works every curative house through a five-day call round to the whole heir tree on its own siftline board, with the heir story filed on the record. never texts. src/agents/autopilot/curative.py the published api has no route for a board&#x27;s columns: on an account with only the open api key they are made by hand once, and their ids are read back from a card&#x27;s timeline. datasift api siftline census geocoder">
+  <details>
+    <summary>
+      <span class="dot dot-live" aria-hidden="true"></span>
+      <span class="agent-name">Curative Title Board</span>
+      <span class="agent-meta">
+        <span class="badge badge-live">Live</span>
+        <span class="badge badge-gate">Human gate</span>
+      </span>
+      <span class="agent-role">Works every curative house through a five-day call round to the whole heir tree on its own SiftLine board, with the heir story filed on the record. Never texts.</span>
+      <code class="src">src/agents/autopilot/curative.py</code>
+    </summary>
+    <div class="agent-body">
+      <div class="fact"><div class="fact-k">Trigger</div><div class="fact-v">Autopilot stage curative_pipeline, 02:50, 08:35 and 17:00 on weekdays; houses loaded by curative_setup.py load</div></div><div class="fact"><div class="fact-k">What it does</div><ul class="fact-v steps"><li>Loads each work-now house: the heirs&#x27; confirmed numbers, the story as a PDF, one pinned note, the Curative tag last</li><li>Moves a house to Ready for Marketing once a living heir has a usable number and the PDF is on the record</li><li>Starts at most ten houses a business day and writes one call task per heir each day of the round</li><li>Moves an answered conversation to Heir Engaged; after Day 5 with nobody reached, Exhausted with a call back in 30 days</li></ul></div><div class="fact"><div class="fact-k">Human signs off</div><ul class="fact-v steps"><li>A caller works the heirs: call 1 is discovery with no price, the offer comes on call 2</li><li>--commit and CURATIVE_ALLOW=1 for every load</li></ul></div><div class="fact"><div class="fact-k">Outputs</div><div class="fact-v">Cards on the Curative Title board, Daily call tasks per heir, One alert when an heir engages</div></div><div class="fact"><div class="fact-k">Touches</div><div class="fact-v chips"><span class="chip">DataSift API</span><span class="chip">SiftLine</span><span class="chip">Census geocoder</span></div></div>
+      <div class="trap"><div class="trap-k">The trap this exists to avoid</div><p>The published API has no route for a board&#x27;s columns: on an account with only the Open API key they are made by hand once, and their ids are read back from a card&#x27;s timeline.</p></div>
     </div>
   </details>
 </article></div>
@@ -1365,7 +1586,7 @@ footer p { margin:0 0 6px; }
       <div class="trap"><div class="trap-k">The trap this exists to avoid</div><p>The Open API key CANNOT do this job. Custom fields do not exist anywhere in its 93-route surface and every write 401s. Only the minted user JWT reaches /api/internal/ where they do.</p></div>
     </div>
   </details>
-</article><article class="agent" data-dept="crm" data-status="live" data-phase="1" data-human="no" data-search="schema setup creates custom fields, select options, and lists. idempotent, dry-run by default. src/datasift_schema_setup.py dry run by default is the right posture for anything that mutates an account&#x27;s schema. creating a select custom field requires its options in the same post. datasift internal api">
+</article><article class="agent" data-dept="crm" data-status="live" data-phase="1" data-human="no" data-search="schema setup creates custom fields, select options, and lists. idempotent, dry-run by default. src/datasift_schema_setup.py dry run by default is the right posture for anything that mutates an account&#x27;s schema. creating a select custom field requires its options in the same post. datasift open api key">
   <details>
     <summary>
       <span class="dot dot-live" aria-hidden="true"></span>
@@ -1378,7 +1599,7 @@ footer p { margin:0 0 6px; }
       <code class="src">src/datasift_schema_setup.py</code>
     </summary>
     <div class="agent-body">
-      <div class="fact"><div class="fact-k">Trigger</div><div class="fact-v">python src/datasift_schema_setup.py --commit</div></div><div class="fact"><div class="fact-k">What it does</div><ul class="fact-v steps"><li>Creates the field structure</li><li>Select fields require options in the same POST</li><li>Safe to re-run</li></ul></div><div class="fact"><div class="fact-k">Human signs off</div><div class="fact-v muted">Nobody. Runs unattended.</div></div><div class="fact"><div class="fact-k">Outputs</div><div class="fact-v">CRM schema</div></div><div class="fact"><div class="fact-k">Touches</div><div class="fact-v chips"><span class="chip">DataSift internal API</span></div></div>
+      <div class="fact"><div class="fact-k">Trigger</div><div class="fact-v">python src/datasift_schema_setup.py --commit</div></div><div class="fact"><div class="fact-k">What it does</div><ul class="fact-v steps"><li>Creates the field structure</li><li>Select fields require options in the same POST</li><li>Safe to re-run</li></ul></div><div class="fact"><div class="fact-k">Human signs off</div><div class="fact-v muted">Nobody. Runs unattended.</div></div><div class="fact"><div class="fact-k">Outputs</div><div class="fact-v">CRM schema</div></div><div class="fact"><div class="fact-k">Touches</div><div class="fact-v chips"><span class="chip">DataSift Open API key</span></div></div>
       <div class="trap"><div class="trap-k">The trap this exists to avoid</div><p>Dry run by default is the right posture for anything that mutates an account&#x27;s schema. Creating a select custom field REQUIRES its options in the same POST.</p></div>
     </div>
   </details>
@@ -1467,7 +1688,7 @@ footer p { margin:0 0 6px; }
       <div class="trap"><div class="trap-k">The trap this exists to avoid</div><p>The user listing returns a FLAT ARRAY, not {results}. The previous mirror did r.get(&#x27;results&#x27;) on it, swallowed the AttributeError, and shipped an empty user index, so every caller-queue preset in the staging account pointed at the wrong human for a month and nobody saw it. Also: a saved preset stores relative date windows the records search rejects, so a count off the saved filter is an upper bound and is labelled that way.</p></div>
     </div>
   </details>
-</article><article class="agent" data-dept="crm" data-status="live" data-phase="1" data-human="yes" data-search="account blueprint apply builds any datasift account in the reference account&#x27;s structure from the blueprint, in dependency order, with a read-back on every object and a report naming every gap. stdlib only, so a community member runs it on their own account with their own login. src/account_blueprint/apply.py ready to call minus its priority 1 gate is every record with a phone: a different population wearing the same name. so a dropped reference refuses the preset rather than creating a narrower one. the live ty+1 run then taught four server rules in a row: a task preset takes exactly one assignee key with the other two absent, create-task-by-preset requires a fresh end_of_day, and list and column titles are unique ignoring case and whitespace (&#x27;arrests &#x27; with a trailing space collided with &#x27;arrests&#x27;). every one failed loudly only because each create is read back. datasift internal api target jwt or email + password map.reisift.io">
+</article><article class="agent" data-dept="crm" data-status="live" data-phase="1" data-human="yes" data-search="account blueprint apply builds any datasift account in the reference account&#x27;s structure from the blueprint, in dependency order, with a read-back on every object and a report naming every gap. stdlib only, so a community member runs it on their own account with their own login. src/account_blueprint/apply.py ready to call minus its priority 1 gate is every record with a phone: a different population wearing the same name. so a dropped reference refuses the preset rather than creating a narrower one. the live staging-account run then taught four server rules in a row: a task preset takes exactly one assignee key with the other two absent, create-task-by-preset requires a fresh end_of_day, and list and column titles are unique ignoring case and whitespace (&#x27;arrests &#x27; with a trailing space collided with &#x27;arrests&#x27;). every one failed loudly only because each create is read back. datasift internal api target jwt or email + password map.reisift.io">
   <details>
     <summary>
       <span class="dot dot-live" aria-hidden="true"></span>
@@ -1481,7 +1702,7 @@ footer p { margin:0 0 6px; }
     </summary>
     <div class="agent-body">
       <div class="fact"><div class="fact-k">Trigger</div><div class="fact-v">python src/clone_account.py --phase plan | apply --commit | verify</div></div><div class="fact"><div class="fact-k">What it does</div><ul class="fact-v steps"><li>Gate: token email must match the target, its account must differ from the blueprint&#x27;s source, a live read must agree, or exit 3 before the first write</li><li>Statuses, lists, tags, custom fields, task presets, boards, presets, sequences, SiftMap, each read back and compared before the next family resolves against it</li><li>A preset with any unresolvable reference is refused, never narrowed; a sequence whose trigger points at a missing column is skipped</li><li>First object on a never-used create route is probed and read back before the batch; SiftMap presets land with auto-add OFF</li><li>verify re-lists every family and counts records per preset, naming the empty tag when a preset matches nothing</li></ul></div><div class="fact"><div class="fact-k">Human signs off</div><ul class="fact-v steps"><li>Runs plan and reads the configure-by-hand list before --commit</li><li>Re-adds SMS and email actions with their own integration</li><li>Sets the assignees the source named by first name</li></ul></div><div class="fact"><div class="fact-k">Outputs</div><div class="fact-v">Live account structure, apply_&lt;target&gt;_&lt;time&gt;.md and .json report, resumable state file</div></div><div class="fact"><div class="fact-k">Touches</div><div class="fact-v chips"><span class="chip">DataSift internal API</span><span class="chip">target JWT or email + password</span><span class="chip">map.reisift.io</span></div></div>
-      <div class="trap"><div class="trap-k">The trap this exists to avoid</div><p>Ready to Call minus its Priority 1 gate is every record with a phone: a different population wearing the same name. So a dropped reference refuses the preset rather than creating a narrower one. The live ty+1 run then taught four server rules in a row: a task preset takes exactly one assignee key with the other two absent, create-task-by-preset requires a fresh end_of_day, and list and column titles are unique ignoring case and whitespace (&#x27;Arrests &#x27; with a trailing space collided with &#x27;Arrests&#x27;). Every one failed loudly only because each create is read back.</p></div>
+      <div class="trap"><div class="trap-k">The trap this exists to avoid</div><p>Ready to Call minus its Priority 1 gate is every record with a phone: a different population wearing the same name. So a dropped reference refuses the preset rather than creating a narrower one. The live staging-account run then taught four server rules in a row: a task preset takes exactly one assignee key with the other two absent, create-task-by-preset requires a fresh end_of_day, and list and column titles are unique ignoring case and whitespace (&#x27;Arrests &#x27; with a trailing space collided with &#x27;Arrests&#x27;). Every one failed loudly only because each create is read back.</p></div>
     </div>
   </details>
 </article></div>
@@ -1489,7 +1710,7 @@ footer p { margin:0 0 6px; }
   <header class="dept-head">
     <h3>Market Intelligence</h3>
     <p class="dept-tag">Where to spend the next marketing dollar</p>
-    <span class="dept-count"><b>4</b> agents</span>
+    <span class="dept-count"><b>10</b> agents</span>
   </header>
   <div class="grid"><article class="agent" data-dept="market" data-status="live" data-phase="1" data-human="yes" data-search="market analyzer six-factor weighted zip scoring with letter grades and budget allocation. src/market_analyzer.py weights are set from measured distribution, not intuition. weighting a near-constant variable produces a ranking with no spread, which looks rigorous and tells you nothing. market_analyzer.py">
   <details>
@@ -1557,6 +1778,108 @@ footer p { margin:0 0 6px; }
     <div class="agent-body">
       <div class="fact"><div class="fact-k">Trigger</div><div class="fact-v">python src/obituary_opportunity.py</div></div><div class="fact"><div class="fact-k">What it does</div><ul class="fact-v steps"><li>Pulls detail and custom fields, applies gates, scores six weighted components</li><li>Gates: under 3 months since death, already sold, dead statuses, upside down, over buy box</li><li>Renders a branded 6-sheet Excel</li></ul></div><div class="fact"><div class="fact-k">Human signs off</div><ul class="fact-v steps"><li>Every row ships a Must Verify note</li></ul></div><div class="fact"><div class="fact-k">Outputs</div><div class="fact-v">Ranked call order workbook</div></div><div class="fact"><div class="fact-k">Touches</div><div class="fact-v chips"><span class="chip">DataSift API</span><span class="chip">openpyxl</span></div></div>
       <div class="trap"><div class="trap-k">The trap this exists to avoid</div><p>Total Delinquency is liens PLUS taxes. Reading it as the tax figure double counts the lien and inflates exactly the records the model exists to surface. It put a lien-only record at rank 1 before the fix. Also: gate on lead status, not just on sold, or a not_interested record tops your ranking.</p></div>
+    </div>
+  </details>
+</article><article class="agent" data-dept="market" data-status="live" data-phase="1" data-human="yes" data-search="dream 100 ranker ranks the driving-for-dollars top 3,000 by opportunity size and puts the hundred biggest on a crm list. src/dream100.py the biggest finding is the portfolio owners sheet, not the ranking. 194 owners hold two or more of the 3,000 and the top one holds 22. one conversation there is worth more than a dozen single rows, and a per-property score cannot see it. datasift api">
+  <details>
+    <summary>
+      <span class="dot dot-live" aria-hidden="true"></span>
+      <span class="agent-name">Dream 100 Ranker</span>
+      <span class="agent-meta">
+        <span class="badge badge-live">Live</span>
+        <span class="badge badge-gate">Human gate</span>
+      </span>
+      <span class="agent-role">Ranks the driving-for-dollars top 3,000 by opportunity size and puts the hundred biggest on a CRM list.</span>
+      <code class="src">src/dream100.py</code>
+    </summary>
+    <div class="agent-body">
+      <div class="fact"><div class="fact-k">Trigger</div><div class="fact-v">python src/dream100.py --phase pull | build | attach</div></div><div class="fact"><div class="fact-k">What it does</div><ul class="fact-v steps"><li>Joins the visual distress rank, the full CRM record and the lists the account attached</li><li>Scores deal size 35, condition 20, investor 20, evidence 15, reach 10</li><li>Gates dead statuses, buyers, MLS listings, upside down and anything outside the buy box</li><li>Attaches the Dream 100 list and tag with a read-back</li></ul></div><div class="fact"><div class="fact-k">Human signs off</div><ul class="fact-v steps"><li>Works the list owner by owner</li></ul></div><div class="fact"><div class="fact-k">Outputs</div><div class="fact-v">Workbook with a Portfolio owners sheet, Dream 100 list and tag</div></div><div class="fact"><div class="fact-k">Touches</div><div class="fact-v chips"><span class="chip">DataSift API</span></div></div>
+      <div class="trap"><div class="trap-k">The trap this exists to avoid</div><p>The biggest finding is the Portfolio owners sheet, not the ranking. 194 owners hold two or more of the 3,000 and the top one holds 22. One conversation there is worth more than a dozen single rows, and a per-property score cannot see it.</p></div>
+    </div>
+  </details>
+</article><article class="agent" data-dept="market" data-status="live" data-phase="1" data-human="yes" data-search="d4d call list turns the visual distress ranking into a dialer-ready list: every row a record, skip traced, every number scored and written back. src/d4d_call_list.py pulling a record in by id skip traces it on its own, so the browser skip trace wizard was never needed. it was also broken: its list filter no longer matched, so it would have skip traced the whole account. that run was stopped at the send to menu before it submitted. datasift api siftmap trestle visual distress model">
+  <details>
+    <summary>
+      <span class="dot dot-live" aria-hidden="true"></span>
+      <span class="agent-name">D4D Call List</span>
+      <span class="agent-meta">
+        <span class="badge badge-live">Live</span>
+        <span class="badge badge-gate">Human gate</span>
+      </span>
+      <span class="agent-role">Turns the visual distress ranking into a dialer-ready list: every row a record, skip traced, every number scored and written back.</span>
+      <code class="src">src/d4d_call_list.py</code>
+    </summary>
+    <div class="agent-body">
+      <div class="fact"><div class="fact-k">Trigger</div><div class="fact-v">python src/d4d_call_list.py --phase cohort | pull | skiptrace | harvest | score | writeback | export | qa</div></div><div class="fact"><div class="fact-k">What it does</div><ul class="fact-v steps"><li>The top N of the visual distress ranking becomes the cohort</li><li>Pulls missing records in by id, which skip traces them on the unlimited plan</li><li>Trestle scores every unscored number</li><li>Writes tiers onto the CRM phones and exports a callable file and a no-phone file</li></ul></div><div class="fact"><div class="fact-k">Human signs off</div><ul class="fact-v steps"><li>--commit to spend; one record is read back before the rest</li></ul></div><div class="fact"><div class="fact-k">Outputs</div><div class="fact-v">Callable CSV, No-phone CSV, Tiered CRM phones</div></div><div class="fact"><div class="fact-k">Touches</div><div class="fact-v chips"><span class="chip">DataSift API</span><span class="chip">SiftMap</span><span class="chip">Trestle</span><span class="chip">Visual distress model</span></div></div>
+      <div class="trap"><div class="trap-k">The trap this exists to avoid</div><p>Pulling a record in by id skip traces it on its own, so the browser skip trace wizard was never needed. It was also broken: its list filter no longer matched, so it would have skip traced the whole account. That run was stopped at the Send To menu before it submitted.</p></div>
+    </div>
+  </details>
+</article><article class="agent" data-dept="market" data-status="live" data-phase="1" data-human="yes" data-search="visual distress scorer scores how run down each house looks from the street with datasift&#x27;s own visual distress model, on the account&#x27;s open api key: driving for dollars without the driving. src/visual_distress_api.py every record a run takes is charged, including the ones with no street view and the ones that are not a house, so the default is single family and nothing analysed in the last year is sent again. the analysis date is a filter only (it is on neither the record nor the search row), and the full result route answers only for runs made after it shipped: a 404 means no full result, never a clean house. datasift api datasift visual distress model">
+  <details>
+    <summary>
+      <span class="dot dot-live" aria-hidden="true"></span>
+      <span class="agent-name">Visual Distress Scorer</span>
+      <span class="agent-meta">
+        <span class="badge badge-live">Live</span>
+        <span class="badge badge-gate">Human gate</span>
+      </span>
+      <span class="agent-role">Scores how run down each house looks from the street with DataSift&#x27;s own Visual Distress model, on the account&#x27;s Open API key: driving for dollars without the driving.</span>
+      <code class="src">src/visual_distress_api.py</code>
+    </summary>
+    <div class="agent-body">
+      <div class="fact"><div class="fact-k">Trigger</div><div class="fact-v">python src/visual_distress_api.py status | quote | run --commit --approve N | watch | collect | report | record; the visual_distress stage weekly; ask Atlas in Slack</div></div><div class="fact"><div class="fact-k">What it does</div><ul class="fact-v steps"><li>Picks the records by list, tag or saved preset, single family only, and leaves out anything analysed in the last year, scored or not</li><li>Quotes the run for free, then starts it only on the exact approved count; every job carries expected_count</li><li>Watches the visual_distress activity: scored, no Street View, not a house</li><li>Reads the scores back from search rows and the full result (nine parts, photo checks, photo date, Street View link) for the top ones</li><li>Writes a ranked workbook; presets filter the score directly, and the D4D call list builds its cohort from it (--source api)</li></ul></div><div class="fact"><div class="fact-k">Human signs off</div><ul class="fact-v steps"><li>--commit and --approve with the count the quote showed; --max-usd when the quote is above $0</li></ul></div><div class="fact"><div class="fact-k">Outputs</div><div class="fact-v">visual_distress_score on every scored record, Ranked CSV and workbook with photo dates and Street View links</div></div><div class="fact"><div class="fact-k">Touches</div><div class="fact-v chips"><span class="chip">DataSift API</span><span class="chip">DataSift Visual Distress model</span></div></div>
+      <div class="trap"><div class="trap-k">The trap this exists to avoid</div><p>Every record a run takes is charged, including the ones with no Street View and the ones that are not a house, so the default is single family and nothing analysed in the last year is sent again. The analysis date is a filter only (it is on neither the record nor the search row), and the full result route answers only for runs made after it shipped: a 404 means no full result, never a clean house.</p></div>
+    </div>
+  </details>
+</article><article class="agent" data-dept="market" data-status="retired" data-phase="1" data-human="yes" data-search="doors per deal ladder pull retired 2026-11-24. walked a county&#x27;s market share ladder rung by rung and pulled the top n records into one account: the october knox and blount and september franklin one-off pulls. src/knox_blount_top15k.py, src/franklin_top30k.py retired because it ran on the team&#x27;s own accounts and the properties index only. agency test pools (ai_pools.py --rank ladder) walks the same ladder on any account&#x27;s own key. kept for its lesson: the read-back probe must be a record new to the account, since an existing one reads as saved before the async job attaches the list. county list playbook siftmap datasift api">
+  <details>
+    <summary>
+      <span class="dot dot-retired" aria-hidden="true"></span>
+      <span class="agent-name">Doors Per Deal Ladder Pull</span>
+      <span class="agent-meta">
+        <span class="badge badge-retired">Retired</span>
+        <span class="badge badge-gate">Human gate</span>
+      </span>
+      <span class="agent-role">RETIRED 2026-11-24. Walked a county&#x27;s market share ladder rung by rung and pulled the top N records into one account: the October Knox and Blount and September Franklin one-off pulls.</span>
+      <code class="src">src/knox_blount_top15k.py, src/franklin_top30k.py</code>
+    </summary>
+    <div class="agent-body">
+      <div class="fact"><div class="fact-k">Trigger</div><div class="fact-v">python src/knox_blount_top15k.py or python src/franklin_top30k.py</div></div><div class="fact"><div class="fact-k">What it does</div><ul class="fact-v steps"><li>Reads the County List Playbook ladder in its own work order</li><li>Each rung counts only the records the rungs above did not already reach</li><li>Re-sizes every rung under the buy box and dedupes</li><li>Stops at the target count and pulls by id</li></ul></div><div class="fact"><div class="fact-k">Human signs off</div><ul class="fact-v steps"><li>Picks the account and the target count</li></ul></div><div class="fact"><div class="fact-k">Outputs</div><div class="fact-v">Records in the account, Calling agency export</div></div><div class="fact"><div class="fact-k">Touches</div><div class="fact-v chips"><span class="chip">County List Playbook</span><span class="chip">SiftMap</span><span class="chip">DataSift API</span></div></div>
+      <div class="trap"><div class="trap-k">The trap this exists to avoid</div><p>Retired because it ran on the team&#x27;s own accounts and the properties index only. Agency Test Pools (ai_pools.py --rank ladder) walks the same ladder on any account&#x27;s own key. Kept for its lesson: the read-back probe must be a record NEW to the account, since an existing one reads as saved before the async job attaches the list.</p></div>
+    </div>
+  </details>
+</article><article class="agent" data-dept="market" data-status="live" data-phase="1" data-human="yes" data-search="agency test pools builds ranked, buy-boxed, non-overlapping record pools from siftmap&#x27;s search on the account&#x27;s own key and hands a calling agency one row per owner. src/ai_pools.py, src/pull_by_ids.py, src/agency_call_list.py, src/agency_rules.py search rows carry no ai score, so each score point is its own filter, proven by count; and the scores are a per-county add-on, so a county the account cannot see is said so at the start instead of reading as an empty market. no trestle and no do-not-call scrub on purpose: the agency scrubs the registry and litigators itself. siftmap search datasift open api key">
+  <details>
+    <summary>
+      <span class="dot dot-live" aria-hidden="true"></span>
+      <span class="agent-name">Agency Test Pools</span>
+      <span class="agent-meta">
+        <span class="badge badge-live">Live</span>
+        <span class="badge badge-gate">Human gate</span>
+      </span>
+      <span class="agent-role">Builds ranked, buy-boxed, non-overlapping record pools from SiftMap&#x27;s search on the account&#x27;s own key and hands a calling agency one row per owner.</span>
+      <code class="src">src/ai_pools.py, src/pull_by_ids.py, src/agency_call_list.py, src/agency_rules.py</code>
+    </summary>
+    <div class="agent-body">
+      <div class="fact"><div class="fact-k">Trigger</div><div class="fact-v">python src/ai_pools.py --county &quot;&lt;County, ST&gt;&quot; --pool investor:&lt;count&gt; [--pool realtor:&lt;count&gt;], then pull_by_ids.py and agency_call_list.py</div></div><div class="fact"><div class="fact-k">What it does</div><ul class="fact-v steps"><li>Ranks by the investor or realtor AI score one point at a time, or by the county&#x27;s Doors per Deal ladder</li><li>Buy box: single family, the value band, not listed, no sale since a date, no company owner</li><li>Two pools never share a house: each goes where it ranks higher</li><li>pull_by_ids.py prices the pull on DataSift&#x27;s published quote, then pulls it in by id</li><li>agency_call_list.py builds one row per owner with only the numbers the CRM has not ruled out</li></ul></div><div class="fact"><div class="fact-k">Human signs off</div><ul class="fact-v steps"><li>Picks the market, the pool size and the account</li></ul></div><div class="fact"><div class="fact-k">Outputs</div><div class="fact-v">Pools in the account, Calling agency call list</div></div><div class="fact"><div class="fact-k">Touches</div><div class="fact-v chips"><span class="chip">SiftMap search</span><span class="chip">DataSift Open API key</span></div></div>
+      <div class="trap"><div class="trap-k">The trap this exists to avoid</div><p>Search rows carry no AI score, so each score point is its own filter, proven by count; and the scores are a per-county add-on, so a county the account cannot see is said so at the start instead of reading as an empty market. No Trestle and no do-not-call scrub on purpose: the agency scrubs the registry and litigators itself.</p></div>
+    </div>
+  </details>
+</article><article class="agent" data-dept="market" data-status="live" data-phase="2" data-human="yes" data-search="buildable lot finder finds every vacant lot of 0.20 to 2.00 acres in a county, screens out what cannot carry a house, prices an offer band and writes the mail plan. src/vacant_land.py, src/agents/workflows/buildable_lots.py the county&#x27;s vacant class lags construction. 2,185 vacant-class sales over 36 months had a median of $590,000 at 7.5 times land value: they were new houses. built-on is read from the dwelling year, the sale price against land value, and recent permits. county gis siftmap usgs 3dep datasift api">
+  <details>
+    <summary>
+      <span class="dot dot-live" aria-hidden="true"></span>
+      <span class="agent-name">Buildable Lot Finder</span>
+      <span class="agent-meta">
+        <span class="badge badge-live">Live</span>
+        <span class="badge badge-gate">Human gate</span>
+      </span>
+      <span class="agent-role">Finds every vacant lot of 0.20 to 2.00 acres in a county, screens out what cannot carry a house, prices an offer band and writes the mail plan.</span>
+      <code class="src">src/vacant_land.py, src/agents/workflows/buildable_lots.py</code>
+    </summary>
+    <div class="agent-body">
+      <div class="fact"><div class="fact-k">Trigger</div><div class="fact-v">Ask Atlas in Slack (buildable_lots), or python src/vacant_land.py --phase all</div></div><div class="fact"><div class="fact-k">What it does</div><ul class="fact-v steps"><li>County GIS is the truth for the parcel, SiftMap for the land rows and distress</li><li>Screens built-on, landlocked, floodplain, slivers, steep and non-residential lots</li><li>Reads slope and low spots from USGS 3DEP lidar</li><li>Owners come from the account&#x27;s own records, never a SiftMap detail pull</li><li>Prices off real lot sales in the same township and size band</li><li>Runs in the background on the box and posts the files to the thread</li></ul></div><div class="fact"><div class="fact-k">Human signs off</div><ul class="fact-v steps"><li>The pull into the account goes through list_pull: quoted first, pulled only on an approved count on a live box</li></ul></div><div class="fact"><div class="fact-k">Outputs</div><div class="fact-v">Buildable lots workbook, Mail list CSV, Pull list CSV</div></div><div class="fact"><div class="fact-k">Touches</div><div class="fact-v chips"><span class="chip">County GIS</span><span class="chip">SiftMap</span><span class="chip">USGS 3DEP</span><span class="chip">DataSift API</span></div></div>
+      <div class="trap"><div class="trap-k">The trap this exists to avoid</div><p>The county&#x27;s vacant class lags construction. 2,185 vacant-class sales over 36 months had a median of $590,000 at 7.5 times land value: they were new houses. Built-on is read from the dwelling year, the sale price against land value, and recent permits.</p></div>
     </div>
   </details>
 </article></div>
@@ -1668,7 +1991,7 @@ footer p { margin:0 0 6px; }
       <div class="trap"><div class="trap-k">The trap this exists to avoid</div><p>The flywheel worth building next: point these same three rubrics at the SMS agent&#x27;s own threads, so the texter is graded exactly like the humans.</p></div>
     </div>
   </details>
-</article><article class="agent" data-dept="coach" data-status="live" data-phase="1" data-human="yes" data-search="kpi engine activity-log pull and funnel pacing straight from the account. skills/kpi-engine benchmarks ship as tune-per-operation baselines. publishing someone else&#x27;s conversion rate as a target is how you get a team optimizing for a number that never applied to them. datasift api slack">
+</article><article class="agent" data-dept="coach" data-status="live" data-phase="1" data-human="yes" data-search="kpi engine activity-log pull and funnel pacing straight from the account. skills/kpi-engine benchmarks ship as tune-per-operation baselines. publishing someone else&#x27;s conversion rate as a target is how you get a team optimizing for a number that never applied to them. datasift api google sheets slack">
   <details>
     <summary>
       <span class="dot dot-live" aria-hidden="true"></span>
@@ -1681,7 +2004,7 @@ footer p { margin:0 0 6px; }
       <code class="src">skills/kpi-engine</code>
     </summary>
     <div class="agent-body">
-      <div class="fact"><div class="fact-k">Trigger</div><div class="fact-v">Daily or weekly.</div></div><div class="fact"><div class="fact-k">What it does</div><ul class="fact-v steps"><li>Pulls the activity log with its own JWT</li><li>Three distinct rates, lead counting including new_lead statuses</li><li>Funnel pacing from dials to correct to leads to appointments to contracts</li><li>Outputs markdown, CSV, Excel, or Slack</li></ul></div><div class="fact"><div class="fact-k">Human signs off</div><ul class="fact-v steps"><li>Benchmarks are baselines to tune per operation, not targets</li></ul></div><div class="fact"><div class="fact-k">Outputs</div><div class="fact-v">KPI report, Slack digest</div></div><div class="fact"><div class="fact-k">Touches</div><div class="fact-v chips"><span class="chip">DataSift API</span><span class="chip">Slack</span></div></div>
+      <div class="fact"><div class="fact-k">Trigger</div><div class="fact-v">Daily or weekly.</div></div><div class="fact"><div class="fact-k">What it does</div><ul class="fact-v steps"><li>Pulls the activity log with its own JWT</li><li>Three distinct rates, lead counting including new_lead statuses</li><li>Funnel pacing from dials to correct to leads to appointments to contracts</li><li>Credits every new lead to a source: a caller, texts, a call-in, the autopilot or DataSift automation</li><li>Writes the KPI Google Sheet three times a weekday: scoreboard, texts, goals with pace</li><li>Outputs markdown, CSV, Excel, or Slack</li></ul></div><div class="fact"><div class="fact-k">Human signs off</div><ul class="fact-v steps"><li>Benchmarks are baselines to tune per operation, not targets</li></ul></div><div class="fact"><div class="fact-k">Outputs</div><div class="fact-v">KPI report, KPI Google Sheet, Slack digest</div></div><div class="fact"><div class="fact-k">Touches</div><div class="fact-v chips"><span class="chip">DataSift API</span><span class="chip">Google Sheets</span><span class="chip">Slack</span></div></div>
       <div class="trap"><div class="trap-k">The trap this exists to avoid</div><p>Benchmarks ship as tune-per-operation baselines. Publishing someone else&#x27;s conversion rate as a target is how you get a team optimizing for a number that never applied to them.</p></div>
     </div>
   </details>
@@ -1709,13 +2032,13 @@ footer p { margin:0 0 6px; }
     <p class="dept-tag">Reverse-search a realtor&#x27;s own contact export into a scored homeowner call list.</p>
     <span class="dept-count"><b>6</b> agents</span>
   </header>
-  <div class="grid"><article class="agent" data-dept="soi" data-status="live" data-phase="2" data-human="yes" data-search="soi pipeline turns name-and-email-only contact exports into confirmed metro homeowners ranked by realtor ai score. src/soi_intake.py first live run: 848 raw rows to 728 unique people to 222 confirmed metro homeowners to 191 scored. the distribution is steep, one at 95+, six in the 80s, so the 95+ bar isolates a real call list rather than a third of the sphere. sqlite enformion siftmap">
+  <div class="grid"><article class="agent" data-dept="soi" data-status="retired" data-phase="2" data-human="yes" data-search="soi pipeline turns name-and-email-only contact exports into confirmed metro homeowners ranked by realtor ai score. src/soi_intake.py first live run: 848 raw rows to 728 unique people to 222 confirmed metro homeowners to 191 scored. the distribution is steep, one at 95+, six in the 80s, so the 95+ bar isolates a real call list rather than a third of the sphere. sqlite enformion siftmap">
   <details>
     <summary>
-      <span class="dot dot-live" aria-hidden="true"></span>
+      <span class="dot dot-retired" aria-hidden="true"></span>
       <span class="agent-name">SOI Pipeline <span class="lead-tag">lead</span></span>
       <span class="agent-meta">
-        <span class="badge badge-live">Live</span>
+        <span class="badge badge-retired">Retired</span>
         <span class="badge badge-gate">Human gate</span>
       </span>
       <span class="agent-role">Turns name-and-email-only contact exports into confirmed metro homeowners ranked by Realtor AI score.</span>
@@ -1726,13 +2049,13 @@ footer p { margin:0 0 6px; }
       <div class="trap"><div class="trap-k">The trap this exists to avoid</div><p>First live run: 848 raw rows to 728 unique people to 222 confirmed metro homeowners to 191 scored. The distribution is steep, one at 95+, six in the 80s, so the 95+ bar isolates a real call list rather than a third of the sphere.</p></div>
     </div>
   </details>
-</article><article class="agent" data-dept="soi" data-status="live" data-phase="2" data-human="no" data-search="contact intake normalizes and dedupes the raw social exports. src/soi_intake.py 27 contacts on the live run were kw.com, mortgage or title domains. those are referral partners, not homeowner sphere, and scoring them as leads pollutes the call list. stdlib">
+</article><article class="agent" data-dept="soi" data-status="retired" data-phase="2" data-human="no" data-search="contact intake normalizes and dedupes the raw social exports. src/soi_intake.py 27 contacts on the live run were kw.com, mortgage or title domains. those are referral partners, not homeowner sphere, and scoring them as leads pollutes the call list. stdlib">
   <details>
     <summary>
-      <span class="dot dot-live" aria-hidden="true"></span>
+      <span class="dot dot-retired" aria-hidden="true"></span>
       <span class="agent-name">Contact Intake</span>
       <span class="agent-meta">
-        <span class="badge badge-live">Live</span>
+        <span class="badge badge-retired">Retired</span>
         
       </span>
       <span class="agent-role">Normalizes and dedupes the raw social exports.</span>
@@ -1743,13 +2066,13 @@ footer p { margin:0 0 6px; }
       <div class="trap"><div class="trap-k">The trap this exists to avoid</div><p>27 contacts on the live run were kw.com, mortgage or title domains. Those are referral partners, not homeowner sphere, and scoring them as leads pollutes the call list.</p></div>
     </div>
   </details>
-</article><article class="agent" data-dept="soi" data-status="live" data-phase="2" data-human="no" data-search="county owner pull pulls the owner rolls for the whole metro, free. src/soi_county_pull.py, src/soi_owner_db.py the whole columbus metro is free data and costs $0. two traps: franklin&#x27;s newer-looking tab-delimited appraisal extract has no owner fields at all, and the parcel_csv folder path is stale on purpose, so check the last-modified header rather than the path. the vendor search uis are bot-walled and never needed. arcgis sqlite">
+</article><article class="agent" data-dept="soi" data-status="retired" data-phase="2" data-human="no" data-search="county owner pull pulls the owner rolls for the whole metro, free. src/soi_county_pull.py, src/soi_owner_db.py the whole columbus metro is free data and costs $0. two traps: franklin&#x27;s newer-looking tab-delimited appraisal extract has no owner fields at all, and the parcel_csv folder path is stale on purpose, so check the last-modified header rather than the path. the vendor search uis are bot-walled and never needed. arcgis sqlite">
   <details>
     <summary>
-      <span class="dot dot-live" aria-hidden="true"></span>
+      <span class="dot dot-retired" aria-hidden="true"></span>
       <span class="agent-name">County Owner Pull</span>
       <span class="agent-meta">
-        <span class="badge badge-live">Live</span>
+        <span class="badge badge-retired">Retired</span>
         
       </span>
       <span class="agent-role">Pulls the owner rolls for the whole metro, free.</span>
@@ -1760,13 +2083,13 @@ footer p { margin:0 0 6px; }
       <div class="trap"><div class="trap-k">The trap this exists to avoid</div><p>The whole Columbus metro is free data and costs $0. Two traps: Franklin&#x27;s newer-looking tab-delimited appraisal extract has NO owner fields at all, and the Parcel_CSV folder path is stale on purpose, so check the Last-Modified header rather than the path. The vendor search UIs are bot-walled and never needed.</p></div>
     </div>
   </details>
-</article><article class="agent" data-dept="soi" data-status="live" data-phase="2" data-human="yes" data-search="owner name join matches roster people to deeds. src/soi_owner_match.py owner_occupied compares mailing address key to situs address key. do not fall back to franklin&#x27;s owner_add1: it sometimes echoes the situs and false-flagged a texas absentee as owner-occupied. owners.db">
+</article><article class="agent" data-dept="soi" data-status="retired" data-phase="2" data-human="yes" data-search="owner name join matches roster people to deeds. src/soi_owner_match.py owner_occupied compares mailing address key to situs address key. do not fall back to franklin&#x27;s owner_add1: it sometimes echoes the situs and false-flagged a texas absentee as owner-occupied. owners.db">
   <details>
     <summary>
-      <span class="dot dot-live" aria-hidden="true"></span>
+      <span class="dot dot-retired" aria-hidden="true"></span>
       <span class="agent-name">Owner Name Join</span>
       <span class="agent-meta">
-        <span class="badge badge-live">Live</span>
+        <span class="badge badge-retired">Retired</span>
         <span class="badge badge-gate">Human gate</span>
       </span>
       <span class="agent-role">Matches roster people to deeds.</span>
@@ -1777,13 +2100,13 @@ footer p { margin:0 0 6px; }
       <div class="trap"><div class="trap-k">The trap this exists to avoid</div><p>owner_occupied compares mailing address key to situs address key. Do NOT fall back to Franklin&#x27;s OWNER_ADD1: it sometimes echoes the situs and false-flagged a Texas absentee as owner-occupied.</p></div>
     </div>
   </details>
-</article><article class="agent" data-dept="soi" data-status="live" data-phase="2" data-human="yes" data-search="enformion resolver pays to resolve only the roster misses. src/soi_enformion.py email is the verifier. an exact email hit grounds identity with no address needed; name-only matches are kept but flagged. emailaddresses is a list of dicts with .emailaddress inside, not a list of strings. misses are free. enformion person search">
+</article><article class="agent" data-dept="soi" data-status="retired" data-phase="2" data-human="yes" data-search="enformion resolver pays to resolve only the roster misses. src/soi_enformion.py email is the verifier. an exact email hit grounds identity with no address needed; name-only matches are kept but flagged. emailaddresses is a list of dicts with .emailaddress inside, not a list of strings. misses are free. enformion person search">
   <details>
     <summary>
-      <span class="dot dot-live" aria-hidden="true"></span>
+      <span class="dot dot-retired" aria-hidden="true"></span>
       <span class="agent-name">Enformion Resolver</span>
       <span class="agent-meta">
-        <span class="badge badge-live">Live</span>
+        <span class="badge badge-retired">Retired</span>
         <span class="badge badge-gate">Human gate</span>
       </span>
       <span class="agent-role">Pays to resolve only the roster misses.</span>
@@ -1794,13 +2117,13 @@ footer p { margin:0 0 6px; }
       <div class="trap"><div class="trap-k">The trap this exists to avoid</div><p>EMAIL is the verifier. An exact email hit grounds identity with no address needed; name-only matches are kept but flagged. emailAddresses is a list of DICTS with .emailAddress inside, not a list of strings. Misses are free.</p></div>
     </div>
   </details>
-</article><article class="agent" data-dept="soi" data-status="live" data-phase="2" data-human="yes" data-search="realtor score enrichment attaches the realtor ai score to each confirmed homeowner. src/soi_enrich.py realtor_score off siftmap get_detail is the realtor ai score, and 95+ is a priority call. 8 rows were flagged rather than trusted because the deed owner and siftmap owner did not overlap. renters are kept on their own track as future first-time buyers. siftmap">
+</article><article class="agent" data-dept="soi" data-status="retired" data-phase="2" data-human="yes" data-search="realtor score enrichment attaches the realtor ai score to each confirmed homeowner. src/soi_enrich.py realtor_score off siftmap get_detail is the realtor ai score, and 95+ is a priority call. 8 rows were flagged rather than trusted because the deed owner and siftmap owner did not overlap. renters are kept on their own track as future first-time buyers. siftmap">
   <details>
     <summary>
-      <span class="dot dot-live" aria-hidden="true"></span>
+      <span class="dot dot-retired" aria-hidden="true"></span>
       <span class="agent-name">Realtor Score Enrichment</span>
       <span class="agent-meta">
-        <span class="badge badge-live">Live</span>
+        <span class="badge badge-retired">Retired</span>
         <span class="badge badge-gate">Human gate</span>
       </span>
       <span class="agent-role">Attaches the Realtor AI score to each confirmed homeowner.</span>
@@ -1818,7 +2141,7 @@ footer p { margin:0 0 6px; }
 
   <section class="band">
     <h2>What the system depends on</h2>
-    <div class="infra"><div class="infra-g"><h4>County &amp; Public Record</h4><ul><li>tnpublicnotice.com</li><li>Knox County Tax API</li><li>Register of Deeds</li><li>City condemnation agendas</li><li>Eviction court docket</li></ul></div><div class="infra-g"><h4>Property &amp; Market Data</h4><ul><li>SiftMap</li><li>Zillow /search (OpenWeb Ninja)</li><li>Smarty</li><li>Redfin</li><li>BLS / Census / FBI</li></ul></div><div class="infra-g"><h4>Identity &amp; Contact</h4><ul><li>SmartSkip</li><li>Tracerfy</li><li>Enformion BusinessV2</li><li>Trestle IQ</li><li>Obituary sources</li></ul></div><div class="infra-g"><h4>CRM &amp; Comms</h4><ul><li>DataSift (apiv2.reisift.io)</li><li>smrtPhone</li><li>Slack</li><li>Dropbox</li><li>Google Drive</li></ul></div><div class="infra-g"><h4>Runtime &amp; Access</h4><ul><li>Apify Actor</li><li>Fly.io</li><li>Scrapfly</li><li>2Captcha</li><li>Playwright</li><li>SQLite event log</li></ul></div><div class="infra-g"><h4>Models &amp; Knowledge</h4><ul><li>Claude</li><li>OpenRouter / Gemini</li><li>Locked material list</li><li>DataSift Call Playbook</li><li>playbook.md</li></ul></div></div>
+    <div class="infra"><div class="infra-g"><h4>County &amp; Public Record</h4><ul><li>tnpublicnotice.com</li><li>Knox County Tax API</li><li>Register of Deeds</li><li>City condemnation agendas</li><li>Eviction court docket</li></ul></div><div class="infra-g"><h4>Property &amp; Market Data</h4><ul><li>SiftMap</li><li>Zillow /search (OpenWeb Ninja)</li><li>Smarty</li><li>Redfin</li><li>BLS / Census / FBI</li><li>opensearch properties index (MCP, read-only)</li><li>USGS 3DEP lidar</li></ul></div><div class="infra-g"><h4>Identity &amp; Contact</h4><ul><li>SmartSkip</li><li>Tracerfy</li><li>Enformion BusinessV2</li><li>Trestle IQ</li><li>Obituary sources</li></ul></div><div class="infra-g"><h4>CRM &amp; Comms</h4><ul><li>DataSift (apiv2.reisift.io)</li><li>smrtPhone</li><li>Slack</li><li>Dropbox</li><li>Google Drive</li><li>Smarter Contact</li></ul></div><div class="infra-g"><h4>Runtime &amp; Access</h4><ul><li>Apify Actor</li><li>Fly.io</li><li>Scrapfly</li><li>2Captcha</li><li>Playwright</li><li>SQLite event log</li></ul></div><div class="infra-g"><h4>Models &amp; Knowledge</h4><ul><li>Claude</li><li>OpenRouter / Gemini</li><li>Locked material list</li><li>DataSift Call Playbook</li><li>playbook.md</li></ul></div></div>
   </section>
 </main>
 

@@ -1,10 +1,10 @@
 """Read a live DataSift account into a blueprint.
 
 Reads every family through one client (the source account's Open API key,
-which reaches all of them: verified 2026-09-10 against ty+2) and falls back
-per family to a staff JWT if a route ever refuses the key. Never reads from
-a cache: the old mirror's cache file is what hid an empty user index for a
-month.
+which reaches all of them: verified 2026-09-10 against prod-account). Staff runs may
+pass a fallback client that a family is retried with if a route ever refuses
+the key; a community export never has one. Never reads from a cache: the old
+mirror's cache file is what hid an empty user index for a month.
 """
 from __future__ import annotations
 
@@ -56,7 +56,7 @@ def count_shape(must: dict) -> tuple[dict, bool]:
 
 class Exporter:
     def __init__(self, client, *, staff=None, log: Log | None = None, with_counts=True,
-                 anchor_tags=ANCHOR_TAGS, label="ty+2", email="", account_hint=""):
+                 anchor_tags=ANCHOR_TAGS, label="prod-account", email="", account_hint=""):
         self.c, self.staff, self.log = client, staff, log or Log()
         self.with_counts, self.anchors = with_counts, anchor_tags
         self.label, self.email, self.account_hint = label, email, account_hint
@@ -73,9 +73,9 @@ class Exporter:
             self.bp["source"]["auth_by_family"][name] = self.c.kind
         except ApiError as e:
             if e.code in (401, 403) and self.staff is not None:
-                print("  %s: %s under %s, retrying with staff JWT" % (name, e.code, self.c.kind))
+                print("  %s: %s under %s, retrying with the staff fallback" % (name, e.code, self.c.kind))
                 fn(self.staff)
-                self.bp["source"]["auth_by_family"][name] = "staff_jwt"
+                self.bp["source"]["auth_by_family"][name] = "staff_fallback"
             else:
                 raise
         print("  exported %-16s %s" % (name, self._count(name)))
@@ -99,7 +99,7 @@ class Exporter:
         self.idx.statuses = {x["uuid"].lower(): x["title"] for x in rows}
 
     def read_lists(self, c):
-        # Titles are stripped: ty+2 carries "Arrests " and the server treats it
+        # Titles are stripped: prod-account carries "Arrests " and the server treats it
         # as the same list as "Arrests" (400 on create), so the whitespace is a
         # data defect that must not enter the file.
         rows = c.get_all("/api/internal/list/?limit=999")

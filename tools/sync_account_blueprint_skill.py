@@ -28,10 +28,10 @@ def main() -> int:
     for m in MODULES:
         shutil.copyfile(SRC / m, DST / m)
     shutil.copyfile(ROOT / "src" / "clone_account.py", DST.parent / "clone_account.py")
-    bps = sorted(glob.glob(str(BP_SRC / "ty2_*.json")))
+    bps = sorted(glob.glob(str(BP_SRC / "account_*.json")))
     if bps:
         BP_DST.mkdir(parents=True, exist_ok=True)
-        for old in BP_DST.glob("ty2_*.json"):
+        for old in BP_DST.glob("account_*.json"):
             old.unlink()
         shutil.copyfile(bps[-1], BP_DST / os.path.basename(bps[-1]))
         print("blueprint: %s" % os.path.basename(bps[-1]))

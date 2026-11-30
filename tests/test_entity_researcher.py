@@ -92,7 +92,7 @@ check("LLC - non-name word rejected", result, None)
 result = _try_parse_entity_name("ABC HOLDINGS LLC", "llc")
 check("LLC - short acronym (3 chars)", result["person_name"], "Abc")
 
-result = _try_parse_entity_name("GDP CAPITAL VENTURES LLC", "llc")
+result = _try_parse_entity_name("QRT CAPITAL VENTURES LLC", "llc")
 check("LLC - multi-word before generic", result, None)
 
 result = _try_parse_entity_name("SUNSHINE HOMES LLC", "llc")
@@ -136,7 +136,7 @@ print("\n=== Contact Fallback (entity_person_name) ===")
 
 # Entity with entity_person_name → uses it
 n5 = NoticeData(
-    owner_name="GDP PROPERTIES LLC",
+    owner_name="QRT PROPERTIES LLC",
     address="400 Elm St",
     city="Knoxville",
     state="TN",
@@ -170,11 +170,11 @@ n7 = NoticeData(
     city="Alcoa",
     state="TN",
     zip="37701",
-    tax_owner_name="Daniel Williams",
+    tax_owner_name="Gerald Winslow",
 )
 contact = _get_contact_info(n7)
-check("No entity person → tax owner first", contact["first"], "Daniel")
-check("No entity person → tax owner last", contact["last"], "Williams")
+check("No entity person → tax owner first", contact["first"], "Gerald")
+check("No entity person → tax owner last", contact["last"], "Winslow")
 
 # ── Tags Tests ──────────────────────────────────────────────────────────
 

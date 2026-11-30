@@ -85,7 +85,7 @@ Scanning for HOMES / BUILDERS / CONSTRUCTION flagged 24 names on a real cohort.
 **23 were small local operators** with 1 to 11 doors. A self-performing local
 builder is the single best buyer for a heavy rehab, so the keyword sweep deletes
 the target audience to catch one name. The same failure hits `BANK` inside
-`WILLBANKS`.
+`EUBANKS`.
 
 Use a named list of firms you can verify are production builders, iBuyers or SFR
 funds, and log every drop with the name it matched.

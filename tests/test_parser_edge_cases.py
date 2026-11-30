@@ -1,5 +1,8 @@
 """Test parser against edge cases and known bad patterns from production output.
 
+The shapes are the ones seen in production; every person, street and record
+number below is fictional, since this repo is public.
+
 Run: .venv/Scripts/python.exe tests/test_parser_edge_cases.py
 """
 
@@ -67,45 +70,45 @@ def main():
     # ── GOOD addresses that should be extracted ──
 
     addr_test("std-foreclosure",
-        "...commonly known as 5100 Stokely Lane, Knoxville, Tennessee 37918. "
+        "...commonly known as 5100 Example Lane, Knoxville, Tennessee 37918. "
         "Sale at 400 Main Street...",
-        "5100 Stokely Lane", "Knoxville", "37918")
+        "5100 Example Lane", "Knoxville", "37918")
 
     addr_test("with-county",
-        "commonly known as 7043 Yellow Oak Lane, Knoxville, Knox County, TN 37931.",
-        "7043 Yellow Oak Lane", "Knoxville", "37931")
+        "commonly known as 7043 Sample Oak Lane, Knoxville, Knox County, TN 37931.",
+        "7043 Sample Oak Lane", "Knoxville", "37931")
 
     addr_test("multi-word-city",
-        "commonly known as 9010 Curtis Rd, Strawberry Plains, TN 37871.",
-        "9010 Curtis Rd", "Strawberry Plains", "37871")
+        "commonly known as 9010 Sample Rd, Strawberry Plains, TN 37871.",
+        "9010 Sample Rd", "Strawberry Plains", "37871")
 
     addr_test("direction-prefix",
         "commonly known as 456 N Main St, Maryville, TN 37804.",
         "456 N Main St", "Maryville", "37804")
 
     addr_test("also-known-as",
-        "the property also known as 8724 Inlet Drive, Knoxville, TN 37922.",
-        "8724 Inlet Drive", "Knoxville", "37922")
+        "the property also known as 8724 Example Drive, Knoxville, TN 37922.",
+        "8724 Example Drive", "Knoxville", "37922")
 
     addr_test("property-address-colon",
-        "Property Address: 2819 Rocky Springs Road, Bean Station, TN 37708.",
-        "2819 Rocky Springs Road", "Bean Station", "37708")
+        "Property Address: 2819 Sample Springs Road, Bean Station, TN 37708.",
+        "2819 Sample Springs Road", "Bean Station", "37708")
 
     addr_test("property-located-at",
-        "The property located at 2215 Payne Avenue, Alcoa, TN 37701...",
-        "2215 Payne Avenue", "Alcoa", "37701")
+        "The property located at 2215 Example Avenue, Alcoa, TN 37701...",
+        "2215 Example Avenue", "Alcoa", "37701")
 
     addr_test("said-property-being",
-        "said property being 813 Naples Rd, Knoxville, TN 37923.",
-        "813 Naples Rd", "Knoxville", "37923")
+        "said property being 813 Demo Rd, Knoxville, TN 37923.",
+        "813 Demo Rd", "Knoxville", "37923")
 
     addr_test("ln-with-period",
-        "commonly known as 5100 Stokely Ln., Knoxville, Knox County, TN 37918.",
-        "5100 Stokely Ln", "Knoxville", "37918")
+        "commonly known as 5100 Example Ln., Knoxville, Knox County, TN 37918.",
+        "5100 Example Ln", "Knoxville", "37918")
 
     addr_test("pike-address",
-        "commonly known as 5501 Old Tazewell Pike, Knoxville, TN 37918.",
-        "5501 Old Tazewell Pike", "Knoxville", "37918")
+        "commonly known as 5501 Old Example Pike, Knoxville, TN 37918.",
+        "5501 Old Example Pike", "Knoxville", "37918")
 
     # ── BAD addresses that should NOT be extracted ──
 
@@ -118,7 +121,7 @@ def main():
         "")
 
     addr_test("no-instrument-num",
-        "recorded as Instrument No. 202411150026825 in the Register's Office "
+        "recorded as Instrument No. 202411150031947 in the Register's Office "
         "of Knox County, Tennessee.",
         "")
 
@@ -140,7 +143,7 @@ def main():
         "")
 
     addr_test("no-case-number",
-        "Case No. 33364 In the Circuit Court of Blount County...",
+        "Case No. 33471 In the Circuit Court of Blount County...",
         "")
 
     addr_test("no-blount-courthouse",
@@ -149,7 +152,7 @@ def main():
         "")
 
     addr_test("no-law-office",
-        "Winchester, Sellers, Foster & Steele, P.C. 800 S Gay St, Knoxville, TN 37929.",
+        "Ashford, Benton, Carlisle & Calloway, P.C. 800 S Gay St, Knoxville, TN 37929.",
         "")
 
     addr_test("no-age-reference",
@@ -172,24 +175,24 @@ def main():
     print("=" * 60)
 
     name_test("std-name",
-        "Deed of Trust executed by Daniel H. Williams, a single person.",
-        "Daniel H. Williams")
+        "Deed of Trust executed by Gerald H. Winslow, a single person.",
+        "Gerald H. Winslow")
 
     name_test("two-names-comma-conveying",
-        "executed by Michael O Sexton And Rachel Elaine Sexton, conveying certain property...",
-        "Michael O Sexton And Rachel Elaine Sexton")
+        "executed by Warren O Pruitt And Lorna Elaine Pruitt, conveying certain property...",
+        "Warren O Pruitt And Lorna Elaine Pruitt")
 
     name_test("two-names-no-comma-conveying",
-        "executed by Wilma J. Scott And Virgil L. Scott conveying certain real property...",
-        "Wilma J. Scott And Virgil L. Scott")
+        "executed by Wanda J. Merriman And Russell L. Merriman conveying certain real property...",
+        "Wanda J. Merriman And Russell L. Merriman")
 
     name_test("wife-husband-stop",
-        "executed by Betty B Scott And Jack R Scott, Wife And Husband, to ABC Trustee...",
-        "Betty B Scott And Jack R Scott")
+        "executed by Doris B Kettering And Lyle R Kettering, Wife And Husband, to ABC Trustee...",
+        "Doris B Kettering And Lyle R Kettering")
 
     name_test("unmarried-stop",
-        "executed by Janice Frank, unmarried, to First Title Trustee...",
-        "Janice Frank")
+        "executed by Bonita Ashcraft, unmarried, to First Title Trustee...",
+        "Bonita Ashcraft")
 
     name_test("reject-said-property",
         "default of Said Property in the amount...",
@@ -221,11 +224,11 @@ def main():
     print("— Zip code tests —")
 
     addr_test("reject-case-number-zip",
-        "Case No. 33364 In the Circuit Court... commonly known as 123 Main St, Knoxville, TN 37918.",
+        "Case No. 33471 In the Circuit Court... commonly known as 123 Main St, Knoxville, TN 37918.",
         "123 Main St", "Knoxville", "37918")
 
-    addr_test("no-false-zip-33364",
-        "Case No. 33364 In the Circuit Court of Blount County.",
+    addr_test("no-false-zip-33471",
+        "Case No. 33471 In the Circuit Court of Blount County.",
         "", None, "")
 
     # Fallback zip should reject courthouse zip 37902
@@ -237,7 +240,7 @@ def main():
 
     # Fallback zip should reject out-of-county zip (Memphis 38103)
     n = NoticeData(county="Knox", notice_type="foreclosure",
-        raw_text="Filed by law firm at 100 Peabody Place, Memphis, TN 38103. Property in Knox County.")
+        raw_text="Filed by law firm at 100 Example Place, Memphis, TN 38103. Property in Knox County.")
     _parse_address(n)
     check("reject-memphis-zip-fallback", n, "zip", "")
 
@@ -253,15 +256,15 @@ def main():
 
     # Standalone address pattern for tax_sale
     n = NoticeData(county="Knox", notice_type="tax_sale",
-        raw_text="Parcel 123-456. 529 Confederate Drive, Knoxville, TN 37922. Tax year 2024.")
+        raw_text="Parcel 123-456. 529 Example Drive, Knoxville, TN 37922. Tax year 2024.")
     _parse_address(n)
-    check("tax-sale-standalone-addr", n, "address", "529 Confederate Drive")
+    check("tax-sale-standalone-addr", n, "address", "529 Example Drive")
     check("tax-sale-standalone-city", n, "city", "Knoxville")
     check("tax-sale-standalone-zip", n, "zip", "37922")
 
     # Standalone should NOT match for foreclosure (too risky)
     n = NoticeData(county="Knox", notice_type="foreclosure",
-        raw_text="Parcel 123-456. 529 Confederate Drive, Knoxville, TN 37922. Tax year 2024.")
+        raw_text="Parcel 123-456. 529 Example Drive, Knoxville, TN 37922. Tax year 2024.")
     _parse_address(n)
     check("foreclosure-no-standalone", n, "address", "")
 
@@ -273,16 +276,16 @@ def main():
 
     # a/k/a pattern
     n = NoticeData(county="Knox", notice_type="tax_sale",
-        raw_text="Property a/k/a 1411 Mountain Hill Lane, Knoxville, TN 37931.")
+        raw_text="Property a/k/a 1411 Sample Hill Lane, Knoxville, TN 37931.")
     _parse_address(n)
-    check("tax-sale-aka-addr", n, "address", "1411 Mountain Hill Lane")
+    check("tax-sale-aka-addr", n, "address", "1411 Sample Hill Lane")
     check("tax-sale-aka-city", n, "city", "Knoxville")
 
     # "bearing the address of" pattern
     n = NoticeData(county="Knox", notice_type="tax_sale",
-        raw_text="The property bearing the address of 7416 Harvest Creek Lane, Powell, TN 37849.")
+        raw_text="The property bearing the address of 7416 Sample Creek Lane, Powell, TN 37849.")
     _parse_address(n)
-    check("tax-sale-bearing-addr", n, "address", "7416 Harvest Creek Lane")
+    check("tax-sale-bearing-addr", n, "address", "7416 Sample Creek Lane")
     check("tax-sale-bearing-city", n, "city", "Powell")
 
     # "property at" pattern
@@ -400,8 +403,8 @@ def main():
     print("— Structured label tests —")
 
     addr_test("addr-description-label",
-        "Tax Parcel ID: 074101 A00033\n\nAddress/Description: 5110 SIMSBURY COVE, MEMPHIS, TN 38118\n\nCurrent Owner(s): Napolean Coleman",
-        "5110 SIMSBURY COVE", None, "38118")
+        "Tax Parcel ID: 074118 A00052\n\nAddress/Description: 5110 EXAMPLE COVE, MEMPHIS, TN 38118\n\nCurrent Owner(s): Cornelius Ashby",
+        "5110 EXAMPLE COVE", None, "38118")
 
     # ── WHEREAS owner pattern tests ──
 
@@ -409,24 +412,24 @@ def main():
     print("— WHEREAS owner pattern tests —")
 
     name_test("whereas-borrower",
-        "WHEREAS, Napolean Coleman, an unmarried man, as borrower(s), executed a Deed of Trust",
-        "Napolean Coleman")
+        "WHEREAS, Cornelius Ashby, an unmarried man, as borrower(s), executed a Deed of Trust",
+        "Cornelius Ashby")
 
     name_test("whereas-husband-wife",
         "WHEREAS, John B. Albert And Jane Albert, husband and wife, as borrower(s), executed a Deed",
         "John B. Albert And Jane Albert")
 
     name_test("whereas-by-deed",
-        "Whereas, Thomas H. Jones And Karen F. Jones, Husband And Wife, As Tenants By The Entirety. by Deed of Trust",
-        "Thomas H. Jones And Karen F. Jones")
+        "Whereas, Dwight H. Fairbanks And Karen F. Fairbanks, Husband And Wife, As Tenants By The Entirety. by Deed of Trust",
+        "Dwight H. Fairbanks And Karen F. Fairbanks")
 
     name_test("whereas-executed-deed",
-        "WHEREAS, Timothy D Sanderson executed a Deed of Trust to Fifth Third Mortgage Company",
-        "Timothy D Sanderson")
+        "WHEREAS, Clifton D Marchbanks executed a Deed of Trust to Fifth Third Mortgage Company",
+        "Clifton D Marchbanks")
 
     name_test("current-owner-label",
-        "Address/Description: 5110 SIMSBURY COVE\n\nCurrent Owner(s): Napolean Coleman\n\nOther Interested Parties",
-        "Napolean Coleman")
+        "Address/Description: 5110 EXAMPLE COVE\n\nCurrent Owner(s): Cornelius Ashby\n\nOther Interested Parties",
+        "Cornelius Ashby")
 
     # ── "for the benefit of" stop word test ──
 
@@ -434,12 +437,12 @@ def main():
     print("— Benefit-of stop word tests —")
 
     name_test("executed-for-benefit",
-        "Deed of Trust executed by Kathryn Dee Robinson for the benefit of Wells Fargo Bank, N.A., as Beneficiary",
-        "Kathryn Dee Robinson")
+        "Deed of Trust executed by Loretta Dee Hamrick for the benefit of Wells Fargo Bank, N.A., as Beneficiary",
+        "Loretta Dee Hamrick")
 
     name_test("executed-for-benefit-2",
-        "executed by Chamina Shanelle Bolland for the benefit of Mortgage Electronic Registration Systems",
-        "Chamina Shanelle Bolland")
+        "executed by Tanisha Rochelle Pendley for the benefit of Mortgage Electronic Registration Systems",
+        "Tanisha Rochelle Pendley")
 
     # Reject false positives
     name_test("reject-executed-a-deed",
@@ -468,35 +471,35 @@ def main():
         check(label, notice, "owner_name", expected_pr)
 
     probate_test("probate-basic",
-        "NOTICE TO CREDITORS. Estate of RHYS GRAVES CLAIBORNE, Deceased. "
-        "PERSONAL REPRESENTATIVE(S) REED H. CLAIBORNE, CO-ADMINISTRATOR "
-        "9033 HIGHBRIDE DRIVE KNOXVILLE, TN 37922",
-        "Rhys Graves Claiborne", "Reed H. Claiborne")
+        "NOTICE TO CREDITORS. Estate of ALDEN MERCER HOLBROOK, Deceased. "
+        "PERSONAL REPRESENTATIVE(S) ROSS H. HOLBROOK, CO-ADMINISTRATOR "
+        "9033 EXAMPLE DRIVE KNOXVILLE, TN 37922",
+        "Alden Mercer Holbrook", "Ross H. Holbrook")
 
     probate_test("probate-letters-testamentary",
         "Notice is hereby given that on the 30th day of DECEMBER, 2025, "
-        "Letters Testamentary in respect of the Estate of GEORGE RICHARD DENNINGER, "
+        "Letters Testamentary in respect of the Estate of HAROLD RICHARD VANTREASE, "
         "who died on October 28, 2025, were issued. "
-        "PERSONAL REPRESENTATIVE(S) MARETTE ST. JOHN "
-        "3111 KINGSTON PIKE, APT. 2 KNOXVILLE, TN 37919",
-        "George Richard Denninger", "Marette St. John")
+        "PERSONAL REPRESENTATIVE(S) CORINNE ST. CLAIR "
+        "3111 EXAMPLE PIKE, APT. 2 KNOXVILLE, TN 37919",
+        "Harold Richard Vantrease", "Corinne St. Clair")
 
     probate_test("probate-administratrix",
-        "Estate of JOANN DEFORD, Deceased. "
-        "PERSONAL REPRESENTATIVE(S) LAURA COX, ADMINISTRATRIX "
-        "2004 SHANGRI-LA DRIVE KNOXVILLE, TN 37914",
-        "Joann Deford", "Laura Cox")
+        "Estate of DORINDA PRUETT, Deceased. "
+        "PERSONAL REPRESENTATIVE(S) NADINE ELROD, ADMINISTRATRIX "
+        "2004 SAMPLE-LA DRIVE KNOXVILLE, TN 37914",
+        "Dorinda Pruett", "Nadine Elrod")
 
     probate_test("probate-executor",
-        "Estate of MAXINE CURTIS, Deceased. "
-        "Executor: SAMANTHA ROBINSON, 215 MEADOW STREET, ROCKY TOP, TN 37769",
-        "Maxine Curtis", "Samantha Robinson")
+        "Estate of VERNA HOLLIS, Deceased. "
+        "Executor: CHARLENE BRISCOE, 215 SAMPLE STREET, ROCKY TOP, TN 37769",
+        "Verna Hollis", "Charlene Briscoe")
 
     probate_test("probate-md-suffix",
-        "Estate of PHILLIP J. HAGGERTY, II, M.D., Deceased. "
-        "Personal Representative: ELISABETH ANNE HAGGERTY PALMER, "
-        "7709 EDITH KEELER LANE KNOXVILLE, TN 37938",
-        "Phillip J. Haggerty, Ii, M.D", "Elisabeth Anne Haggerty Palmer")
+        "Estate of WALLACE J. FENWICK, II, M.D., Deceased. "
+        "Personal Representative: LORRAINE ANNE FENWICK TATUM, "
+        "7709 SAMPLE MEADOW LANE KNOXVILLE, TN 37938",
+        "Wallace J. Fenwick, Ii, M.D", "Lorraine Anne Fenwick Tatum")
 
     probate_test("probate-simple-notice",
         "Notice to Creditors. Estate of John B. Doe, Deceased. "
@@ -538,26 +541,26 @@ def main():
             failed += 1
 
     pr_addr_test("pr-addr-basic",
-        "NOTICE TO CREDITORS. Estate of RHYS GRAVES CLAIBORNE, Deceased. "
-        "PERSONAL REPRESENTATIVE(S) REED H. CLAIBORNE, CO-ADMINISTRATOR "
-        "9033 HIGHBRIDE DRIVE KNOXVILLE, TN 37922",
-        "9033 Highbride Drive", "Knoxville", "37922")
+        "NOTICE TO CREDITORS. Estate of ALDEN MERCER HOLBROOK, Deceased. "
+        "PERSONAL REPRESENTATIVE(S) ROSS H. HOLBROOK, CO-ADMINISTRATOR "
+        "9033 EXAMPLE DRIVE KNOXVILLE, TN 37922",
+        "9033 Example Drive", "Knoxville", "37922")
 
     pr_addr_test("pr-addr-apt",
-        "PERSONAL REPRESENTATIVE(S) MARETTE ST. JOHN "
-        "3111 KINGSTON PIKE, APT. 2 KNOXVILLE, TN 37919",
-        "3111 Kingston Pike, Apt. 2", "Knoxville", "37919")
+        "PERSONAL REPRESENTATIVE(S) CORINNE ST. CLAIR "
+        "3111 EXAMPLE PIKE, APT. 2 KNOXVILLE, TN 37919",
+        "3111 Example Pike, Apt. 2", "Knoxville", "37919")
 
     pr_addr_test("pr-addr-administratrix",
-        "Estate of JOANN DEFORD, Deceased. "
-        "PERSONAL REPRESENTATIVE(S) LAURA COX, ADMINISTRATRIX "
-        "2004 SHANGRI-LA DRIVE KNOXVILLE, TN 37914",
-        "2004 Shangri-La Drive", "Knoxville", "37914")
+        "Estate of DORINDA PRUETT, Deceased. "
+        "PERSONAL REPRESENTATIVE(S) NADINE ELROD, ADMINISTRATRIX "
+        "2004 SAMPLE-LA DRIVE KNOXVILLE, TN 37914",
+        "2004 Sample-La Drive", "Knoxville", "37914")
 
     pr_addr_test("pr-addr-executor",
-        "Estate of MAXINE CURTIS, Deceased. "
-        "Executor: SAMANTHA ROBINSON, 215 MEADOW STREET, ROCKY TOP, TN 37769",
-        "215 Meadow Street", "Rocky Top", "37769")
+        "Estate of VERNA HOLLIS, Deceased. "
+        "Executor: CHARLENE BRISCOE, 215 SAMPLE STREET, ROCKY TOP, TN 37769",
+        "215 Sample Street", "Rocky Top", "37769")
 
     pr_addr_test("pr-addr-colon-format",
         "Notice to Creditors. Estate of John B. Doe, Deceased. "
@@ -566,9 +569,9 @@ def main():
         "123 Elm Street", "Maryville", "37801")
 
     pr_addr_test("pr-addr-long-name",
-        "Personal Representative: ELISABETH ANNE HAGGERTY PALMER, "
-        "7709 EDITH KEELER LANE KNOXVILLE, TN 37938",
-        "7709 Edith Keeler Lane", "Knoxville", "37938")
+        "Personal Representative: LORRAINE ANNE FENWICK TATUM, "
+        "7709 SAMPLE MEADOW LANE KNOXVILLE, TN 37938",
+        "7709 Sample Meadow Lane", "Knoxville", "37938")
 
     # Note: "OAK RIDGE HIGHWAY" is ambiguous — "Ridge" is a street suffix,
     # so regex captures "456 OAK RIDGE" as street and "Highway Oak Ridge" as city.
@@ -595,7 +598,7 @@ def main():
     name_format_test("format-jr-suffix", "JOHN SMITH JR", "SMITH JOHN")
     name_format_test("format-and-spouse", "JOHN AND JANE SMITH", "SMITH JOHN")
     name_format_test("format-single", "SMITH", "SMITH")
-    name_format_test("format-three-parts", "RHYS GRAVES CLAIBORNE", "CLAIBORNE RHYS GRAVES")
+    name_format_test("format-three-parts", "ALDEN MERCER HOLBROOK", "HOLBROOK ALDEN MERCER")
 
     print("\n-- Maiden name variant tests --")
 
@@ -608,7 +611,7 @@ def main():
             failed += 1
             print(f"  FAIL [{label}] maiden: got '{actual}', expected '{expected}'")
 
-    maiden_test("maiden-4-parts", "LULA ELIZABETH MASSIE JONES", "MASSIE LULA")
+    maiden_test("maiden-4-parts", "LETHA ELIZABETH TIPTON GRAYSON", "TIPTON LETHA")
     maiden_test("maiden-3-parts", "JOHN ALAN SMITH", None)  # Only 3 parts — no maiden
     maiden_test("maiden-2-parts", "JOHN SMITH", None)  # Too short
     maiden_test("maiden-with-suffix", "MARY ANN BAKER WILLIAMS JR", "BAKER MARY")
@@ -623,10 +626,10 @@ def main():
             failed += 1
             print(f"  FAIL [{label}] tpad_addr: got '{actual}', expected '{expected}'")
 
-    tpad_addr_test("tpad-number-after", "MADISON AVE 1605", "1605 MADISON AVE")
+    tpad_addr_test("tpad-number-after", "EXAMPLE AVE 1605", "1605 EXAMPLE AVE")
     tpad_addr_test("tpad-no-number", "RIVERVIEW DR", "RIVERVIEW DR")
-    tpad_addr_test("tpad-normal", "1605 MADISON AVE", "1605 MADISON AVE")
-    tpad_addr_test("tpad-with-spaces", "HENRY LN 807", "807 HENRY LN")
+    tpad_addr_test("tpad-normal", "1605 EXAMPLE AVE", "1605 EXAMPLE AVE")
+    tpad_addr_test("tpad-with-spaces", "SAMPLE LN 807", "807 SAMPLE LN")
 
     # ── SUMMARY ──
 

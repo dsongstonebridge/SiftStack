@@ -4,7 +4,8 @@ The probate saved search matches on the word "probate", which also appears in
 trustee sale notices. A successor-trustee sale therefore surfaces in the probate
 results, and without a guard it uploads to the Probate list with the trustee's
 law firm parsed as the personal representative. Seen live 2026-08-14 on a
-Marinosci Law Group notice, which produced "PR = From Felicia F. Coalson".
+successor-trustee law firm's notice, which produced a PR named "From <name>".
+The firm, people and phone numbers below are fictional.
 """
 
 import os
@@ -18,20 +19,20 @@ from notice_parser import NoticeData  # noqa: E402
 TRUSTEE_SALE_IN_PROBATE_RESULTS = """SUBSTITUTE TRUSTEE'S SALE
 Sale at public auction will be on September 12, 2026, at the Knox County
 Courthouse. This sale is subject to all matters shown on any applicable
-recorded plat. Marinosci Law Group, P.C., Successor Trustee
-555 Perkins Extended, Suite 445 Memphis, TN 38117
-Office: (901) 203-0680 Fax: (901) 440-0561
+recorded plat. Halverson Law Group, P.C., Successor Trustee
+555 Example Extended, Suite 445 Memphis, TN 38117
+Office: (901) 555-0168 Fax: (901) 555-0169
 """
 
 REAL_PROBATE = """NOTICE TO CREDITORS
 
-ESTATE OF DORIS O. YOUNG
+ESTATE OF LORENE O. BASKIN
 Notice is hereby given that Letters Testamentary in respect to the Estate of
-DORIS O. YOUNG, who died on April 13, 2026, were issued to the referenced
+LORENE O. BASKIN, who died on April 13, 2026, were issued to the referenced
 Personal Representative by the Chancery Court, Probate Division.
 
 PERSONAL REPRESENTATIVE(S)
-ERIC LEE SHARP
+WENDELL LEE HARLOW
 """
 
 # A probate filing that references a trust deed. Must NOT be reclassified.

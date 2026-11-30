@@ -5,7 +5,7 @@ refresh token (NOT a short-lived `sl.*` access token, which dies in ~4 hours).
 Run this ONCE in your own terminal, authorize in the browser, paste the code,
 then copy the printed refresh token into .env as DROPBOX_REFRESH_TOKEN.
 
-    cd C:\\Users\\Tyrus\\OneDrive\\SiftStack
+    cd C:\\Users\\you\\OneDrive\\SiftStack
     python src\\dropbox_get_refresh_token.py
 
 Uses the existing DROPBOX_APP_KEY / DROPBOX_APP_SECRET from .env. If the authorize

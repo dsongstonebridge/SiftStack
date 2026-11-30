@@ -22,13 +22,13 @@ USAGE
   export TRESTLE_API_KEY=...          # optional; enables phone scoring (Step E)
 
   python enformion_person_search.py --first Jane --last Doe \
-      --street "123 Oak St" --city Knoxville --state TN --zip 37918
+      --street "123 Example St" --city Knoxville --state TN --zip 37918
 
   # Optional: a second known address (e.g. tax mailing) and the obituary DOD so
   # the script can flag a death-index vs obituary conflict:
   python enformion_person_search.py --first Jane --last Doe \
-      --street "123 Oak St" --city Knoxville --state TN --zip 37918 \
-      --mail-street "55 Pine Rd" --mail-zip 37914 --obit-dod 2026-03-21
+      --street "123 Example St" --city Knoxville --state TN --zip 37918 \
+      --mail-street "55 Sample Rd" --mail-zip 37914 --obit-dod 2026-03-21
 """
 
 import argparse

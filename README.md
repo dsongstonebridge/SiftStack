@@ -1,28 +1,33 @@
+<p align="center">
+  <img src="team/assets/datasift.png" width="96" alt="DataSift">
+</p>
+
 # SiftStack
 
-Full-stack real estate investing operations platform built around [DataSift.ai](https://datasift.ai).
+SiftStack is a free, open-source kit for running a real estate investing business on [DataSift.ai](https://datasift.ai) with Claude. It comes in three layers. Install only as far as you need:
 
-Two things live in this repo:
+1. **Skills for Claude.** 35 current packages that each teach Claude one job: comp a house, price a rehab, find the heirs behind a probate, score phone numbers, grade cold calls. Two commands and no server.
+2. **The AI team.** One small always-on app on Fly.io. Four AI employees work in your Slack, take requests, and pick up work your DataSift account sends them. One command sets it up.
+3. **Three more always-on apps.** A texting agent that reads and sorts replies to your seller texts, a first-to-market runner that pulls new foreclosure and probate notices every morning and loads them into DataSift, and a softphone: your own Twilio dialer inside DataSift, with a Call button beside every phone number.
 
-1. **The REI skill library.** 27 current packages that teach Claude to run a specific REI workflow: comp a property, estimate a rehab, find the heirs, score your phone numbers, grade your cold calls. Install them into Claude Code or Claude Cowork from the plugin marketplace, and they keep themselves up to date. **You do not need the platform to use these.**
-2. **The platform.** The pipeline that pulls county distress data, enriches it through 10 steps, and pushes it into DataSift ready for sequential marketing. Requires a DataSift.ai account.
+Most people only need the first layer.
 
-Start with the skills. Most people never need anything else.
+**In the AI Operator Bootcamp?** This repo is your starter folder. Copy it with Claude Code (the green Code button, then the copy button, not Download ZIP, so every fix can reach you later), open it in VS Code and ask Claude for a tour. Its `CLAUDE.md` walks Claude through everything else.
 
 ---
 
-## Install the skill library
+## 1. The skills
 
-### Claude Code (two commands, then it updates itself)
+### Claude Code
 
 ```
 /plugin marketplace add DataSift-Ty-Personal/SiftStack
 /plugin install siftstack-all@siftstack
 ```
 
-That installs all 27 current packages as plugins. Then turn on updates once: run `/plugin`, open **Marketplaces**, select **siftstack**, choose **Enable auto-update**. From then on every improvement pushed here reaches you on its own. Claude Code leaves auto-update off for any marketplace that is not Anthropic's, which is why this step exists.
+That installs all 35 current packages. Then turn on updates once: run `/plugin`, open **Marketplaces**, select **siftstack**, choose **Enable auto-update**. Claude Code leaves auto-update off for any marketplace that is not Anthropic's, which is why this step exists. From then on every improvement reaches you on its own.
 
-Want one division instead of everything? Install a bundle: `siftstack-deal-analysis`, `siftstack-market-intel`, `siftstack-crm`, `siftstack-coaching` or `siftstack-operations`. Or install any single skill by name, such as `/plugin install rehab-estimator@siftstack`.
+Want one division instead of everything? Install a bundle: `siftstack-deal-analysis`, `siftstack-market-intel`, `siftstack-crm`, `siftstack-coaching` or `siftstack-operations`. Or one skill by name: `/plugin install rehab-estimator@siftstack`.
 
 Then ask Claude to **run the SiftStack doctor**. It tells you what works right now, what needs a key, what each key costs, and the free route without it.
 
@@ -30,11 +35,9 @@ If the install fails with `Unrecognized key: "dependencies"`, your Claude Code p
 
 ### Claude Cowork
 
-Same library, same updates. **Customize**, then **Plugins**, then **Add marketplace**, and enter `DataSift-Ty-Personal/SiftStack`. Install `siftstack-all` or any single plugin from the list. Use **Update** on the marketplace to pull the latest.
+**Customize**, then **Plugins**, then **Add marketplace**, and enter `DataSift-Ty-Personal/SiftStack`. Install `siftstack-all` or any single plugin. Use **Update** on the marketplace to pull the latest. Cowork runs skills in a sandbox with limited network access, so a skill that calls a paid API may be blocked there; run that one from Claude Code instead.
 
-Cowork runs skills inside a sandbox with restricted network access. The skills that need no credentials work there as they do anywhere. A skill that calls a paid API may be blocked from reaching it, and in that case run it from Claude Code instead.
-
-### Without plugins (any Claude Code version, one command)
+### Without plugins
 
 ```bash
 # macOS / Linux
@@ -44,282 +47,199 @@ curl -fsSL https://raw.githubusercontent.com/DataSift-Ty-Personal/SiftStack/main
 irm https://raw.githubusercontent.com/DataSift-Ty-Personal/SiftStack/main/install.py | python -
 ```
 
-That copies the skills into `~/.claude/skills/`. Restart Claude Code and they are live. No clone, no `pip install`, no virtualenv. Python 3.9 or newer, standard library only. This route does not update itself: re-run it to pull changes. Add `--plugins` and it registers the marketplace and installs every plugin for you instead, which works even on a Claude Code too old for bundles.
+That copies the skills into `~/.claude/skills/`. Python 3.9 or newer, standard library only. It does not update itself, so re-run it to pull changes. Flags go after the dash, for example `... | python3 - --plugins`, which registers the marketplace and installs every plugin instead and works even on a Claude Code too old for bundles. `--list`, `--only <name>`, `--category "<name>"`, `--dest <dir>` and `--dry-run` let you pick and preview.
 
-Prefer to read the script before running it? That is the right instinct:
+### claude.ai chat and Projects
 
-```bash
-curl -fsSL -o install.py https://raw.githubusercontent.com/DataSift-Ty-Personal/SiftStack/main/install.py
-less install.py
-python3 install.py
-```
-
-### Pick and choose
-
-```bash
-python3 install.py --list                                  # the catalog, with descriptions
-python3 install.py --only rehab-estimator comp-package     # just these
-python3 install.py --category "Deal Analysis"              # a whole category
-python3 install.py --dest .claude/skills                   # into a project, not your home dir
-python3 install.py --dry-run                               # report, write nothing
-```
-
-Re-running is safe. Anything already current is skipped, and a package is only swapped in after it downloads and unpacks cleanly, so a failed update cannot leave you with a half-written skill.
-
-### Projects and the claude.ai app
-
-Chat and Projects take the packaged file rather than a plugin. Download the `.skill` you want from [`dist/`](dist/) and upload it to your session or Project:
-
-```
-https://raw.githubusercontent.com/DataSift-Ty-Personal/SiftStack/main/dist/rehab-estimator.skill
-```
-
-Every package in the catalog below is at that same path with its own name. `.plugin` files work the same way.
-
-### Point Claude at this repo and let it do the work
-
-If you are already in a Claude Code session, this is usually the fastest route:
-
-> Read https://raw.githubusercontent.com/DataSift-Ty-Personal/SiftStack/main/skills/manifest.json and install the Deal Analysis skills for me.
-
-The manifest is the machine-readable index of the whole library: every package, its category, its description, its download URL, and a SHA-256 of the exact bytes. It is what `install.py` reads, and it is regenerated by CI on every push so it cannot drift from what is actually published.
-
----
-
-## The catalog
-
-27 current packages. `python3 install.py --list` prints this with full descriptions.
-
-### Deal Analysis
-
-| Package | What it does |
-|---|---|
-| `comp-package` | Boundary-filtered comps for one property. Pulls sold and active listings live, buckets each comp by condition, and produces a dual-track ARV that prices the same-bedroom base case separately from a labeled reconfiguration upside. Ships an Excel workbook. |
-| `rehab-estimator` | Room-by-room rehab costs across 4 tiers, with the locked Knox County master material list for exact SKU pricing. |
-| `deep-prospecting-v5` | Given a deceased owner, find the heirs and exactly who must sign to sell. SmartSkip relatives plus mandatory obituary research, about $0.24 per record. |
-| `probate-property-finder` | Find the real property behind a probate filing when all you have is a case number and a decedent name. |
-| `real-estate-comping` | The valuation method on its own: Two-Bucket ARV, adjustment tables, and disclosure vs non-disclosure state routing. |
-| `deal-analyzer` (plugin) | Comps plus rehab plus MAO plus financing in one pass, with exit strategy comparison. |
-
-### Market Intelligence
-
-| Package | What it does |
-|---|---|
-| `sift-market-research` | Zip code scoring off DataSift Market Finder, 6 weighted factors, delivered as a 7-sheet Excel report. |
-| `first-market-county-data` | Where to actually pull county distress lists for any US county, across all 7 notice types, including the FOIA templates. |
-| `buyer-prospector` | Build a cash buyer list for any county, categorize the LLCs and trusts, and resolve the humans behind them. |
-
-### Operations
-
-| Package | What it does |
-|---|---|
-| `phone-validator` | Trestle scoring with 5 dial-priority tiers and a litigator risk check. |
-| `text-touch-builder` | A four-touch pre-call SMS sequence per record, varied like cold email so no two reads as a form letter. Refuses any message that sounds machine-written. |
-| `sequential-presets` | Design and build the sequential marketing filter presets in DataSift. |
-| `caller-reputation-monitor` | Keep your outbound numbers out of carrier "Spam Likely" labels. |
-| `playbook-creator` | Turn a transcript or a recording into a real SOP with process maps. |
-| `candidate-intake` | Aggregate job applicants from Indeed, Gmail, and Facebook into one scored master list. |
-| `team-hiring` | Who to hire next and what they own. The five roles with their daily tasks and one North Star KPI each, hiring geography and pay bands, job post templates, the interview, and the first two weeks. |
-| `vendor-directory-builder` | Build a vetted contractor or vendor directory for any market: mine a local community for names people vouch for, verify every one against public records, sweep for geography and gaps, and ship a filterable Excel with top picks. Also the tool for vetting a found or AI-generated list. |
-| `dispo-deal-blast` | Text a wholesale deal to a vetted buyer list: who to include, what the message may and may not say, the guards that keep a wrong price from going out, and how to turn the replies into a verified buyer phonebook. |
-| `contractor-call-sheet` | Turn a finished directory into action: a printable one-page call sheet of the top picks by trade, personalized first-contact texts and voicemails, and the vetting-call question script. |
-
-### Coaching and Performance
-
-| Package | What it does |
-|---|---|
-| `cold-call-coach` | Pull your real call recordings, transcribe them with tonality notes, and grade every conversation against the cold-calling rubric. |
-| `lead-manager-coach` | Same engine, graded on qualification: the 4 pillars, roadblocks, next-action discipline. |
-| `closer-coach` | Same engine, graded on the money conversation, the offer stack, and commitment locking. |
-| `kpi-engine` | Dials, connect rates, correct numbers, leads, and funnel pacing straight from your own DataSift account. |
-
-### CRM
-
-| Package | What it does |
-|---|---|
-| `sift-sequences` | 26 sequence templates and how to build them. |
-| `account-blueprint` | Build a DataSift account in the reference account's structure over the API: presets, statuses, lists, tags, custom fields, task presets, sequences, SiftMap presets, every object read back. Ships the current blueprint. |
-| `sift-operations` (plugin) | The CRM operations encyclopedia: SiftLine boards, drip campaigns, tasks, filters, tags, skip trace workflows. |
-
-### Setup
-
-| Plugin | What it does |
-|---|---|
-| `siftstack-core` (plugin) | The doctor and the guided setup. Every bundle installs it, so you can always ask what works right now and what needs a key. |
-
-Two superseded packages (`deep-prospecting`, `deep-prospecting-v4`) stay in the repo so old runs still resolve. The installer skips them unless you ask for one by name. Use `deep-prospecting-v5`, which is about 5x cheaper and returns relatives on records where v4 returned nothing.
+Chat and Projects take the packaged file. Download the `.skill` you want from [`dist/`](dist/) and upload it, for example `https://raw.githubusercontent.com/DataSift-Ty-Personal/SiftStack/main/dist/rehab-estimator.skill`.
 
 ### What a skill needs from you
 
-**14 work on install, out of 27 current packages.** No key, no login, no card. Ask Claude to **run the SiftStack doctor**, or from a terminal:
-
-```bash
-python3 install.py --doctor
-```
-
-It reads your environment and a `.env` if you have one, then prints what works now, what needs you signed in somewhere, and what needs a credential. Every blocked skill prints its no-API alternative on the same line, so you are never told no without being told what to do instead. It sends no requests, spends nothing, and never prints a credential value.
+**14 work on install, out of 35 current packages.** No key, no login, no card.
 
 | Tier | Count | What it means |
 |---|---|---|
 | No credentials | 14 | Works on install |
-| A login you already have | 8 | DataSift, SmrtPhone, Google. Browser-driven, no API access needed |
-| A metered API key | 5 | Faster and deeper, and every one has a free route |
+| An account you already have | 15 | Your own DataSift Open API key, or your own SmrtPhone or Google sign-in |
+| A metered API key | 6 | Faster and deeper, and every one has a free route |
 
-**Every paid step has a no-API route.** Comping runs by browser, heir research runs off obituaries and free people-search, KPIs run off a CSV export, coaching runs off any dialer's recordings. The [no-API playbook](docs/setup/no-api-playbook.md) has the method for each, and is honest about the three things that have no substitute.
+From a terminal, `... | python3 - --doctor` (the installer line above) prints the same readout. It sends no requests and never prints a credential. Every paid step has a no-API route in the [no-API playbook](docs/setup/no-api-playbook.md), and a missing key skips that step and says so rather than failing.
 
-Skills degrade rather than fail: a missing key means that step is skipped and the run says so.
+More: [Getting started](docs/setup/GETTING-STARTED.md), [API contracts](docs/api/), and [`.env.skills.example`](.env.skills.example) (every variable, what it unlocks, what it costs).
 
-| Guide | |
+### The catalog
+
+| Package | What it does |
 |---|---|
-| [**Getting started**](docs/setup/GETTING-STARTED.md) | Install, check readiness, add credentials, first runs |
-| [**No-API playbook**](docs/setup/no-api-playbook.md) | The free route for every paid step |
-| [**API contracts**](docs/api/) | What each API actually does, and the traps that cost real time |
-| [`.env.skills.example`](.env.skills.example) | Every variable, what it unlocks, what it costs |
+| **Deal analysis** | |
+| `comp-package` | Boundary-filtered comps for one property and a dual-track ARV, delivered as an Excel workbook |
+| `rehab-estimator` | Room-by-room rehab costs across 4 tiers, priced from a locked SKU material list |
+| `deep-prospecting-v5` | For a deceased owner: the heirs, who must sign, and the numbers that reach them |
+| `probate-property-finder` | The real property behind a probate filing when all you have is a decedent name |
+| `real-estate-comping` | The valuation method on its own: Two-Bucket ARV, adjustments, disclosure state routing |
+| `deal-analyzer` (plugin) | Comps, rehab, MAO and financing in one pass, with exit strategies compared |
+| `mls-offer-engine` | A cash and a creative offer on every active listing in a market, priced off what investors pay nearby, with the agent call list ([runbook](docs/mls-offers.md)) |
+| **Market intelligence** | |
+| `sift-market-research` | ZIP code scoring off DataSift Market Finder, as a 7-sheet Excel report |
+| `first-market-county-data` | Where to pull distress lists in any US county, across 7 notice types, with FOIA templates |
+| `buyer-prospector` | A cash buyer list for any county, with the people behind the LLCs and trusts |
+| `visual-distress` | Driving for dollars without the driving: DataSift's Visual Distress score (how run down a house looks on Street View) on the records you pick, quoted first, ranked with photo links ([runbook](docs/visual-distress.md)) |
+| **Operations** | |
+| `phone-validator` | Trestle scoring into 5 dial tiers, with a litigator risk check |
+| `text-touch-builder` | A four-touch pre-call text sequence per record that never reads machine-written |
+| `sequential-presets` | The sequential marketing filter presets, designed and built in DataSift |
+| `caller-reputation-monitor` | Keeps your outbound numbers out of carrier "Spam Likely" labels |
+| `playbook-creator` | Turns a transcript or a recording into an SOP, a playbook or a step guide |
+| `candidate-intake` | Applicants from Indeed, Gmail and Facebook in one scored list |
+| `team-hiring` | Who to hire next, what they own, pay bands, job posts, interviews, the first two weeks |
+| `vendor-directory-builder` | A vetted contractor directory for any market, every name checked against public records |
+| `contractor-call-sheet` | A one-page call sheet and first-contact scripts from a finished directory |
+| `dispo-deal-blast` | Text a deal to a vetted buyer list without a wrong price ever going out |
+| **Coaching and performance** | |
+| `cold-call-coach` | Transcribes your call recordings and grades every conversation against the cold-calling rubric |
+| `lead-manager-coach` | The same engine, graded on qualification and next-action discipline |
+| `closer-coach` | The same engine, graded on the money conversation and commitment |
+| `kpi-engine` | Dials, connects, correct numbers, leads and pacing from your own DataSift account |
+| **CRM** | |
+| `sift-sequences` | 26 sequence templates and how to build them |
+| `account-blueprint` | Builds a DataSift account in a reference structure over the API, every object read back ([every folder and preset, step by step](docs/account-structure.md)) |
+| `sift-operations` (plugin) | The CRM operations encyclopedia: boards, drips, tasks, filters, tags, skip trace |
+| **Setup** | |
+| `siftstack-core` (plugin) | The doctor and the guided setup. Every bundle installs it |
+
+Two superseded packages (`deep-prospecting`, `deep-prospecting-v4`) stay in the repo so old runs still resolve. The installer skips them unless you name one.
 
 ---
 
-## The agent system
+## 2. The AI team
 
-The platform is 82 agents across 9 divisions.
+<p>
+  <img src="team/assets/atlas.png" width="72" alt="Atlas">
+  <img src="team/assets/diggs.png" width="72" alt="Diggs">
+  <img src="team/assets/roma.png" width="72" alt="Roma">
+  <img src="team/assets/quinn.png" width="72" alt="Quinn">
+</p>
 
-- [**The interactive map**](https://learn.datasift.ai/agent-org-chart), searchable and filterable by division, status, and whether a human still signs off.
-- [**docs/AGENT-MAP.md**](docs/AGENT-MAP.md), the same thing as a document you can read in the repo or hand to Claude.
+One always-on app on Fly.io, called the brain. Four AI employees live in it: Atlas (analysis), Diggs (research), Roma (sales) and Quinn (operations). They take requests in Slack, run the workflows each one owns, and react to your DataSift sequences through a webhook, for example researching the heirs when you move a record to Deep Prospecting.
 
-Both render from [`docs/agents.json`](docs/agents.json), so they cannot disagree about what the system does.
+It ships safe. A new install starts in **demo mode**: the team answers you in Slack, works dry (no vendor spend and no CRM writes; the research model still runs) and runs nothing on its own. **Plan mode** (`AGENTS_MODE=dry`) runs every job in `team/autopilot.yaml` on its schedule as a report, and every job ships in `plan` or `off`, with the do-not-call registry rule on, so nothing acts until you turn it on, one job at a time. `CLAUDE.md` has the steps.
 
-Each agent carries a trigger, the steps it runs, where a person signs off, what comes out, and the trap it exists to avoid. That last field is the one worth reading: every one is a real production failure, and most of them failed silently for days or weeks before anyone noticed.
+**What you need:**
 
-```
-  Web scrape (gated site)   ──┐
-  Scanned PDF (OCR)         ──┤
-  Courthouse photos         ──┼──►  Enrichment  ──►  DataSift  ──►  Sequential
-  Dropbox auto-poll         ──┤     (10 steps)       (API)          marketing
-  CSV re-import             ──┘
-                                          │
-                                          ▼
-                          Deal analysis ──► Dispo ──► Lender package
-```
+- A [Fly.io](https://fly.io) account and `flyctl`, signed in with `fly auth login`
+- An Anthropic key as `ANTHROPIC_API_KEY` in `.env` to start, and your DataSift Open API key as `REISIFT_API_KEY` whenever you connect your records. No DataSift password is ever read or sent
+- A Slack workspace where you can install an app, and a DataSift user with the Super Admin or Sensei role (creating a webhook needs one)
+- Python 3.12 with the brain's requirements installed
 
-Divisions: Data Acquisition, Enrichment and Identity, Deal Analysis, Dispo and Buyers, Outreach and Marketing, CRM Operations, Market Intelligence, Coaching and Performance.
-
-Every gated action routes to a human. Outreach identity is anchored to the assigned person rather than a company name, and no agent sends a dollar figure to a seller or a buyer without a person approving it.
-
----
-
-## The platform
-
-Requires a DataSift.ai account. Works with any market, any county, any state.
-
-### Quick start
+**The one command:**
 
 ```bash
 git clone https://github.com/DataSift-Ty-Personal/SiftStack.git
 cd SiftStack
-pip install -r requirements.txt
-playwright install chromium
-cp .env.example .env          # then fill in your keys
+pip install -r deploy/requirements-agents.txt
+python deploy/settings_check.py --create    # makes .env; add ANTHROPIC_API_KEY (and REISIFT_API_KEY when ready)
 
-python src/main.py daily                          # new notices since last run
-python src/main.py daily --upload-datasift        # scrape, enrich, upload
-python src/main.py daily --counties Knox --types foreclosure,probate
+python deploy/agents_up.py --app your-team-name             # the plan: checks everything, changes nothing
+python deploy/agents_up.py --app your-team-name --commit    # does it
 ```
 
-### Data intake
+Fly app names are global, so pick your own with `--app`; it is saved to `.env` as `AGENTS_FLY_APP`. `--region` defaults to `iad`. Every step checks first and skips itself when it is already done, so a rerun picks up where the last one stopped. With `--commit` it:
 
-| Method | How it works | Use case |
-|---|---|---|
-| Web scrape | Playwright plus a Cloudflare Turnstile solver | Public notice sites, county clerk portals |
-| PDF import | pypdfium2 rendering plus Tesseract OCR | Scanned tax sale lists, legal documents |
-| Photo import | OpenCV preprocessing, OCR, LLM parse | Phone photos of courthouse terminal screens |
-| Dropbox watch | Polls a folder every 15 minutes | A runner uploads from the field, the system processes |
-| CSV re-import | Re-enrich existing records | Refresh stale data, merge datasets |
+1. **Preflights:** the team's packages are installed, the roster is valid and `team/TEAM.md` is current, the selftest passes (no network), the Claude key is present, and `flyctl` is signed in. If anything fails, it stops before touching anything.
+2. **Creates the Fly app.**
+3. **Creates the volume** `agents_data` (1 GB) for the queue, the spend ledger and the work folders.
+4. **Pushes your secrets** from `.env` with `deploy/sync_agents_secrets.py`. The first time, it generates `AGENTS_WEBHOOK_SECRET` and adds it to `.env`.
+5. **Deploys** `fly.agents.toml`.
+6. **Waits for `/health`** to report the worker alive.
+7. **Slack, your turn:** it prints a one-click link that creates the Slack app with every scope and event filled in, in Socket Mode, so there is no web address to check (`python src/agents/cli.py slack-manifest --socket` prints the same link before you deploy). Install it, add `SLACK_BOT_TOKEN` and an app-level token `SLACK_APP_TOKEN` (or a `SLACK_SIGNING_SECRET`) to `.env`, and rerun. Create `#ai-team` and one channel per employee and invite the app, or set `AGENTS_SLACK_CHANNEL` to one channel's ID and everyone posts there.
+8. **DataSift, your turn:** webhooks are made in the DataSift app, not over the API, so it prints the webhook URL and the steps: add the webhook, press **Test** on it, and point a Sequence Builder sequence at it. Rerun, and it confirms DataSift's Test delivery reached the brain.
+9. **Says hello:** the team introduces itself in Slack.
 
-All five produce the same records and flow through the same enrichment pipeline.
-
-### Enrichment pipeline
-
-Deduplicate, filter vacant land, flag entity owners, resolve probate property, tax delinquency, address standardization (Smarty), property data (Zillow), obituary and heir research, skip trace (Tracerfy), phone scoring (Trestle).
-
-Every API is optional. A missing key skips that step and the run reports it.
-
-### Scheduled cloud pull
-
-The county pull runs unattended on Fly.io rather than on a workstation. `deploy/FTM_RUNBOOK.md` is the runbook.
-
-```bash
-python src/ftm_runner.py --doctor        # credentials, egress, state, saved searches
-python src/ftm_runner.py --max-notices 2 # bounded dry run, writes nothing
-python src/ftm_runner.py --commit        # the real thing
-python src/ftm_schedule.py --next        # next 5 fire times
-```
-
-**The scrape is gated on egress IP, not on code.** From an office IP the notice page carries no CAPTCHA at all, just a refusal to serve. From a datacenter IP it serves the normal challenge. A blocked run exits `3` rather than `1`, because no retry fixes it and treating it as a normal failure sends you debugging the parser. Run `--doctor` before anything else.
-
-**Zero notices is a failure, not a quiet day.** There is deliberately no inference that a missing challenge means a cleared gate. That exact reasoning reported 13 consecutive dead runs as successful over 19 days.
-
-### Deal analysis
-
-```bash
-# Comps, ARV, rehab, buyers, into one workbook
-python src/comp_package.py --address "158 Old State Rd" --zip 37914 \
-    --beds 2 --baths 1 --sqft 1946 --bbox "35.996,36.016,-83.895,-83.840"
-
-# The hour after you walk a house: 9 sheets, anchored to the live CRM record
-python src/post_walkthrough.py --walkthrough-template
-python src/post_walkthrough.py --address "..." --walkthrough walk.json
-
-# The 8-piece private lender package
-python src/lender_package.py --spec deals/EXAMPLE_lender_spec.json
-python src/lender_docs.py    --spec deals/EXAMPLE_lender_spec.json
-```
-
-`deals/EXAMPLE_lender_spec.json` is a scrubbed, working spec. Copy it and fill it in.
-
-### Configuration
-
-Every variable is documented in `.env.example`. The ones that matter most:
-
-| Variable | Service | Cost |
-|---|---|---|
-| `DATASIFT_EMAIL` / `DATASIFT_PASSWORD` | DataSift.ai | Account required |
-| `CAPTCHA_API_KEY` | 2Captcha | about $3 per 1,000 solves |
-| `SMARTY_AUTH_ID` / `SMARTY_AUTH_TOKEN` | Smarty | 250 free/month |
-| `OPENWEBNINJA_API_KEY` | OpenWeb Ninja | 100 free/month |
-| `ANTHROPIC_API_KEY` | Anthropic | about $0.001 per record |
-| `TRACERFY_API_KEY` | Tracerfy | $0.02 per record |
-| `TRESTLE_API_KEY` | Trestle | $0.015 per phone |
-| `SLACK_WEBHOOK_URL` | Slack or Discord | Free |
-
-Running one county daily costs roughly $40 per month in API spend.
-
-### Adapting to your market
-
-The architecture is market-agnostic. Knox and Blount County, TN are what it is proven on.
-
-1. Edit `SAVED_SEARCHES` in `src/config.py` for your county's notice site.
-2. Add your county's tax API alongside Knox in `src/tax_enricher.py`.
-3. The parser handles 7 notice types already: foreclosure, tax sale, tax delinquent, probate, eviction, code violation, divorce.
-4. Photo import and the enrichment pipeline are county-independent and work nationwide.
+Then ask in Slack. `https://your-team-name.fly.dev/health` shows what the brain is doing, and `fly ssh console -a your-team-name -C "python /app/src/agents/cli.py status"` lists the mode, today's spend and the last ten tasks.
 
 ---
 
-## Contributing to the skill library
+## 3. The texting agent, the first-to-market runner and the softphone
 
-The source of truth is the folder, not the ZIP. `skills/<name>/` is what you edit and what gets reviewed; `dist/<name>.skill` is a build product.
+Each is its own Fly app with its own volume, separate from the brain, so a long run never sits in front of a webhook. The first two start from the clone above with `pip install -r requirements.txt` and `cp .env.example .env`. Fly secrets override the `[env]` block in a Fly config, so when you need to know what an app is really doing, ask it (`/health`, or `fly ssh console -a your-app -C printenv`) rather than the file.
+
+### The texting agent (`fly.toml`)
+
+Receives smrtPhone webhooks, classifies every reply, writes the result back to DataSift (phone status, opt-outs, lead status) and hands interested sellers to a person in Slack. It ships with dry run on at phase 1: it classifies replies and writes and sends nothing. Turning `SMS_AGENT_DRY_RUN` off lets it write to DataSift, and raising `SMS_AGENT_PHASE` adds escalation (2), drafted replies held for approval (3) and auto-sent replies (4). It needs a smrtPhone account and API token, your DataSift Open API key, an Anthropic key, and a Slack webhook.
 
 ```bash
-# edit skills/rehab-estimator/SKILL.md, then
-python tools/build_skills.py --build --manifest
-python tools/build_skills.py --verify        # CI runs this
+python src/sms_agent/cli.py selftest      # the whole pipeline, no network
+python src/sms_agent/cli.py doctor        # what is wired, and the webhook URLs to paste into smrtPhone
+
+fly launch --no-deploy --copy-config --name your-sms-app
+fly volumes create sms_agent_data --size 1 --region iad -a your-sms-app
+fly secrets set -a your-sms-app SMS_AGENT_WEBHOOK_SECRET=... SMRTPHONE_API_KEY=... \
+    REISIFT_API_KEY=... ANTHROPIC_API_KEY=... SMS_AGENT_SLACK_WEBHOOK=...
+fly deploy -a your-sms-app
 ```
 
-CI blocks a merge if a distributed archive drifts from its source, if the manifest is stale, if any `SKILL.md` is missing its `name` or `description` frontmatter, or if anything that looks like a credential appears in a package.
+Set `SMS_AGENT_LOCALITY` in `fly.toml` to your county first. The full guide is [`src/sms_agent/README.md`](src/sms_agent/README.md).
 
-That frontmatter check exists because a skill with no frontmatter is silently undiscoverable. Claude has nothing to match a request against, so it simply never fires and no error is ever raised. One skill shipped that way for months.
+### The first-to-market runner (`fly.ftm.toml`)
 
-1. Fork, branch, commit.
-2. Run `python tools/build_skills.py --build --manifest` before you push.
-3. Open a pull request.
+A scheduled job that pulls new foreclosure and probate notices from tnpublicnotice.com (Tennessee's statewide notice site) every morning, enriches them and uploads them to DataSift. It needs a paid Smart Search subscription with your own saved searches, a 2Captcha key, your DataSift Open API key (`REISIFT_API_KEY`) for the uploader, and a proxy the site will serve: it refuses datacenter IPs, so set `APIFY_TOKEN` with your own `APIFY_PROXY_GROUPS`, or `SIFTSTACK_PROXY_URL`. Another state needs its own scraper target.
+
+```bash
+playwright install chromium                      # the site needs a real browser
+python src/main.py list-searches                 # your saved searches, as the site names them
+python src/ftm_runner.py --doctor                # credentials, egress, state, configured searches
+python src/ftm_runner.py --max-notices 2         # a bounded dry run that uploads nothing
+
+fly launch --no-deploy --copy-config --config fly.ftm.toml --name your-ftm-app
+fly volumes create ftm_data --size 3 --region iad -a your-ftm-app
+python deploy/sync_ftm_secrets.py --app your-ftm-app            # masked plan, sends nothing
+python deploy/sync_ftm_secrets.py --app your-ftm-app --commit
+fly deploy --config fly.ftm.toml -a your-ftm-app
+```
+
+Before the first deploy, put your saved searches in `SAVED_SEARCHES` in `src/config.py`, and set `FTM_ARGS` in `fly.ftm.toml` to `--stages notices` with no `--commit`, so the first scheduled run (06:30 business time) does everything except write to DataSift. Read that run's summary, then add `--commit`. The runbook is [`deploy/FTM_RUNBOOK.md`](deploy/FTM_RUNBOOK.md).
+
+### The softphone (`fly.dialer.toml`)
+
+A starting point for your own phone system: a Twilio dialer that lives inside DataSift. A Chrome extension puts a **Call** button beside every phone number in DataSift, calls ring through a phone page in the browser (no desk phone, no app to install), a single-line power dialer works through any DataSift call preset one record at a time, and every outcome writes back to the record (the call counter, the phone's status, tags, a call-back task, a note). Calling hours, state rules and your do-not-call marks are checked before anything rings.
+
+It ships in test mode: it dials only the numbers you list in `DIALER_TEST_NUMBERS` and writes nothing to DataSift until you switch that on. It needs a Twilio account (upgraded from trial) with one local number per caller, your DataSift Open API key, and Chrome.
+
+```bash
+python -m pip install -r deploy/requirements-dialer.txt
+python deploy/dialer_up.py --app your-dialer-name             # the plan: checks everything, changes nothing
+python deploy/dialer_up.py --app your-dialer-name --commit    # Twilio setup, the Fly app, deploy, sign-in links
+```
+
+Then each caller opens their sign-in link and loads the extension from [`extensions/sift-dialer`](extensions/sift-dialer/). The step by step guide, the safe defaults, the compliance notes and the costs (about $0.024 a minute of conversation) are in [`docs/dialer.md`](docs/dialer.md).
+
+---
+
+## How it fits together
+
+Every agent in the system is described once, in [`docs/agents.json`](docs/agents.json), and rendered two ways: [the interactive map](https://learn.datasift.ai/agent-org-chart) and [`docs/AGENT-MAP.md`](docs/AGENT-MAP.md). Each entry gives the trigger, the steps, where a person signs off, what comes out, and the trap it exists to avoid. Everything else in `src/` (comps, offer sheets, lender packages, the buyer registry) runs from the clone, and the map says what each piece does.
+
+To keep the County List Playbook's doors per deal current for your counties from your own API key, and see which lists to work first right now, run [`src/dpd_live.py`](docs/dpd-live.md).
+
+To score how run down each house looks from the street with DataSift's Visual Distress model (driving for dollars without the driving), quote and run it on your own lists, and work the worst-looking houses first, run [`src/visual_distress_api.py`](docs/visual-distress.md). The D4D call list builds its cohort from those scores with `--source api`.
+
+To find curative title deals (an owner died, the title is stuck, no probate), research every heir and each share, and load the houses ready to work onto the Curative Title board, run [`src/curative_title.py`](docs/curative-title.md).
+
+To hand a calling agency a ranked county list (the best houses by AI score or by your Doors per Deal ladder, pulled into your account, one owner a row with only the numbers worth dialing), run [`src/ai_pools.py`, then `pull_by_ids.py` and `agency_call_list.py`](docs/agency-call-list.md). To add numbers for the owners a list still cannot reach and put a Trestle dial tier on every number, run [`src/tracerfy_ftm.py`, `enformion_ftm.py` and `phone_tiers.py`](docs/phone-reskip.md).
+
+What broke in production, why, and what changed is in [`docs/lessons-learned.md`](docs/lessons-learned.md). The issue fixer (`tools/issue_fixer/`) writes a lesson with every fix it ships, and each fix is published to this repository as soon as it ships.
+
+## Working on a skill
+
+The source of truth is the folder, not the ZIP: edit `skills/<name>/`, then rebuild.
+
+```bash
+python tools/build_skills.py --marketplace
+python tools/build_skills.py --build --manifest
+python tools/build_skills.py --verify
+```
+
+Found a problem or have an idea? Open an issue.
 
 ## License
 

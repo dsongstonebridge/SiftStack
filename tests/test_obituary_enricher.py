@@ -18,7 +18,7 @@ from notice_parser import NoticeData
 
 
 def test_simple_name():
-    assert parse_tax_owner_name("WILLIAMS DANIEL H") == ["Daniel H Williams"]
+    assert parse_tax_owner_name("WINSLOW GERALD H") == ["Gerald H Winslow"]
 
 
 def test_name_no_middle():
@@ -31,7 +31,7 @@ def test_life_estate_suffix():
 
 
 def test_life_estate_no_parens():
-    assert parse_tax_owner_name("HALL BRENDA J LIFE ESTATE") == ["Brenda J Hall"]
+    assert parse_tax_owner_name("HALSTEAD NORMA J LIFE ESTATE") == ["Norma J Halstead"]
 
 
 def test_personal_rep_suffix():
@@ -43,21 +43,21 @@ def test_trustee_suffix():
 
 
 def test_et_al_suffix():
-    assert parse_tax_owner_name("MCGHEE JAMES M ET AL") == ["James M Mcghee"]
+    assert parse_tax_owner_name("MCFALL CLYDE M ET AL") == ["Clyde M Mcfall"]
 
 
 def test_care_of():
     """Care-of (%) — only search the primary name (before %)."""
-    result = parse_tax_owner_name("BLALOCK GARY W % BLALOCK MISTY D")
-    assert result == ["Gary W Blalock"]
+    result = parse_tax_owner_name("PEMBERTON VAUGHN W % PEMBERTON TAMMY D")
+    assert result == ["Vaughn W Pemberton"]
 
 
 def test_joint_owners_same_last():
     """Joint owners with & and same last name."""
-    result = parse_tax_owner_name("WILLIAMS DANIEL H & CHRISTINE C")
+    result = parse_tax_owner_name("WINSLOW GERALD H & MARLENE C")
     assert len(result) == 2
-    assert result[0] == "Daniel H Williams"
-    assert result[1] == "Christine Williams"
+    assert result[0] == "Gerald H Winslow"
+    assert result[1] == "Marlene Winslow"
 
 
 def test_joint_owners_different_last():
@@ -70,7 +70,7 @@ def test_joint_owners_different_last():
 
 def test_business_entity_skipped():
     """Business entities should return empty list."""
-    assert parse_tax_owner_name("EASTSIDE REAL ESTATE AND DEVELOPMENT GROUP LLC") == []
+    assert parse_tax_owner_name("EXAMPLE REAL ESTATE AND DEVELOPMENT GROUP LLC") == []
     assert parse_tax_owner_name("FIRST TENNESSEE BANK") == []
     assert parse_tax_owner_name("ABC HOLDINGS LLC") == []
 
@@ -102,33 +102,33 @@ def test_dm_executor_first():
 
 def test_dm_spouse_over_children():
     survivors = [
-        {"name": "Mitchell Williams", "relationship": "son"},
-        {"name": "Jane Williams", "relationship": "wife"},
+        {"name": "Russell Winslow", "relationship": "son"},
+        {"name": "Jane Winslow", "relationship": "wife"},
     ]
     name, rel = identify_decision_maker(survivors)
-    assert name == "Jane Williams"
+    assert name == "Jane Winslow"
     assert rel == "wife"
 
 
 def test_dm_oldest_child():
     """First listed child when no spouse."""
     survivors = [
-        {"name": "Mitchell Williams", "relationship": "son"},
-        {"name": "Danielle Sykes", "relationship": "daughter"},
+        {"name": "Russell Winslow", "relationship": "son"},
+        {"name": "Colleen Ashby", "relationship": "daughter"},
     ]
     name, rel = identify_decision_maker(survivors)
-    assert name == "Mitchell Williams"
+    assert name == "Russell Winslow"
     assert rel == "son"
 
 
 def test_dm_sibling_fallback():
     """Sibling when no spouse or children."""
     survivors = [
-        {"name": "Margaret Nevels", "relationship": "sister"},
-        {"name": "DruAnna Overbay", "relationship": "sister"},
+        {"name": "Henrietta Dunlap", "relationship": "sister"},
+        {"name": "JoAnna Pickering", "relationship": "sister"},
     ]
     name, rel = identify_decision_maker(survivors)
-    assert name == "Margaret Nevels"
+    assert name == "Henrietta Dunlap"
     assert rel == "sister"
 
 
@@ -136,15 +136,15 @@ def test_dm_empty():
     assert identify_decision_maker([]) == ("", "")
 
 
-def test_dm_stokely_ln_example():
-    """Real data from 5100 Stokely Ln research pack."""
+def test_dm_research_pack_example():
+    """Shaped like a real research pack: three adult children, names fictional."""
     survivors = [
-        {"name": "Mitchell Keith Williams", "relationship": "son"},
-        {"name": "Danielle Williams Sykes", "relationship": "daughter"},
-        {"name": "Meghan Michelle Williams", "relationship": "daughter"},
+        {"name": "Russell Keith Winslow", "relationship": "son"},
+        {"name": "Colleen Winslow Ashby", "relationship": "daughter"},
+        {"name": "Brittany Michelle Winslow", "relationship": "daughter"},
     ]
     name, rel = identify_decision_maker(survivors)
-    assert name == "Mitchell Keith Williams"
+    assert name == "Russell Keith Winslow"
     assert rel == "son"
 
 
@@ -156,7 +156,7 @@ def test_obituary_url_legacy():
 
 
 def test_obituary_url_dignity():
-    assert _is_obituary_url("https://www.dignitymemorial.com/obituaries/knoxville-tn/daniel-williams-12461233") is True
+    assert _is_obituary_url("https://www.dignitymemorial.com/obituaries/knoxville-tn/gerald-winslow-12039517") is True
 
 
 def test_obituary_url_generic():
@@ -382,11 +382,11 @@ def test_extract_jsonld_array_format():
 def test_extract_initial_state():
     """window.__INITIAL_STATE__ extraction for legacy.com old format."""
     html = '''<html><head><script>
-    window.__INITIAL_STATE__ = {"personStore": {"displayText": {"text": "Robert Williams, 65, of Knoxville, Tennessee, went to be with the Lord on March 5, 2025. He is survived by his loving wife Christine Williams; children Daniel and Sarah."}}};</script>
+    window.__INITIAL_STATE__ = {"personStore": {"displayText": {"text": "Robert Winslow, 65, of Knoxville, Tennessee, went to be with the Lord on March 5, 2025. He is survived by his loving wife Marlene Winslow; children Gerald and Sarah."}}};</script>
     </head><body></body></html>'''
     text = _extract_structured_text(html, "https://legacy.com/obit")
-    assert "Robert Williams" in text
-    assert "Christine Williams" in text
+    assert "Robert Winslow" in text
+    assert "Marlene Winslow" in text
 
 
 def test_extract_short_text_rejected():

@@ -41,7 +41,7 @@ def clean_name(raw: str) -> tuple[str, str]:
 
     Same rules as enformion_ftm.clean_owner_name: keep only the primary owner,
     drop suffixes, middle initials and punctuation, because a co-owner string
-    like 'James G Key Jack' traces as nobody.
+    like 'Harlan G Mabry Jack' traces as nobody.
     """
     s = " " + (raw or "").strip().lower() + " "
     cut = len(s)
@@ -79,10 +79,10 @@ def person_name(raw_first: str, raw_last: str) -> tuple[str, str, str]:
     """(first, last, confidence) from reisift's parsed owner fields.
 
     reisift sometimes packs 'MIDDLE SURNAME' into first_name and leaves the given
-    name in last_name, so first='D Lowe' last='John' is really John D Lowe. Detect
+    name in last_name, so first='D Kimsey' last='John' is really John D Kimsey. Detect
     it by looking at the trailing word of first_name: if it is a real word and is
     NOT a variant of last_name, the fields are reversed. The variant test is what
-    keeps first='Mark Jr Helmbol' last='Helmboldt' from being flipped, since the
+    keeps first='Mark Jr Ostrowsk' last='Ostrowski' from being flipped, since the
     trailing fragment there is just a truncated copy of the surname.
     """
     toks = [t for t in re.sub(r"[.,`()/]", " ", (raw_first or "").lower()).split()
@@ -102,8 +102,8 @@ def parse_blob(raw: str) -> tuple[str, str, str]:
 
     Knox recorder convention is LAST FIRST MIDDLE, and multiple co-owners are
     concatenated, so take the FIRST owner only: token 0 is the surname and
-    token 1 is the given name. 'Rutherford Hillard & Alma G' is Hillard
-    Rutherford. Marked low confidence because the convention is not guaranteed
+    token 1 is the given name. 'Pendergrass Orville & Alma G' is Orville
+    Pendergrass. Marked low confidence because the convention is not guaranteed
     and a wrong name is worse than no name.
     """
     s = " " + (raw or "").strip().lower() + " "

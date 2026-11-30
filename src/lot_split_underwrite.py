@@ -1,5 +1,5 @@
 """Ground-up development underwrite: demo the existing house, split the lot,
-build new spec homes, sell. Built for 306 N Morgan St, Friendsville TN --
+build new spec homes, sell. Built for 306 N Example St, Friendsville TN --
 the post-walkthrough exit engine only scores wholesale/wholetail/flip/rental,
 it has no build-new lane, so this is a standalone model.
 
@@ -60,8 +60,8 @@ def _widths(ws, widths, start=1):
 # ══ 1. Deal facts (verified, 2026-07-25) ═══════════════════════════════
 
 SUBJECT = {
-    "address": "306 N Morgan St, Friendsville, TN 37737",
-    "parcel": "043N B 02400 000",
+    "address": "306 N Example St, Friendsville, TN 37737",
+    "parcel": "000X X 00000 000",
     "lot_sqft": 51_841,          # 1.19 ac, Blount County GIS, live parcel pull
     "existing_sqft": 1_200,      # county card, 1920-built
     "purchase_price": 135_000,   # asking
@@ -137,7 +137,7 @@ SELLING_COST_PCT = 0.08   # matches the SELLING_COST_PCT convention in post_walk
 
 SALE_SCENARIOS = [
     ("Conservative (in-town, no acreage premium)", 200,
-     "Anchored off the true in-town resale comps (165 Cedar Crest Ln $184/sf dated "
+     "Anchored off the true in-town resale comps (165 Example Crest Ln $184/sf dated "
      "condition, 112 N Farnum $171/sf) plus a modest new-construction premium. "
      "Deliberately does NOT use the area's acreage/lakefront comps -- same bleed "
      "risk flagged on the ARV in the rehab underwrite."),
@@ -419,7 +419,7 @@ def build_workbook(pf: dict, wf: dict, out: str):
 
     # -- Overview --
     ws = wb.create_sheet("Overview")
-    _title(ws, "306 N Morgan St -- Demo & Build-New Underwrite",
+    _title(ws, "306 N Example St -- Demo & Build-New Underwrite",
            "Split the 1.19 ac lot into 2 conforming R-1 lots, demo the existing house, "
            "build two 1,500 sf spec homes, sell. Built 2026-07-25.")
     r = 4
@@ -443,7 +443,7 @@ def build_workbook(pf: dict, wf: dict, out: str):
         f"All-in cost to deliver both finished homes: {_money(pf['all_in_total'])}. "
         f"Breakeven sale price is {_psf(pf['breakeven_psf'])} combined -- HIGHER than "
         f"the best real new-construction sale found in Friendsville ({_psf(245)}, "
-        "1235 Marble Hill Rd / a 2,200 sf comp). Every sale scenario below, including "
+        "1235 Example Hill Rd / a 2,200 sf comp). Every sale scenario below, including "
         "selling at parity with those actual new-construction sales, is a loss at the "
         f"{_money(SUBJECT['purchase_price'])} asking price. "
         f"For this to break even at the comps-parity price, the acquisition would need "
@@ -743,7 +743,7 @@ def build_workbook(pf: dict, wf: dict, out: str):
 def main():
     pf = build_pro_forma()
     wf = build_wholesale_pro_forma()
-    out = str(Path.cwd() / "306_N_Morgan_Lot_Split_Underwrite.xlsx")
+    out = str(Path.cwd() / "306_N_Example_Lot_Split_Underwrite.xlsx")
     build_workbook(pf, wf, out)
     print(f"All-in cost (build path): {_money(pf['all_in_total'])}")
     print(f"Breakeven $/sf: {_psf(round(pf['breakeven_psf']))}")

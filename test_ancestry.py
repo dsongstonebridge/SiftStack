@@ -625,10 +625,13 @@ async def run_batch_mode(count: int = 5):
     """
     import ancestry_enricher
 
-    # Load ground truth
+    # Load ground truth. The file holds real obituary records, so it is kept
+    # local and is not part of the public release: without it, skip cleanly.
     gt_path = Path(__file__).parent / "tests" / "obituary_ground_truth.json"
     if not gt_path.exists():
-        logger.error("Ground truth file not found: %s", gt_path)
+        logger.warning("SKIPPED batch mode: %s is not present. It holds real obituary records and is not "
+                       "shipped with the public release; put your own ground truth file there to run this.",
+                       gt_path)
         return
 
     gt = json.load(open(gt_path))

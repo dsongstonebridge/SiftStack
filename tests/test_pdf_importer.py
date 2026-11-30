@@ -17,12 +17,12 @@ class TestRowRegex:
     """Test the full row regex against realistic OCR lines."""
 
     def test_standard_row(self):
-        line = "1 003-04913   8428 Graceland Rd   Mashburn Mell & Rosa"
+        line = "1 003-05827   8428 Example Rd   Ogletree Burl & Nona"
         m = ROW_RE.match(line)
         assert m, f"Failed to match: {line}"
-        assert m.group(1) == "003-04913"
-        assert m.group(2).strip() == "8428 Graceland Rd"
-        assert m.group(3).strip() == "Mashburn Mell & Rosa"
+        assert m.group(1) == "003-05827"
+        assert m.group(2).strip() == "8428 Example Rd"
+        assert m.group(3).strip() == "Ogletree Burl & Nona"
 
     def test_row_with_letter_suffix(self):
         line = "005LB-00801   1234 Oak Ave   Smith John"
@@ -52,11 +52,11 @@ class TestRowRegex:
         assert "#5" in m.group(2) or "Main St" in m.group(2)
 
     def test_row_drive_suffix(self):
-        line = "100-00345   4221 Felty Dr   Wilkerson Vicki"
+        line = "100-00718   4221 Sample Dr   Hatfield Doreen"
         m = ROW_RE.match(line)
         assert m, f"Failed to match: {line}"
-        assert m.group(2).strip() == "4221 Felty Dr"
-        assert m.group(3).strip() == "Wilkerson Vicki"
+        assert m.group(2).strip() == "4221 Sample Dr"
+        assert m.group(3).strip() == "Hatfield Doreen"
 
 
 # ── PARCEL_RE tests ──────────────────────────────────────────────────
@@ -65,7 +65,7 @@ class TestParcelRegex:
     """Test parcel ID regex against various formats."""
 
     def test_simple_parcel(self):
-        assert PARCEL_RE.search("003-04913")
+        assert PARCEL_RE.search("003-05827")
 
     def test_parcel_with_letters(self):
         assert PARCEL_RE.search("005LB-00801")
@@ -82,9 +82,9 @@ class TestParcelRegex:
         assert not PARCEL_RE.search("hello world")
 
     def test_parcel_in_noisy_line(self):
-        m = PARCEL_RE.search("| 003-04913 8428 Graceland ~*")
+        m = PARCEL_RE.search("| 003-05827 8428 Example ~*")
         assert m
-        assert m.group(1) == "003-04913"
+        assert m.group(1) == "003-05827"
 
 
 # ── parse_page_regex tests ───────────────────────────────────────────
@@ -93,26 +93,26 @@ class TestParsePageRegex:
     """Test the full regex parser against OCR-like text blocks."""
 
     def test_standard_block(self):
-        text = """1 003-04913   8428 Graceland Rd   Mashburn Mell & Rosa
+        text = """1 003-05827   8428 Example Rd   Ogletree Burl & Nona
 2 005LB-00801   1234 Oak Ave   Smith John
-3 100-00345   4221 Felty Dr   Wilkerson Vicki"""
+3 100-00718   4221 Sample Dr   Hatfield Doreen"""
         rows = parse_page_regex(text)
         assert len(rows) == 3
-        assert rows[0]["parcel_id"] == "003-04913"
-        assert rows[0]["address"] == "8428 Graceland Rd"
-        assert rows[0]["owner_name"] == "Mashburn Mell & Rosa"
-        assert rows[2]["parcel_id"] == "100-00345"
+        assert rows[0]["parcel_id"] == "003-05827"
+        assert rows[0]["address"] == "8428 Example Rd"
+        assert rows[0]["owner_name"] == "Ogletree Burl & Nona"
+        assert rows[2]["parcel_id"] == "100-00718"
 
     def test_ocr_artifacts_cleaned(self):
-        text = "| 003-04913   8428 Graceland Rd   Mashburn Mell |"
+        text = "| 003-05827   8428 Example Rd   Ogletree Burl |"
         rows = parse_page_regex(text)
         assert len(rows) >= 1
-        assert rows[0]["parcel_id"] == "003-04913"
+        assert rows[0]["parcel_id"] == "003-05827"
 
     def test_short_lines_skipped(self):
         text = """short
 x
-003-04913   8428 Graceland Rd   Mashburn Mell & Rosa"""
+003-05827   8428 Example Rd   Ogletree Burl & Nona"""
         rows = parse_page_regex(text)
         assert len(rows) == 1
 
@@ -125,15 +125,15 @@ x
 
     def test_fallback_parcel_split(self):
         """Lines with a parcel but no suffix match use fallback splitting."""
-        text = "003-04913    8428 Graceland    Mashburn Mell"
+        text = "003-05827    8428 Example    Ogletree Burl"
         rows = parse_page_regex(text)
         # Fallback should find parcel + split at 3+ spaces
         assert len(rows) >= 1
-        assert rows[0]["parcel_id"] == "003-04913"
+        assert rows[0]["parcel_id"] == "003-05827"
 
     def test_multiple_pages_combined(self):
-        page1 = "1 003-04913   8428 Graceland Rd   Mashburn Mell"
-        page2 = "1 100-00345   4221 Felty Dr   Wilkerson Vicki"
+        page1 = "1 003-05827   8428 Example Rd   Ogletree Burl"
+        page2 = "1 100-00718   4221 Sample Dr   Hatfield Doreen"
         rows1 = parse_page_regex(page1)
         rows2 = parse_page_regex(page2)
         assert len(rows1) == 1
@@ -147,25 +147,25 @@ class TestValidateRow:
     """Test row validation logic."""
 
     def test_valid_row(self):
-        row = {"parcel_id": "003-04913", "address": "8428 Graceland Rd", "owner_name": "Smith John"}
+        row = {"parcel_id": "003-05827", "address": "8428 Example Rd", "owner_name": "Smith John"}
         assert validate_row(row) is True
 
     def test_valid_row_no_owner(self):
         """Owner can be empty — we still have the property."""
-        row = {"parcel_id": "003-04913", "address": "8428 Graceland Rd", "owner_name": ""}
+        row = {"parcel_id": "003-05827", "address": "8428 Example Rd", "owner_name": ""}
         assert validate_row(row) is True
 
     def test_invalid_no_parcel(self):
-        row = {"parcel_id": "", "address": "8428 Graceland Rd", "owner_name": "Smith"}
+        row = {"parcel_id": "", "address": "8428 Example Rd", "owner_name": "Smith"}
         assert validate_row(row) is False
 
     def test_invalid_no_dash(self):
         """Parcel without dash is rejected."""
-        row = {"parcel_id": "00304913", "address": "8428 Graceland Rd", "owner_name": "Smith"}
+        row = {"parcel_id": "00305827", "address": "8428 Example Rd", "owner_name": "Smith"}
         assert validate_row(row) is False
 
     def test_invalid_no_address(self):
-        row = {"parcel_id": "003-04913", "address": "", "owner_name": "Smith"}
+        row = {"parcel_id": "003-05827", "address": "", "owner_name": "Smith"}
         assert validate_row(row) is False
 
     def test_whitespace_only_parcel(self):
@@ -174,7 +174,7 @@ class TestValidateRow:
 
     def test_missing_keys(self):
         assert validate_row({}) is False
-        assert validate_row({"parcel_id": "003-04913"}) is False
+        assert validate_row({"parcel_id": "003-05827"}) is False
 
     def test_zero_address_valid(self):
         """'0 Street' is valid for vacant land."""

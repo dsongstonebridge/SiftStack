@@ -185,6 +185,15 @@ Set `FTM_HEALTH_WEBHOOK` to send the digest somewhere other than the run summary
 channel; it falls back to `SLACK_WEBHOOK_URL`. Push it with
 `python deploy/sync_ftm_secrets.py --commit`.
 
+**Where the posts land (since 2026-11-15).** `SLACK_WEBHOOK_URL` on the box, the
+watchdog's `FTM_HEALTH_WEBHOOK` and the workstation `.env` all point at the agents
+brain's Slack relay (`https://siftstack-agents.fly.dev/hooks/slack/<AGENTS_RELAY_SECRET>/<source>`,
+`src/agents/relay.py`), not at #first-to-market in the DataSift workspace, which is
+retired. The relay sends the 8:00 digest to #siftstack-pipeline, a failed run report or
+a red watchdog to #siftstack-issues (one first-to-market problem a business day), and
+drops a clean run report because the digest says the same thing. Add `?dry=1` to the URL
+to see where a message would go without posting it.
+
 ---
 
 ## Zero notices is a failure, not a quiet success
@@ -308,8 +317,8 @@ fly ssh console -a siftstack-ftm -C "tail -40 /data/backfill.log"
 matches the word "probate", which also appears in foreclosure notices, so a
 successor-trustee sale lands in the probate results. Unguarded it uploads to the
 Probate list with the trustee's law firm parsed as the personal representative
-(seen live: a Marinosci Law Group notice produced "PR = From Felicia F.
-Coalson"). `foreclosure_filter.looks_like_trustee_sale` now drops those, and
+(seen live: a trustee law firm's notice produced "PR = From Darlene F.
+Whitcomb"). `foreclosure_filter.looks_like_trustee_sale` now drops those, and
 requires the ABSENCE of a genuine probate anchor so a real estate filing that
 merely mentions a trustee still passes.
 
@@ -320,8 +329,8 @@ lookup missing, not the notice being bad.
 ### Probate has no phone in it
 
 Verified on a 10-notice Knox sample: 8 carried no phone at all, and the 2 that
-did carried the **law firm's** number ("The Ebbert Law Firm ... Telephone (865)
-234-2488"). The PR is published with a mailing address only. Every probate phone
+did carried the **law firm's** number ("The Sample Law Firm ... Telephone (865)
+555-0148"). The PR is published with a mailing address only. Every probate phone
 number therefore has to come from skip trace against the PR name and address;
 a number lifted from the notice body would dial the estate's attorney.
 

@@ -763,7 +763,7 @@ def verify_target(smc: SiftMapClient, b: dict) -> dict:
         out["recent_sales"] = [{"date": s.get("sale_date"),
                                 "price": s.get("sale_price"),
                                 "buyer": s.get("buyer_name")} for s in sh[:3]]
-        # the Harper move: reverse the mailing address; a human owner at the
+        # the reverse-address move: reverse the mailing address; a human owner at the
         # entity's mailing address is the principal
         owner = str(oi.get("owner_name") or "")
         if ENTITY_RX.search(b["name"]) and owner and not ORG_RX.search(

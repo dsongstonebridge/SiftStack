@@ -6,7 +6,7 @@ This reference shows how a real training call transcript was turned into a struc
 
 ## The Source: What We Started With
 
-A 40-minute training call where Ty (team lead) walked Marwan (new team member) through the daily process of pulling foreclosure notices from a public records site, qualifying each record, and adding good ones to Sift. The transcript was messy - full of tangents, troubleshooting, and back-and-forth - but the core process was clear.
+A 40-minute training call where Ty (team lead) walked Ashby (new team member) through the daily process of pulling foreclosure notices from a public records site, qualifying each record, and adding good ones to Sift. The transcript was messy - full of tangents, troubleshooting, and back-and-forth - but the core process was clear.
 
 ---
 
@@ -264,9 +264,9 @@ Go back to the search results and click the next notice. Follow the same process
 
 **Step 1 applied:** Opened the public notice site, searched Knox County foreclosures, sorted newest first. Found a notice posted today.
 
-**Step 2 applied:** Clicked on the notice. Read through it. It mentions "foreclosure sale" and lists a property: "All Tassel Pike, Knoxville, Tennessee 37918." This is a real foreclosure with an address.
+**Step 2 applied:** Clicked on the notice. Read through it. It mentions "foreclosure sale" and lists a property: "410 Example Pike, Knoxville, Tennessee 37918." This is a real foreclosure with an address.
 
-**Step 3 applied:** Searched "All Tassel Pike, Knoxville TN 37918" on Zillow. It's a single-family home. Estimated value: $185,000. Under the $600K cap. Looks like a normal house on a residential street.
+**Step 3 applied:** Searched "410 Example Pike, Knoxville TN 37918" on Zillow. It's a single-family home. Estimated value: $185,000. Under the $600K cap. Looks like a normal house on a residential street.
 
 **Decision:** Keep it. Single-family, reasonable value, has a real address.
 

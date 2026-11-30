@@ -6,8 +6,8 @@ several of them are what the paid path was built from in the first place.
 
 Three techniques carry all of it:
 
-1. **Browser automation.** Playwright drives a site the way you would. This is
-   how the DataSift skills work already: no API access, just your own login.
+1. **Browser automation.** Playwright drives a public site the way you would.
+   Best for county portals and other sites that have no API.
 2. **Claude in Chrome.** The extension reads and acts on pages you are signed
    in to. Best where a site actively blocks automation.
 3. **By hand, with Claude doing the reading.** You paste or screenshot, Claude
@@ -47,11 +47,12 @@ month. 100 lookups a month are free, and a single property is several lookups.
 
 ---
 
-## Market research without a DataSift login
+## Market research without the DataSift API
 <a id="market-research"></a>
 
-`sift-market-research` drives Market Finder in a browser, so it already needs
-no API. If you have no DataSift account at all:
+`sift-market-research` reads Market Finder through DataSift's API on your Open
+API key. Without the key, Claude walks you through Market Finder in the app by
+hand. If you have no DataSift account at all:
 
 - Census QuickFacts and the ACS give you population, income, ownership rate and
   vacancy for any county or ZIP, free.
@@ -69,8 +70,8 @@ The weights are the method. The data source is interchangeable.
 ## Presets by hand
 <a id="presets-by-hand"></a>
 
-`sequential-presets` clicks through the DataSift filter UI for you. Without the
-automation, ask Claude for the preset definition and build it yourself:
+`sequential-presets` builds the presets through DataSift's API on your Open API
+key. Without the key, ask Claude for the preset definition and build it yourself:
 
 > Give me the filter definition for the "00. Needs Skipped" niche sequential
 > preset: every filter block, the exact values, and the order.
@@ -86,9 +87,10 @@ Same for the Sold exclusion: it is one filter block added to each preset.
 ## Sequences by hand
 <a id="sequences-by-hand"></a>
 
-`sift-sequences` builds sequences through the UI with drag and drop, which is
-the fiddliest automation in the library and the most likely to need a retry.
-Doing it by hand is often faster.
+`sift-sequences` is a by-hand guide already: sequences are not in DataSift's
+published API, so every one is built in the Sequence Builder with Claude
+reading out the clicks. With your Open API key its script only reads what the
+account already holds, so you skip what exists.
 
 Ask for the definition, then build it:
 
@@ -103,8 +105,8 @@ design, not the clicking.
 ## KPIs by hand
 <a id="kpis-by-hand"></a>
 
-`kpi-engine` mints a token from your own DataSift login, so it is not really an
-API-access question. If you would rather not automate at all:
+`kpi-engine` reads your account's activity log on your DataSift Open API key,
+with GET requests only. If you would rather not run a script at all:
 
 Export the activity log from DataSift for the period, then hand Claude the CSV:
 
@@ -229,6 +231,68 @@ pulling and transcribing are plumbing.
 **One thing to keep.** Grade only real conversations. Voicemails and wrong
 numbers are not calls, and scoring them drags every average down and hides the
 signal in the calls that were real.
+
+---
+
+## MLS offers by hand
+<a id="mls-offers-by-hand"></a>
+
+The `mls-offer-engine` skill screens every listing in a market on your DataSift
+Open API key. Without the key, the method still works on a smaller scale, and
+it is the method the skill was built from.
+
+1. **Pull the listings.** On Zillow or Realtor.com, filter your area to
+   single-family homes for sale, sort by days on market, and keep the ones
+   listed 90 days or longer or cut in price. Screenshot the list and hand it to
+   Claude to turn into a table.
+2. **Price the cash offer off what investors paid.** For each house, find two
+   or three nearby sales to investors in the last two years (county deeds, or
+   houses that resold after a renovation). The median price per square foot
+   times the house's size, less your fee, is the number. Cap it at 70% of list.
+   Anything under half of list waits for a price cut.
+3. **Look for a creative offer.** The county register of deeds shows the
+   seller's mortgage: amount, date and lender. A loan from 2020 or 2021 is very
+   likely under 4%. When the seller owes close to the list price, offer to keep
+   the loan in place, pay them a small amount at closing and cover the
+   commission.
+4. **Call the listing agent.** Say you are a local investor, give both numbers,
+   ask one question. Never contact the homeowner of a listed house.
+
+Practical notes:
+
+- Re-check every listing's status before you call. Listings go pending fast.
+- Write contracts "and/or assigns" and tell the agent you may assign. Check
+  your state's wholesaling rules with a closing attorney.
+- A subject-to keeps the loan in the seller's name, and the lender can call it
+  due. Use a closing attorney who does them.
+
+**When to get the key.** Once you want to work more than about 20 listings a
+week. The screen covers a whole county in minutes and reads the loans for you.
+
+---
+
+## Visual distress by hand
+<a id="visual-distress-by-hand"></a>
+
+The `visual-distress` skill scores how run down each house looks from the street
+with DataSift's model, on your DataSift Open API key. Without the key, this is
+driving for dollars the way it was always done, with Street View in place of the
+car.
+
+1. **Pick a short list.** Fifty to a hundred records you already market: vacant,
+   absentee, tired landlord, an estate. Export the addresses.
+2. **Look at each house on Street View.** Score it 1 to 5 on what you see: the
+   roof, siding and paint, windows, an overgrown or cluttered yard, and whether it
+   looks empty. Write down the photo's date (it shows at the top of the screen).
+   A photo from years ago shows the house as it was then.
+3. **Work the 4s and 5s first.** Call, text and mail them before the rest of the
+   list. Tag them in DataSift so the order sticks.
+4. **Never mention the condition.** Use the same scripts and letters as the rest
+   of the list. The score decides the order, never the words.
+
+**When to get the key.** Once the list is more than about 100 houses, or you want
+every new record scored as it arrives. The model scores a list of hundreds in the
+time it takes to look at ten by hand.
 
 ---
 

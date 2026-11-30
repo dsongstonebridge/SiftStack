@@ -8,7 +8,7 @@ Call ID: [EXAMPLE-2]([recording link])
 (Note: the transcript header contains no direct recording URL; the link above is the CRM record URL from the header, noted as fallback.)
 
 Caller: Caller B    Date/Time: 2026-07-03 18:58:11 UTC    Lead source/list: not stated in header (Pine Hollow record, disposition Correct Number)
-Call length: 4:34 (274s)    Outcome: callback (manager follow-up arranged on a second property, 208 Birchwood Road)
+Call length: 4:34 (274s)    Outcome: callback (manager follow-up arranged on a second property, 208 Samplewood Road)
 Auto-fail check: PASS
 
 Label check: AGENT/SELLER labels verified by content. The AGENT is the one asking about ownership, condition, and price (our side); labels are correct, not swapped.
@@ -68,10 +68,10 @@ Evidence per criterion:
 - 2.5 (3): Three pillars reached (C, P, T) so 2+ captured, but out of order (condition, price, then timeline) and motivation skipped entirely on a willing seller.
 - 3.2 (4): No do-not-say line; distress never named. Framing was salesy ("We're looking to like expand our business") rather than clean curiosity, so not a 5.
 - 3.3 (4): After "Oh heavens no," she went straight to the sanctioned other-properties fish: "did you happen to have like any other properties you may be looking to sell." It worked and produced the Birchwood lead. No no-now vs no-never split and no referral ask, so not a 5.
-- 3.5 (4): Address surfaced through engagement and was confirmed back ("Okay, 208 Birchwood Road"), not demanded up front; no Sift confirmation framing.
+- 3.5 (4): Address surfaced through engagement and was confirmed back ("Okay, 208 Samplewood Road"), not demanded up front; no Sift confirmation framing.
 - 4.1 (1): Repeated talk-overs, admitted on the call: "Oh, go ahead. I'm sorry. I keep cutting you off." Delivery notes log cutting the seller off at 0:33. Two or more interruptions.
 - 4.2 (3): Conversational, no placeholders read aloud, but the fee monologue is a canned value-prop speech and delivery notes flag "forced friendliness."
-- 4.3 (2): Echo confirmations only ("Okay, 208 Birchwood Road," "Uh 575. Okay."); no content ever reflected back or summarized.
+- 4.3 (2): Echo confirmations only ("Okay, 208 Samplewood Road," "Uh 575. Okay."); no content ever reflected back or summarized.
 - 4.4 (2): Delivery notes: "She seems to push hard for the sale" and a hard sell at 1:07. Composed voice but chasing, not scarce.
 - 4.5 (1): Fillers throughout ("Uh hi, sir," "uh we are a bunch of uh local buyers. We are looking to acquire..."); delivery notes: "A lot of filler words and stutters."
 - 5.1 (1): "my manager would want to give you a call with more details" gestures at an agenda but no time box and no qualification agenda; scored 1, not 3, because "more details" is too vague to count as a stated agenda.
@@ -85,7 +85,7 @@ PILLARS CAPTURED: [M: missed] [T: "Within 30 days" (deal-logistics framing, not 
 TOP 3 STRENGTHS (quote the transcript)
 1. "did you happen to have like any other properties you may be looking to sell.": the playbook's other-properties fish, fired immediately after the no, and it converted a dead dial into a live commercial lead (criterion 3.3).
 2. "Are you the owner of the property at Pine Hollow?": ownership confirmed before any pitch was invested (criterion 1.1).
-3. "Okay, 208 Birchwood Road.": address confirmed back the moment the seller offered it, so the new lead is actionable (criterion 3.5).
+3. "Okay, 208 Samplewood Road.": address confirmed back the moment the seller offered it, so the new lead is actionable (criterion 3.5).
 
 TOP 3 IMPROVEMENT AREAS (quote, then prescribe the playbook line)
 1. They said: "I was just calling to see if you're interested in selling it." Use instead: "I know this is a little random, I was just calling about the property on Pine Hollow, wanted to see if you had any plans for it?" The plans frame plus named awkwardness keeps the guard down; the blunt open earned an instant "heavens no."

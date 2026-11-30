@@ -2,7 +2,7 @@
 
 *Every agent, what triggers it, what it touches, where a human still signs off, and the specific trap each one exists to avoid*
 
-82 agents across 9 divisions. Generated from [`docs/agents.json`](agents.json) by `tools/agent_map.py`. Build 1.0.54, 2026-09-21.
+101 agents across 9 divisions. Generated from [`docs/agents.json`](agents.json) by `tools/agent_map.py`. Build 1.0.98, 2026-11-24.
 
 Do not hand-edit this file. Edit `docs/agents.json` and re-run the generator.
 
@@ -431,7 +431,7 @@ RETIRED 2026-08-14. Captured a full-page screenshot of each notice as proof of s
 
 *Who actually owns it and who can legally sign*
 
-10 agents.
+15 agents.
 
 #### Enrichment Pipeline (division lead)
 
@@ -596,11 +596,11 @@ Unmasks the human behind an LLC, trust, or corporation.
 
 #### Tracerfy Skip Trace
 
-`src/tracerfy_skip_tracer.py, src/tracerfy_ftm.py` &middot; phase 1 &middot; live
+`src/tracerfy_skip_tracer.py, src/tracerfy_ftm.py, src/enformion_ftm.py, src/phone_tiers.py` &middot; phase 1 &middot; live
 
 Cheap batch phone and email fill at about two cents a record.
 
-**Trigger.** Any record or relative missing contact data.
+**Trigger.** Any record or relative missing contact data: python src/tracerfy_ftm.py (dry), then --commit.
 
 **Does.**
 
@@ -613,15 +613,15 @@ Cheap batch phone and email fill at about two cents a record.
 
 **Touches.** Tracerfy
 
-> **The trap this exists to avoid.** DataSift MERGES phones rather than replacing them, so Tracerfy and Enformion accumulate. Run them sequentially, then re-score and re-tag. One live run went from 109 to 302 phones across 33 records.
+> **The trap this exists to avoid.** DataSift MERGES phones rather than replacing them, so Tracerfy and Enformion accumulate. Each re-skip reads the account's own list, quotes the most it can cost and buys nothing without --commit; phone_tiers.py (or --score) then scores only the numbers with no tier. One live run went from 109 to 302 phones across 33 records.
 
 #### Phone Validator
 
-`src/phone_validator.py` &middot; phase 1 &middot; live
+`src/phone_validator.py, src/phone_tiers.py` &middot; phase 1 &middot; live
 
 Scores every number and sorts the call list into dial tiers.
 
-**Trigger.** After every skip-trace pass.
+**Trigger.** After every skip-trace pass: python src/phone_tiers.py --list <list> (dry), then --commit.
 
 **Does.**
 
@@ -662,11 +662,140 @@ Finds the property when the court record has names but no address.
 
 > **The trap this exists to avoid.** Courthouse probate records have decedent and executor names but no property address. Without this three-tier lookup the entire probate niche is unusable.
 
+#### Research Agent
+
+`src/agents/research/deep_prospect.py` &middot; phase 2 &middot; gated
+
+Deep prospects one record on its own when its status changes to Deep Prospecting, then writes the decision makers and their numbers back.
+
+**Trigger.** DataSift sequence: status changed to Deep Prospecting, webhook to the siftstack-agents box.
+
+**Does.**
+
+- The webhook queues a task and answers in milliseconds
+- Runs the single-record v5 chain with Claude as the researcher, using web search and fetch
+- A claim that cites a page Claude never opened in this run moves to unresolved
+- Spends only inside a per-run and a daily cap, and skips a paid phase rather than crossing one
+- Writes phones, notes and death fields back, then posts the property file to Slack
+
+**Human checkpoint.**
+
+- Dry by default: no vendor spend and no CRM write until live mode is switched on
+
+**Outputs.** Property file, CRM write-back, Slack post
+
+**Touches.** Claude, SmartSkip, Trestle, DataSift API, Fly.io
+
+> **The trap this exists to avoid.** An obituary on the record does not mean the owner died: it is often the spouse's. The owner is marked deceased only when an obituary opened in this run backs it AND the decedent shares two name tokens with the owner of record.
+
+#### Single-Record Deep Prospect
+
+`src/deep_prospect_record.py` &middot; phase 1 &middot; live
+
+Runs deep prospecting v5 on any one record by its street line, including the heir pass an estate needs.
+
+**Trigger.** python src/deep_prospect_record.py --address "<street>" --phase records, then smartskip, heirs, score, verify, build, writeback
+
+**Does.**
+
+- Reuses every Dream 100 deep-prospecting phase
+- Heir pass: a second SmartSkip bulk order with each decision maker as the subject, at a street, never name plus city
+- Trestle Real Contact says whose number each one really is
+- Gap-fills a decision maker with no live number
+
+**Human checkpoint.**
+
+- A researcher writes the research and analysis files (the Research agent automates this)
+- --commit to spend or write
+
+**Outputs.** Property pack PDF, CRM write-back
+
+**Touches.** SmartSkip, Tracerfy, Trestle Real Contact, Knox County Tax API, DataSift API
+
+> **The trap this exists to avoid.** Drop obituary middle names on heir traces: three of four children came back empty with them and all three matched without. Query the county tax API by street, never by the CRM parcel id, because the search is fuzzy and a parcel id returned 22 unrelated parcels.
+
+#### Dream 100 Deep Prospect
+
+`src/dream100_dp.py` &middot; phase 1 &middot; live
+
+Researches the top of the Dream 100 until each record names who must sign and which number reaches them.
+
+**Trigger.** python src/dream100_dp.py --phase records | smartskip | merge | gapfill | score | build | writeback | qa
+
+**Does.**
+
+- Pulls the record, its activity log and the county title
+- SmartSkip relatives and phones, then gap-fill and Trestle tiers
+- A researcher writes sourced facts; the module never invents a relative
+- Builds a pack per property and writes the findings back
+
+**Human checkpoint.**
+
+- Every claim in the research layer carries a URL and a verbatim quote
+
+**Outputs.** Pack PDF per property, Workbook plus a redacted demo twin, CRM write-back
+
+**Touches.** SmartSkip, Tracerfy, Trestle, OpenRouter / Gemini, DataSift API
+
+> **The trap this exists to avoid.** Every record changed once researched: three of the top five owners were dead and the team had been calling all three by name. Audio models also invent speech on short call recordings (660 words from 11 seconds), so a transcript counts only at 3 words a second or less of real audio.
+
+#### Curative Title Ranking
+
+`src/curative_title.py` &middot; phase 1 &middot; live
+
+Ranks every house in the account tied to an owner's death on its odds of being a curative title deal: the owner died, the title is still in that name, no probate, taxes or liens behind, and enough equity for every heir's share.
+
+**Trigger.** python src/curative_title.py rank --county "<County, ST>"
+
+**Does.**
+
+- Reads every record on the Obituary, Probate and Foreclosure lists in full, with its SiftMap detail (records in the account only)
+- Reads the county's live tax roll, the city's own bill, the obituary index and the probate index where the county has a built-in source
+- Checks each owner's death against the obituary index by age, catching the spouse trap and the same-name stranger
+- Scores 105 points (death and title, no probate, taxes and liens, money, disconnection, penalties) and sets a tier and a play
+
+**Human checkpoint.**
+
+- Reads the workbook and picks how deep to research
+- --commit and an approved count for any paid step
+
+**Outputs.** The ranked workbook (work list, all ranked, taxes behind, probate deals, family trees, ruled out), scored.json for the heir research and the loader
+
+**Touches.** DataSift API, SiftMap, County tax rolls, Obituary index, Probate index, SmartSkip
+
+> **The trap this exists to avoid.** An obituary on the record is not proof the owner died: it can be the co-owner's, and a married couple's house passes to the survivor, so it is stuck only after the second death. A death counts when the age at death fits the owner's age; a name alone never does.
+
+#### Heir Story Research
+
+`src/curative_engine/stories.py` &middot; phase 1 &middot; live
+
+Researches one curative house at a time: every death and its order, whose estate holds the house, every heir tied by a record that names the parent, each share under the state's law, and where each heir lives.
+
+**Trigger.** python src/curative_title.py stories select, then stories run (each house in its own Claude Code session)
+
+**Does.**
+
+- Builds each house's input from the ranking, the family tree, the obituary index and the probate index
+- Runs each house in a clean headless Claude Code session following heir_method.md, capped per house and per day
+- Writes heirs.json and a one-page story.md per house, then a verdict (work now, research more, will or probate, under $50K a share, not curative)
+- Checks each heir's numbers with Trestle Real Contact before any are loaded
+
+**Human checkpoint.**
+
+- A person may correct a house with heirs_verified.json, which wins
+- An attorney confirms who inherits before any share is bought
+
+**Outputs.** heirs.json and story.md per house, stories_results.json for the loader, phones_checked.json
+
+**Touches.** Claude Code, Web search, Enformion, Scrapfly, Trestle Real Contact
+
+> **The trap this exists to avoid.** A spouse's children are stepchildren and inherit nothing unless adopted, and children from an earlier marriage inherit the same share as any other child: every heir needs a record that names the decedent as the parent.
+
 ### Deal Analysis
 
 *What it is worth, what it costs, what you can pay*
 
-13 agents.
+14 agents.
 
 #### Post-Walkthrough Package (division lead)
 
@@ -867,6 +996,33 @@ Scores each lane off the conservative ARV and says why each is in or out.
 
 > **The trap this exists to avoid.** The template's six exit slots were placeholders, not a quota. If nothing clears its gate, the two closest misses render under an explicit banner rather than fabricating a recommendation. Novation is not modelled at all, it was removed rather than hidden.
 
+#### MLS Offer Engine
+
+`src/mls_offers.py, src/mls_offers_api.py, src/mortgage_model.py` &middot; phase 1 &middot; live
+
+Every active listing in a market gets a cash offer priced off what investors paid nearby and, where the seller's loan allows, a subject-to or seller-finance offer, with the listing agent to call.
+
+**Trigger.** python src/mls_offers.py --county "Knox, TN" --phase all, or ask Roma in Slack (mls_offers)
+
+**Does.**
+
+- SiftMap search screens every active single-family listing: days on market, distress flags, equity
+- Investor purchases nearby, split into price bands by search, set what our buyers pay
+- Shortlists the best, then reads full details only for listings already in the account, or added on the operator's yes
+- Models each seller's loan from public data (HMDA, Freddie Mac) for the subject-to math
+- Writes the offer workbook and a draft first text to each listing agent
+
+**Human checkpoint.**
+
+- A person sends every offer; the workflow drafts and never sends
+- Adding listings to the account uses the record allowance and needs the operator's yes
+
+**Outputs.** Offer workbook (Offers, Subject-to, Agents, Price watch), Agent outreach CSV
+
+**Touches.** SiftMap, HMDA, Freddie Mac, Census geocoder, Zillow (optional), openpyxl
+
+> **The trap this exists to avoid.** DataSift's acceptable use allows SiftMap detail reads in volume only for records in your own account, so the screen runs on search alone and only the shortlist is read in full. A listing's Active status also lags: check the listing before an offer goes out.
+
 #### Deal Analyzer
 
 `src/deal_analyzer.py` &middot; phase 1 &middot; live
@@ -938,7 +1094,7 @@ Underwrites splitting a parcel as its own exit lane.
 
 **Touches.** Knox Tax API, SiftMap
 
-> **The trap this exists to avoid.** Run on 306 N Morgan and 2810 Barton. Treat the split as an exit lane that competes with the others, not as free upside stacked on top.
+> **The trap this exists to avoid.** Run on two live deals. Treat the split as an exit lane that competes with the others, not as free upside stacked on top.
 
 #### Lender Package Builder
 
@@ -994,7 +1150,7 @@ Cover letter, promissory note, personal guarantee, closing instructions, insuran
 
 *Deed-verified buyers before you need them*
 
-8 agents.
+10 agents.
 
 #### Deal Package Generator (division lead)
 
@@ -1041,7 +1197,7 @@ Deed-level sweep of who actually buys in a zip, ranked by fit.
 
 **Touches.** SiftMap, Zillow /search, Enformion BusinessV2
 
-> **The trap this exists to avoid.** THE HARPER MOVE. When an LLC's mailing address is a residence, reverse-look up that address and take the human owner as the principal. Live run resolved 175 of 193 sales and unmasked TN Super Props to Jonathan Harper, Braden Family to Joshua Braden.
+> **The trap this exists to avoid.** THE REVERSE-ADDRESS MOVE. When an LLC's mailing address is a residence, reverse-look up that address and take the human owner as the principal. Live run resolved 175 of 193 sales and unmasked two LLCs to the people living at their mailing addresses, one of them a family-named LLC.
 
 #### Dispo Skiptrace
 
@@ -1195,19 +1351,69 @@ The CRM lanes a buyer moves through, mirroring the acquisitions preset system so
 
 > **The trap this exists to avoid.** COUNTER-DRIVEN, NOT TAG-DRIVEN. A preset that gates calling behind a 'texted' tag shows zero forever and reads as broken. Progression rides sms_attempts and predictivecall_attempts, which the dialer increments itself.
 
+#### Deal Buyer Match
+
+`src/deal_buyer_match.py, src/deal_buyer_dp.py` &middot; phase 1 &middot; live
+
+Finds the top ten buyers for one contracted house and the number that reaches each one's decision maker.
+
+**Trigger.** python src/deal_buyer_match.py --slug <deal> --phase all, then python src/deal_buyer_dp.py --phase crm | dossier | trace | verify | export
+
+**Does.**
+
+- Polygon sweep of comps and investor buys around the subject
+- Recovers unlabeled flips from the deed chain
+- One slot per operator, and three or more lifetime purchases
+- Trestle Real Contact tests each number against a named decision maker
+
+**Human checkpoint.**
+
+- Decision makers come from a researched file, never the module
+
+**Outputs.** Buyers workbook, Dial sheet CSV
+
+**Touches.** SiftMap, SmartSkip, Trestle Real Contact
+
+> **The trap this exists to avoid.** The buyer registry prices an exited flipper at the EXIT, the sale to the retail homebuyer, so its price band is a resale band. One operator read a $307,500 median on a book of $100,000 to $200,000 buys. The match recovers the buy from the deed before the exit.
+
+#### Builder Land Desk
+
+`src/builder_land.py` &middot; phase 2 &middot; gated
+
+Reads each builder's buy box off their own deeds, then matches the lots on the ground to the builders who would buy them.
+
+**Trigger.** python src/builder_land.py --market <name> --fips <codes> --phase all
+
+**Does.**
+
+- Counts purchases by deed date, so a 13-lot takedown is one purchase
+- Buy box: where they buy, lot size, price paid, what they build and sell
+- A lot fits a builder when one of their own lots sits nearby at a size inside their range
+- Offer is what the fitting builders paid nearby, minus the fee
+
+**Human checkpoint.**
+
+- Decides which market to work and calls the builders
+
+**Outputs.** Builder Land Desk workbook, Lot mail list
+
+**Touches.** opensearch MCP, SiftMap
+
+> **The trap this exists to avoid.** Staff only: the buy boxes are read off the read-only properties index (the opensearch MCP), which a user's key cannot reach; on a user's install buildable_lots works the lots instead. A lot wholesaled at 1.5 times before the build reads as the builder's purchase plus the new-home sale unless the exit is priced like a finished house, which misattributes the builder and hides the middleman.
+
 ### Outreach & Marketing
 
 *The seller should feel found, not targeted*
 
-9 agents.
+14 agents.
 
 #### Two-Way SMS Agent (division lead)
 
-`src/sms_agent/` &middot; phase 2 &middot; gated
+`src/sms_agent/` &middot; phase 1 &middot; live
 
-Sends outreach, reads replies live, classifies them, writes back to the CRM, hands positives to a prospector.
+Sends outreach, reads replies live on smrtPhone and Smarter Contact, classifies them, writes back to the CRM, hands positives to a prospector.
 
-**Trigger.** smrtPhone smsIncoming webhook, or a seeded outreach touch.
+**Trigger.** smrtPhone smsIncoming webhook, the Smarter Contact reply webhook, or a seeded outreach touch.
 
 **Does.**
 
@@ -1218,11 +1424,11 @@ Sends outreach, reads replies live, classifies them, writes back to the CRM, han
 
 **Human checkpoint.**
 
-- Autonomy ladder. Phase 2 delivers the handoff with zero AI-authored text sent.
+- Runs live at autonomy phase 2: classifies, writes back and hands off. The seller auto-campaign stays switched off.
 
 **Outputs.** Classified replies, CRM writes, Slack handoffs
 
-**Touches.** smrtPhone API, DataSift API, Slack, Fly.io, SQLite
+**Touches.** smrtPhone API, Smarter Contact, DataSift API, Slack, Fly.io, SQLite
 
 > **The trap this exists to avoid.** DataSift webhooks CANNOT see an inbound text. Webhooks shipped as a sequence ACTION, so all ten triggers are CRM state changes. smrtPhone's smsIncoming is the only inbound leg. That single constraint shapes the entire architecture.
 
@@ -1296,7 +1502,7 @@ Four pre-call SMS touches per hot record, varied like cold email so nothing look
 
 **Touches.** DataSift Add-Data, text-touch-builder skill
 
-> **The trap this exists to avoid.** clean_first('E A Henry') took the first token of length 2 or more, walked past the initials, and greeted people by their SURNAME. The fix is positional: only tokens BEFORE the surname can supply a first name. This bug shipped in two places and was fixed in both.
+> **The trap this exists to avoid.** clean_first('E A Whitfield') took the first token of length 2 or more, walked past the initials, and greeted people by their SURNAME. The fix is positional: only tokens BEFORE the surname can supply a first name. This bug shipped in two places and was fixed in both.
 
 #### MMS Screenshot Sender
 
@@ -1324,23 +1530,27 @@ Texts each foreclosure homeowner the actual auction notice image.
 
 #### Obituary Mail Campaign
 
-`src/obituary_campaign.py, src/obituary_mail_export.py` &middot; phase 2 &middot; live
+`src/agents/autopilot/obituary.py` &middot; phase 2 &middot; live
 
-Builds and validates the direct mail drop for the obituary list.
+Works the Obituary list on a clock: holds each record a month, sends one soft letter before month three, then a letter a month to The <Surname> Family until research settles the heirs.
 
-**Trigger.** After the obituary opportunity ranking.
+**Trigger.** The obituary_lane stage (agents brain), 09:40 Mon-Fri.
 
 **Does.**
 
-- Export, validate addresses, produce the mail file
+- Holds a new obituary record for a month
+- One soft letter before month three, research at three months
+- A letter a month to The <Surname> Family until the heirs are known
+- Matches each death against the county's probate filings
+- Tags a record Obituary 30+ Days, which puts it in the estate call presets
 
 **Human checkpoint.**
 
-- Operator approves the drop
+- Releases each staged batch of letters
 
 **Outputs.** Validated mail export
 
-**Touches.** DataSift API, Address validation
+**Touches.** DataSift Open API key
 
 > **The trap this exists to avoid.** Never name the list. Foreclosure, probate, inherited, tax, lien: none of those words appear in outreach copy, because the seller should feel found, not targeted.
 
@@ -1395,11 +1605,11 @@ Owner-bound number pool so a callback reaches the person who claimed to text.
 
 #### Obituary Mail Export
 
-`src/obituary_mail_export.py` &middot; phase 2 &middot; gated
+`src/agents/autopilot/obituary.py, src/agents/release.py` &middot; phase 2 &middot; gated
 
-Turns the ranked obituary opportunity list into a validated mail file.
+Prints the obituary lane's letters as a file for an outside printer, never through DataSift's own mail, which would print the owner of record's name, and that may be the person who died.
 
-**Trigger.** After obituary_opportunity ranks the list.
+**Trigger.** A staged obituary_mail batch, released by a person (confirm N uploaded once the file has gone to the printer).
 
 **Does.**
 
@@ -1409,13 +1619,141 @@ Turns the ranked obituary opportunity list into a validated mail file.
 
 **Human checkpoint.**
 
-- Approves the drop and the spend
+- Approves the drop and the spend, and confirms the upload
 
 **Outputs.** Mail export CSV
 
-**Touches.** DataSift API, Smarty
+**Touches.** DataSift Open API key
 
 > **The trap this exists to avoid.** Every row ships a must-verify note. Whether the person who died is the owner of record is NOT verifiable from CRM data, and the spouse-obituary trap is live on every single row: an obituary on the record does not mean the OWNER died.
+
+#### Smarter Contact Reply Agent
+
+`src/sms_agent/sc_inbound.py` &middot; phase 1 &middot; live
+
+Reads every Smarter Contact reply the moment it lands, files the disposition in DataSift and answers the who-is-this questions, so a human only takes the interested owners.
+
+**Trigger.** Smarter Contact reply webhook to /hooks/smartercontact on the Fly box.
+
+**Does.**
+
+- Checks the bearer token, stores the reply in the event log, then claims it once so a retry is never processed twice
+- Opt-outs, insults and a bare no are decided by rules before any model reads the text
+- Writes phone status, the DNC list, Do Not Market and lead status on every record carrying the number
+- Answers who and how questions from fixed pools, once per thread, then hands off
+- An interested owner gets NO reply: Slack tags the prospector with a link that opens the thread
+
+**Human checkpoint.**
+
+- Prospector takes every interested owner by phone
+- Auto reply and auto label each sit behind their own switch
+
+**Outputs.** DataSift dispositions, Smarter Contact labels and DNC, Slack handoffs
+
+**Touches.** Smarter Contact, DataSift API, Zillow, Slack, Fly.io
+
+> **The trap this exists to avoid.** SMARTER CONTACT LABELS NEVER REACH DATASIFT ON THEIR OWN. Its integration only sends on a manual Export to CRM, so 14 of 17 not-interested records read blank until the agent set the status itself. The record comes from the contact's own APN field, not the phone map, which pointed somewhere else on 9 of 74 threads.
+
+#### Smarter Contact Campaign Builder
+
+`src/smarter_contact_launch.py` &middot; phase 1 &middot; live
+
+Builds the templates and groups and schedules each touch in Smarter Contact, split by time zone and held to the account's approved throughput.
+
+**Trigger.** python src/smarter_contact_launch.py --phase campaign | touch (dry by default; --commit --schedule sends)
+
+**Does.**
+
+- Templates, labels, quick replies and workflows are created and read back by smarter_contact_setup.py
+- Groups split by the phone's area code, because the send window runs on the account's Eastern clock
+- Follow-ups go out as standard campaigns on audited groups, never as Smarter Contact follow-up drafts
+- Refuses more than 6 texts a minute per campaign
+
+**Human checkpoint.**
+
+- Owns the go on every scheduled campaign
+
+**Outputs.** Scheduled Smarter Contact campaigns
+
+**Touches.** Smarter Contact
+
+> **The trap this exists to avoid.** A follow-up draft snapshots its recipients into a hidden group nobody can edit, and Smarter Contact has no call to add a contact to a campaign, so a removal from a sending campaign cannot be undone. Touch 2 and 3 are built as plain campaigns on groups the audit has already cleaned.
+
+#### Pre-Send Audit
+
+`src/smarter_contact_audit.py` &middot; phase 1 &middot; live
+
+Rebuilds who a touch would text from first principles and drops anyone a do-not source says to leave alone.
+
+**Trigger.** python src/smarter_contact_audit.py before every follow-up; smarter_contact_remaining.py before a first touch.
+
+**Does.**
+
+- The previous touch's group minus everyone who replied by text or call
+- Checks Smarter Contact suppressions, the agent's suppression table, Sift status, the DNC list, the Do Not Market tag and the registry do-not-call flag
+- Checks Zillow agent listings, because Sift's MLS field lags
+- Writes the cleaned group the touch phase reads
+
+**Human checkpoint.**
+
+- Reviews the flagged counts before the touch is scheduled
+
+**Outputs.** Audited groups, Flag counts by reason
+
+**Touches.** Smarter Contact, DataSift API, Zillow
+
+> **The trap this exists to avoid.** The first Priority 1 push never filtered Sift status or DNC. The Touch 2 audit flagged 478 of 1,054 recipients (146 sold, 157 not interested, 102 on the do-not-call registry) and every one of them had already received Touch 1.
+
+#### Deliverability Readout
+
+`src/sms_agent/deliverability.py` &middot; phase 1 &middot; live
+
+Answers whether the texts actually reached a handset, per pool and per number, from the raw event log.
+
+**Trigger.** python src/sms_agent/cli.py deliverability [--days 30 --full]
+
+**Does.**
+
+- Reads the receiver's delivery callbacks, never the send path
+- Share of sends that got a final carrier verdict
+- What the carrier said when it refused
+- Whether replies per send are trending down
+
+**Human checkpoint.**
+
+- Decides whether to rest or replace a number
+
+**Outputs.** Verdict by pool and by number
+
+**Touches.** SQLite event log, smrtPhone
+
+> **The trap this exists to avoid.** Sent means handed to the carrier, not delivered. Only delivered and undelivered are verdicts, and until the receiver dedupe fix shipped it kept only the first callback per message, so every rate it reports for that period is a floor.
+
+#### Curative Title Board
+
+`src/agents/autopilot/curative.py` &middot; phase 1 &middot; live
+
+Works every curative house through a five-day call round to the whole heir tree on its own SiftLine board, with the heir story filed on the record. Never texts.
+
+**Trigger.** Autopilot stage curative_pipeline, 02:50, 08:35 and 17:00 on weekdays; houses loaded by curative_setup.py load
+
+**Does.**
+
+- Loads each work-now house: the heirs' confirmed numbers, the story as a PDF, one pinned note, the Curative tag last
+- Moves a house to Ready for Marketing once a living heir has a usable number and the PDF is on the record
+- Starts at most ten houses a business day and writes one call task per heir each day of the round
+- Moves an answered conversation to Heir Engaged; after Day 5 with nobody reached, Exhausted with a call back in 30 days
+
+**Human checkpoint.**
+
+- A caller works the heirs: call 1 is discovery with no price, the offer comes on call 2
+- --commit and CURATIVE_ALLOW=1 for every load
+
+**Outputs.** Cards on the Curative Title board, Daily call tasks per heir, One alert when an heir engages
+
+**Touches.** DataSift API, SiftLine, Census geocoder
+
+> **The trap this exists to avoid.** The published API has no route for a board's columns: on an account with only the Open API key they are made by hand once, and their ids are read back from a card's timeline.
 
 ### CRM Operations
 
@@ -1491,7 +1829,7 @@ Creates custom fields, select options, and lists. Idempotent, dry-run by default
 
 **Outputs.** CRM schema
 
-**Touches.** DataSift internal API
+**Touches.** DataSift Open API key
 
 > **The trap this exists to avoid.** Dry run by default is the right posture for anything that mutates an account's schema. Creating a select custom field REQUIRES its options in the same POST.
 
@@ -1633,13 +1971,13 @@ Builds any DataSift account in the reference account's structure from the bluepr
 
 **Touches.** DataSift internal API, target JWT or email + password, map.reisift.io
 
-> **The trap this exists to avoid.** Ready to Call minus its Priority 1 gate is every record with a phone: a different population wearing the same name. So a dropped reference refuses the preset rather than creating a narrower one. The live ty+1 run then taught four server rules in a row: a task preset takes exactly one assignee key with the other two absent, create-task-by-preset requires a fresh end_of_day, and list and column titles are unique ignoring case and whitespace ('Arrests ' with a trailing space collided with 'Arrests'). Every one failed loudly only because each create is read back.
+> **The trap this exists to avoid.** Ready to Call minus its Priority 1 gate is every record with a phone: a different population wearing the same name. So a dropped reference refuses the preset rather than creating a narrower one. The live staging-account run then taught four server rules in a row: a task preset takes exactly one assignee key with the other two absent, create-task-by-preset requires a fresh end_of_day, and list and column titles are unique ignoring case and whitespace ('Arrests ' with a trailing space collided with 'Arrests'). Every one failed loudly only because each create is read back.
 
 ### Market Intelligence
 
 *Where to spend the next marketing dollar*
 
-4 agents.
+10 agents.
 
 #### Market Analyzer (division lead)
 
@@ -1731,6 +2069,160 @@ Turns the obituary list into a lean-budget call order.
 **Touches.** DataSift API, openpyxl
 
 > **The trap this exists to avoid.** Total Delinquency is liens PLUS taxes. Reading it as the tax figure double counts the lien and inflates exactly the records the model exists to surface. It put a lien-only record at rank 1 before the fix. Also: gate on lead status, not just on sold, or a not_interested record tops your ranking.
+
+#### Dream 100 Ranker
+
+`src/dream100.py` &middot; phase 1 &middot; live
+
+Ranks the driving-for-dollars top 3,000 by opportunity size and puts the hundred biggest on a CRM list.
+
+**Trigger.** python src/dream100.py --phase pull | build | attach
+
+**Does.**
+
+- Joins the visual distress rank, the full CRM record and the lists the account attached
+- Scores deal size 35, condition 20, investor 20, evidence 15, reach 10
+- Gates dead statuses, buyers, MLS listings, upside down and anything outside the buy box
+- Attaches the Dream 100 list and tag with a read-back
+
+**Human checkpoint.**
+
+- Works the list owner by owner
+
+**Outputs.** Workbook with a Portfolio owners sheet, Dream 100 list and tag
+
+**Touches.** DataSift API
+
+> **The trap this exists to avoid.** The biggest finding is the Portfolio owners sheet, not the ranking. 194 owners hold two or more of the 3,000 and the top one holds 22. One conversation there is worth more than a dozen single rows, and a per-property score cannot see it.
+
+#### D4D Call List
+
+`src/d4d_call_list.py` &middot; phase 1 &middot; live
+
+Turns the visual distress ranking into a dialer-ready list: every row a record, skip traced, every number scored and written back.
+
+**Trigger.** python src/d4d_call_list.py --phase cohort | pull | skiptrace | harvest | score | writeback | export | qa
+
+**Does.**
+
+- The top N of the visual distress ranking becomes the cohort
+- Pulls missing records in by id, which skip traces them on the unlimited plan
+- Trestle scores every unscored number
+- Writes tiers onto the CRM phones and exports a callable file and a no-phone file
+
+**Human checkpoint.**
+
+- --commit to spend; one record is read back before the rest
+
+**Outputs.** Callable CSV, No-phone CSV, Tiered CRM phones
+
+**Touches.** DataSift API, SiftMap, Trestle, Visual distress model
+
+> **The trap this exists to avoid.** Pulling a record in by id skip traces it on its own, so the browser skip trace wizard was never needed. It was also broken: its list filter no longer matched, so it would have skip traced the whole account. That run was stopped at the Send To menu before it submitted.
+
+#### Visual Distress Scorer
+
+`src/visual_distress_api.py` &middot; phase 1 &middot; live
+
+Scores how run down each house looks from the street with DataSift's own Visual Distress model, on the account's Open API key: driving for dollars without the driving.
+
+**Trigger.** python src/visual_distress_api.py status | quote | run --commit --approve N | watch | collect | report | record; the visual_distress stage weekly; ask Atlas in Slack
+
+**Does.**
+
+- Picks the records by list, tag or saved preset, single family only, and leaves out anything analysed in the last year, scored or not
+- Quotes the run for free, then starts it only on the exact approved count; every job carries expected_count
+- Watches the visual_distress activity: scored, no Street View, not a house
+- Reads the scores back from search rows and the full result (nine parts, photo checks, photo date, Street View link) for the top ones
+- Writes a ranked workbook; presets filter the score directly, and the D4D call list builds its cohort from it (--source api)
+
+**Human checkpoint.**
+
+- --commit and --approve with the count the quote showed; --max-usd when the quote is above $0
+
+**Outputs.** visual_distress_score on every scored record, Ranked CSV and workbook with photo dates and Street View links
+
+**Touches.** DataSift API, DataSift Visual Distress model
+
+> **The trap this exists to avoid.** Every record a run takes is charged, including the ones with no Street View and the ones that are not a house, so the default is single family and nothing analysed in the last year is sent again. The analysis date is a filter only (it is on neither the record nor the search row), and the full result route answers only for runs made after it shipped: a 404 means no full result, never a clean house.
+
+#### Doors Per Deal Ladder Pull
+
+`src/knox_blount_top15k.py, src/franklin_top30k.py` &middot; phase 1 &middot; retired
+
+RETIRED 2026-11-24. Walked a county's market share ladder rung by rung and pulled the top N records into one account: the October Knox and Blount and September Franklin one-off pulls.
+
+**Trigger.** python src/knox_blount_top15k.py or python src/franklin_top30k.py
+
+**Does.**
+
+- Reads the County List Playbook ladder in its own work order
+- Each rung counts only the records the rungs above did not already reach
+- Re-sizes every rung under the buy box and dedupes
+- Stops at the target count and pulls by id
+
+**Human checkpoint.**
+
+- Picks the account and the target count
+
+**Outputs.** Records in the account, Calling agency export
+
+**Touches.** County List Playbook, SiftMap, DataSift API
+
+> **The trap this exists to avoid.** Retired because it ran on the team's own accounts and the properties index only. Agency Test Pools (ai_pools.py --rank ladder) walks the same ladder on any account's own key. Kept for its lesson: the read-back probe must be a record NEW to the account, since an existing one reads as saved before the async job attaches the list.
+
+#### Agency Test Pools
+
+`src/ai_pools.py, src/pull_by_ids.py, src/agency_call_list.py, src/agency_rules.py` &middot; phase 1 &middot; live
+
+Builds ranked, buy-boxed, non-overlapping record pools from SiftMap's search on the account's own key and hands a calling agency one row per owner.
+
+**Trigger.** python src/ai_pools.py --county "<County, ST>" --pool investor:<count> [--pool realtor:<count>], then pull_by_ids.py and agency_call_list.py
+
+**Does.**
+
+- Ranks by the investor or realtor AI score one point at a time, or by the county's Doors per Deal ladder
+- Buy box: single family, the value band, not listed, no sale since a date, no company owner
+- Two pools never share a house: each goes where it ranks higher
+- pull_by_ids.py prices the pull on DataSift's published quote, then pulls it in by id
+- agency_call_list.py builds one row per owner with only the numbers the CRM has not ruled out
+
+**Human checkpoint.**
+
+- Picks the market, the pool size and the account
+
+**Outputs.** Pools in the account, Calling agency call list
+
+**Touches.** SiftMap search, DataSift Open API key
+
+> **The trap this exists to avoid.** Search rows carry no AI score, so each score point is its own filter, proven by count; and the scores are a per-county add-on, so a county the account cannot see is said so at the start instead of reading as an empty market. No Trestle and no do-not-call scrub on purpose: the agency scrubs the registry and litigators itself.
+
+#### Buildable Lot Finder
+
+`src/vacant_land.py, src/agents/workflows/buildable_lots.py` &middot; phase 2 &middot; live
+
+Finds every vacant lot of 0.20 to 2.00 acres in a county, screens out what cannot carry a house, prices an offer band and writes the mail plan.
+
+**Trigger.** Ask Atlas in Slack (buildable_lots), or python src/vacant_land.py --phase all
+
+**Does.**
+
+- County GIS is the truth for the parcel, SiftMap for the land rows and distress
+- Screens built-on, landlocked, floodplain, slivers, steep and non-residential lots
+- Reads slope and low spots from USGS 3DEP lidar
+- Owners come from the account's own records, never a SiftMap detail pull
+- Prices off real lot sales in the same township and size band
+- Runs in the background on the box and posts the files to the thread
+
+**Human checkpoint.**
+
+- The pull into the account goes through list_pull: quoted first, pulled only on an approved count on a live box
+
+**Outputs.** Buildable lots workbook, Mail list CSV, Pull list CSV
+
+**Touches.** County GIS, SiftMap, USGS 3DEP, DataSift API
+
+> **The trap this exists to avoid.** The county's vacant class lags construction. 2,185 vacant-class sales over 36 months had a median of $590,000 at 7.5 times land value: they were new houses. Built-on is read from the dwelling year, the sale price against land value, and recent permits.
 
 ### Coaching & Performance
 
@@ -1894,15 +2386,17 @@ Activity-log pull and funnel pacing straight from the account.
 - Pulls the activity log with its own JWT
 - Three distinct rates, lead counting including new_lead statuses
 - Funnel pacing from dials to correct to leads to appointments to contracts
+- Credits every new lead to a source: a caller, texts, a call-in, the autopilot or DataSift automation
+- Writes the KPI Google Sheet three times a weekday: scoreboard, texts, goals with pace
 - Outputs markdown, CSV, Excel, or Slack
 
 **Human checkpoint.**
 
 - Benchmarks are baselines to tune per operation, not targets
 
-**Outputs.** KPI report, Slack digest
+**Outputs.** KPI report, KPI Google Sheet, Slack digest
 
-**Touches.** DataSift API, Slack
+**Touches.** DataSift API, Google Sheets, Slack
 
 > **The trap this exists to avoid.** Benchmarks ship as tune-per-operation baselines. Publishing someone else's conversion rate as a target is how you get a team optimizing for a number that never applied to them.
 
@@ -1941,7 +2435,7 @@ Turns a narrated screen recording or transcript into an SOP, a playbook, or a Sc
 
 #### SOI Pipeline (division lead)
 
-`src/soi_intake.py` &middot; phase 2 &middot; live
+`src/soi_intake.py` &middot; phase 2 &middot; retired
 
 Turns name-and-email-only contact exports into confirmed metro homeowners ranked by Realtor AI score.
 
@@ -1966,7 +2460,7 @@ Turns name-and-email-only contact exports into confirmed metro homeowners ranked
 
 #### Contact Intake
 
-`src/soi_intake.py` &middot; phase 2 &middot; live
+`src/soi_intake.py` &middot; phase 2 &middot; retired
 
 Normalizes and dedupes the raw social exports.
 
@@ -1988,7 +2482,7 @@ Normalizes and dedupes the raw social exports.
 
 #### County Owner Pull
 
-`src/soi_county_pull.py, src/soi_owner_db.py` &middot; phase 2 &middot; live
+`src/soi_county_pull.py, src/soi_owner_db.py` &middot; phase 2 &middot; retired
 
 Pulls the owner rolls for the whole metro, free.
 
@@ -2011,7 +2505,7 @@ Pulls the owner rolls for the whole metro, free.
 
 #### Owner Name Join
 
-`src/soi_owner_match.py` &middot; phase 2 &middot; live
+`src/soi_owner_match.py` &middot; phase 2 &middot; retired
 
 Matches roster people to deeds.
 
@@ -2036,7 +2530,7 @@ Matches roster people to deeds.
 
 #### Enformion Resolver
 
-`src/soi_enformion.py` &middot; phase 2 &middot; live
+`src/soi_enformion.py` &middot; phase 2 &middot; retired
 
 Pays to resolve only the roster misses.
 
@@ -2060,7 +2554,7 @@ Pays to resolve only the roster misses.
 
 #### Realtor Score Enrichment
 
-`src/soi_enrich.py` &middot; phase 2 &middot; live
+`src/soi_enrich.py` &middot; phase 2 &middot; retired
 
 Attaches the Realtor AI score to each confirmed homeowner.
 
@@ -2099,6 +2593,8 @@ Attaches the Realtor AI score to each confirmed homeowner.
 - Smarty
 - Redfin
 - BLS / Census / FBI
+- opensearch properties index (MCP, read-only)
+- USGS 3DEP lidar
 
 **Identity & Contact**
 
@@ -2115,6 +2611,7 @@ Attaches the Realtor AI score to each confirmed homeowner.
 - Slack
 - Dropbox
 - Google Drive
+- Smarter Contact
 
 **Runtime & Access**
 

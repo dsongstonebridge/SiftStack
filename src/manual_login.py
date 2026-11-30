@@ -32,7 +32,7 @@ async def main():
             print("Existing session still valid - cookies refreshed. Done.")
             return
         await page.goto(DATASIFT_LOGIN_URL, wait_until="domcontentloaded")
-        print("\n>>> A browser window is open. Log into DataSift (ty+2@dataflik.com).")
+        print("\n>>> A browser window is open. Log into DataSift (you@example.com).")
         print(">>> Complete any verification. Waiting up to 5 minutes...\n", flush=True)
         for _ in range(150):  # 150 x 2s = 5 min
             if logged_in(page.url):

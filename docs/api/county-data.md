@@ -49,10 +49,10 @@ Worth trying first on any portal that returns 403 to code and 200 to a browser.
 
 ### 3. The house number comes last
 
-TPAD prints addresses as `"LAKESHORE DR  5705"`.
+TPAD prints addresses as `"EXAMPLE DR  5705"`.
 
 That fails validation and fails address standardization, so it looks like bad
-data rather than a formatting convention. Normalize to `5705 Lakeshore Dr`
+data rather than a formatting convention. Normalize to `5705 Example Dr`
 before anything downstream sees it.
 
 ### 4. The stale path with the fresh file

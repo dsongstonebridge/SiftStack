@@ -68,7 +68,7 @@ _STREET_SUFFIXES = {
 
 def _address_keyword(addr: str) -> str:
     """Derive a distinctive search keyword from an address: house number + street
-    name with the suffix dropped (e.g. '4200 Fulton Dr' -> '4200 Fulton')."""
+    name with the suffix dropped (e.g. '4200 Example Dr' -> '4200 Example')."""
     toks = (addr or "").strip().split()
     if toks and toks[-1].lower().strip(".") in _STREET_SUFFIXES:
         toks = toks[:-1]

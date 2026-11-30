@@ -14,8 +14,8 @@ Who survives into the file, by situation (see obituary_campaign.py):
   unresolved         nothing
   entity_owner       nothing, a trust cannot be mailed
 
-Associates (neighbours) are never mailed. Research drops, like Betty Burchell's
-third son who does not appear in her obituary, are honoured here too.
+Associates (neighbours) are never mailed. Research drops, like a third son who
+does not appear in his mother's obituary, are honoured here too.
 
 Usage:
   python src/obituary_mail_export.py
@@ -111,7 +111,7 @@ def main():
                 src = subjects.get(inp)
             else:
                 src = ss_index.get((inp, key(*(p["name"].split(" ", 1) + [""])[:2])))
-                if src is None:  # names like "MARY ANN SHULTZ" split differently
+                if src is None:  # names like "MARY ANN DEMPSEY" split differently
                     parts = p["name"].split()
                     if len(parts) >= 2:
                         src = ss_index.get((inp, key(parts[0], parts[-1])))

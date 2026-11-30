@@ -57,13 +57,14 @@ class TestDebtBuyersAndOtherFilers:
 
 
 class TestWordBoundaries:
-    """Substring matching put private individuals on the landlord list."""
+    """Substring matching put private individuals on the landlord list.
+    The names below are fictional; the trap (a hint word inside a name) is real."""
 
     @pytest.mark.parametrize("name", [
-        "MADAYCHIK COURTNEY",     # COURT inside COURTNEY
-        "CLINE COURTNEY",
-        "ISON COURTNEY",
-        "POINTER ROBERT J",       # POINTE inside POINTER
+        "HALBROOK COURTNEY",      # COURT inside COURTNEY
+        "PRATER COURTNEY",
+        "DUNNING COURTNEY",
+        "POINTER WALLACE J",      # POINTE inside POINTER
     ])
     def test_surnames_containing_a_hint_are_not_landlords(self, name):
         assert not looks_like_landlord(name)
@@ -80,4 +81,4 @@ class TestEdges:
         assert not looks_like_landlord(None)
 
     def test_plain_person_name(self):
-        assert not looks_like_landlord("LIVESAY RYAN MICHAEL")
+        assert not looks_like_landlord("MCCROSKEY DEAN MICHAEL")

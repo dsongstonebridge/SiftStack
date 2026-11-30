@@ -1,4 +1,4 @@
-"""Incremental Priority 1 / Priority 2 tag stamping for ty+2 (Doors per Deal).
+"""Incremental Priority 1 / Priority 2 tag stamping for prod-account (Doors per Deal).
 
 Generalizes restore_priority1.py (kept as the 2026-08-11 incident record) to BOTH
 tiers, on the no-expiry Api-Key path (no JWT, no impersonation). Signal table copied

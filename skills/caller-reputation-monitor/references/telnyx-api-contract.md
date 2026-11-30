@@ -85,7 +85,7 @@ Enterprise-scoped. One-time setup, then a cheap daily read.
 
 ### Daily read (telnyx_reputation.py)
 - Free cached sweep: `GET /v2/enterprises/{id}/reputation/numbers?page[size]=250` (paginate).
-- Single cached read: `GET /v2/enterprises/{id}/reputation/numbers/%2B18653241736`
+- Single cached read: `GET /v2/enterprises/{id}/reputation/numbers/%2B18655550100`
   (URL-encode leading `+` as `%2B`).
 - Fresh (BILLABLE): `GET .../numbers/%2B1...?fresh=true` OR batch
   `POST .../numbers/refresh` {phone_numbers[] up to 100} -> per-item success/error.

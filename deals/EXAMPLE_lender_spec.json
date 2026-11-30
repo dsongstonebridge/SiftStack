@@ -117,7 +117,7 @@
     "point": 225000,
     "lo": 209000,
     "hi": 280000,
-    "basis": "Five closed sales of renovated three bed, one bath houses between 900 and 1,008 square feet, all inside the same pocket, all within seven tenths of a mile, all closed in the last twelve months. The $225,000 working figure is the median of that set, not the average and not the top. Our own rule caps a house at the median of its bedroom band, so the $280,000 sale at 3229 Wilson isn't allowed to pull the number up and neither is the extra square footage. Every calculation in this workbook runs on $225,000, and every stress test runs on $209,000, the bottom of the band."
+    "basis": "Five closed sales of renovated three bed, one bath houses between 900 and 1,008 square feet, all inside the same pocket, all within seven tenths of a mile, all closed in the last twelve months. The $225,000 working figure is the median of that set, not the average and not the top. Our own rule caps a house at the median of its bedroom band, so the $280,000 sale at 3229 Example Ave isn't allowed to pull the number up and neither is the extra square footage. Every calculation in this workbook runs on $225,000, and every stress test runs on $209,000, the bottom of the band."
   },
   "as_is": {
     "point": 137000,

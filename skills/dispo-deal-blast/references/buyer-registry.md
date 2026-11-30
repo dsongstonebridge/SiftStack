@@ -30,8 +30,8 @@ which basis it used rather than hiding the widen.
 ## Dedupe by mailing address, with a suite guard
 
 Clustering on the mailing address catches what name matching misses:
-`DEVELOPERS TEAM 1 LLC` vs `DEVELOPERS TEAM I LLC` (digit versus letter), and
-`GDP PROPERTIES LLC` vs `GDP PROPERTIES LLC PRO SOURCE HOME BUYERS`.
+`SAMPLE BUILDERS 1 LLC` vs `SAMPLE BUILDERS I LLC` (digit versus letter), and
+`SAMPLE RIDGE PROPERTIES LLC` vs `SAMPLE RIDGE PROPERTIES LLC DEMO HOME BUYERS`.
 
 Unguarded it over-merges. One suite address hosted two unrelated companies
 sharing an agent. So an address carrying `STE|SUITE|UNIT|APT|BLDG|FL|PMB|RM`
@@ -65,10 +65,10 @@ Three cautions, all measured:
 
 ## Names are dirty in specific, fixable ways
 
-- **County records write LAST FIRST.** "Haddad Amer Michael" is Amer Michael
-  Haddad. When the person came from an entity there is a free oracle: whichever
+- **County records write LAST FIRST.** "Nassar Karim Joseph" is Karim Joseph
+  Nassar. When the person came from an entity there is a free oracle: whichever
   token also appears in the company name is the surname.
-- **A legal-status token is not a surname.** "Morales Family Trust" resolving to
+- **A legal-status token is not a surname.** "Delgado Family Trust" resolving to
   last name "Tr" is wrong.
 - **A bare initial is not a first name**, and a single surname is not a person.
 - **Placeholders sneak through.** One source returned the literal string

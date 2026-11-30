@@ -13,8 +13,8 @@ It runs only the production automated path:
 
 Usage (from project root):
     python src/run_return_mailer_skiptrace.py \
-        --name "Randall Robinson" \
-        --address "9128 Woodpark Ln" --city Knoxville --state TN --zip 37923 \
+        --name "Wilbur Hensley" \
+        --address "9128 Example Park Ln" --city Knoxville --state TN --zip 37923 \
         --source "USPS return mailer NIXIE 372 CE — attempted, not known"
 """
 

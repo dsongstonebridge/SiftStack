@@ -6,7 +6,7 @@ payload key means (any_lists holds list uuids, updated_to under a column
 condition holds a column uuid), then a SNIFFER over whatever is left that
 replaces any remaining uuid-shaped string with the $ref its source index
 knows, or marks it $unresolved. The sniffer is why a field name the hint
-table has never seen cannot smuggle a ty+2 uuid into the blueprint.
+table has never seen cannot smuggle a prod-account uuid into the blueprint.
 
 The one thing the sniffer must not do is treat a uuid-LOOKING non-uuid as a
 uuid: create-task payloads carry a "uuid" key whose value is a client
@@ -217,6 +217,12 @@ def sequence_to_refs(seq: dict, idx: SourceIndex, log, keep_titles: dict | None 
                 pl.pop("end_of_day")
                 log.add("sequences", "translated", title,
                         "create-task-by-preset: dropped absolute end_of_day")
+        if kind == "send-webhook" and pl.get("webhook_url"):
+            # The receiver's URL carries its secret in the path, and a webhook is made in the app for each
+            # account anyway: the blueprint keeps the action's name, never the address (2026-11-23).
+            pl.pop("webhook_url")
+            log.add("sequences", "translated", title,
+                    "send-webhook: dropped the webhook URL (it carries the receiver's secret)")
         if kind == "remove" and keep_titles:
             for key in ("lists", "tags"):
                 if key in pl and isinstance(pl[key], list):
@@ -314,7 +320,7 @@ class Registry:
     def column_uuid(self, board: str, title: str) -> str | None:
         """Exact first, then case/whitespace-insensitive: the column create
         route enforces uniqueness that way (verified live: "Send Back to Lead
-        Management" collided with ty+1's own spelling of it)."""
+        Management" collided with staging-account's own spelling of it)."""
         u = self.columns.get((board, title))
         if u:
             return u
@@ -353,7 +359,7 @@ class Registry:
 
         Lists: the server rejects a create whose title differs only by case
         or surrounding whitespace ("Arrests " vs "Arrests"), so those match.
-        Tags: ty+2 legitimately holds both "Foreclosure" and "foreclosure",
+        Tags: prod-account legitimately holds both "Foreclosure" and "foreclosure",
         so only whitespace is forgiven and case stays significant.
         """
         pool = self.lists if kind == "list" else self.tags

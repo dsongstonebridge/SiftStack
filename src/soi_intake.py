@@ -5,7 +5,7 @@ Stage 1 of the SOI pipeline (Columbus OH beta):
     -> property enrich (SiftMap) -> SOI priority score -> deliverable.
 
 Input formats (as exported):
-    LinkedIn: First Name, Last Name, Email   (last name often carries credentials: "Weatherford, CRS")
+    LinkedIn: First Name, Last Name, Email   (last name often carries credentials: "Ellsworth, CRS")
     Facebook: Name, Email                    (single name field, middle token often a maiden name)
 
 Output: output/soi_contacts_normalized.csv + .json
@@ -32,7 +32,7 @@ PERSONAL_DOMAINS = {
 # Suffixes that are part of the person's name, kept for owner-record matching.
 NAME_SUFFIXES = {"jr", "sr", "ii", "iii", "iv", "v"}
 
-# Credential / title tokens stripped from LinkedIn last-name fields ("Weatherford, CRS").
+# Credential / title tokens stripped from LinkedIn last-name fields ("Ellsworth, CRS").
 CREDENTIAL_TOKENS = {
     "crs", "jd", "mba", "ms", "msc", "phd", "cpa", "cfp", "cfa", "gri", "abr",
     "sres", "nrba", "broker", "realtor", "ceo", "cmo", "coo", "president",
@@ -72,7 +72,7 @@ def classify_domain(email):
 
 
 def parse_linkedin_name(first_raw, last_raw):
-    """LinkedIn last-name fields carry credentials: 'Weatherford, CRS', 'Crum III, JD, MBA / CEO'."""
+    """LinkedIn last-name fields carry credentials: 'Ellsworth, CRS', 'Stamper III, JD, MBA / CEO'."""
     last_part = re.split(r"[,/]", last_raw or "")[0].strip()
     tokens = last_part.split()
     suffix = ""

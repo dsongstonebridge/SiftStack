@@ -11,7 +11,7 @@ Usage:
 
 Optional boundary filters:
   --bbox "lat_min,lat_max,lon_min,lon_max"
-  --streets "old state|nash rd|seahorn"        (regex, case-insensitive)
+  --streets "example st|sample rd|demo ln"      (regex, case-insensitive)
 """
 
 from __future__ import annotations

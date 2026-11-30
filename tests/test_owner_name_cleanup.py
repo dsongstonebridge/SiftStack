@@ -36,8 +36,8 @@ class TestTrailingStatusWords:
         assert _clean_name(raw) == expected
 
     def test_real_names_survive(self):
-        assert _clean_name("ERIC LEE SHARP") == "Eric Lee Sharp"
-        assert _clean_name("Doris O. Young") == "Doris O. Young"
+        assert _clean_name("WENDELL LEE HARLOW") == "Wendell Lee Harlow"
+        assert _clean_name("Lorene O. Baskin") == "Lorene O. Baskin"
 
     def test_never_strips_the_only_token(self):
         assert _clean_name("Deceased") == "Deceased"

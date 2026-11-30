@@ -91,7 +91,7 @@ the search name and the assessor's owner field, ignoring order and noise words:
 3. "LAST FIRST" format (how most county APIs store names)
 4. "LAST FIRST MIDDLE" format
 5. "FIRST LAST" only (drop middle name)
-6. Maiden name variant for 4+ part names (e.g., "LULA ELIZABETH MASSIE JONES" try "MASSIE LULA")
+6. Maiden name variant for 4+ part names (e.g., "NETTIE ELIZABETH PRUITT JONES" try "PRUITT NETTIE")
 
 ### Tier 2: Executor Family Search (Secondary)
 
@@ -194,7 +194,7 @@ system. These are ALWAYS separate systems — never assume one site has both.
 **Search strategy:**
 1. Try the decedent's full name: "Last, First Middle" and "Last, First"
 2. If too many results, add middle initial
-3. If no results, try maiden name if known (e.g., "Tomlinson" for "Tomlinson Howell")
+3. If no results, try maiden name if known (e.g., "Langley" for "Langley Odom")
 4. Try name variants: with/without suffix, middle name vs initial, hyphenated vs not
 5. Record ALL parcels returned — decedents often own multiple properties
 
@@ -262,7 +262,7 @@ site and search.
 
 **Search strategy:**
 1. Navigate to the recorder/clerk's online search portal
-2. Search by the decedent's last name: "Howell, Irene" or "Weber, Virginia"
+2. Search by the decedent's last name: "Odom, Hazel" or "Kessler, Opal"
 3. Look for documents where the decedent is the **GRANTEE** (they received the property)
    — these are the properties they owned
 4. Also check where they are the **GRANTOR** — if there's a deed transferring property
@@ -530,10 +530,10 @@ Case Number, Decedent Name, Property Address, City, State, Zip, Parcel ID, Asses
   "KGIS returned 503 — found via deed records instead")
 
 **Address Formatting Rules:**
-- Capitalize first letter of each word (123 Main St, not 123 MAIN ST or 123 main st)
+- Capitalize first letter of each word (123 Example St, not 123 EXAMPLE ST or 123 example st)
 - Use standard USPS abbreviations: St, Ave, Blvd, Dr, Ln, Ct, Cir, Pl, Rd, Way, Ter
 - No periods in abbreviations (St not St.)
-- Include unit/apt numbers where applicable (123 Main St Apt 4B)
+- Include unit/apt numbers where applicable (123 Example St Apt 4B)
 - No trailing commas or extra whitespace
 - For farm/rural parcels without a street address, use the legal description or parcel
   location (e.g., "Section 9, Township 20N, Range 9E" or just note "Rural parcel - no

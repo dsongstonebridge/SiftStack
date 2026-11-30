@@ -27,7 +27,7 @@ highlighted fields filled from the deal spec. Rules taken from their notes:
     closing letter render one block per member.
 
 Usage:
-    python src/lender_docs.py --spec deals/158_old_state_lender.json
+    python src/lender_docs.py --spec deals/158_example_state_lender.json
 """
 
 from __future__ import annotations

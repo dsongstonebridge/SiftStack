@@ -1,4 +1,4 @@
-"""Apply Trestle dial-tier tags to phones in ty+2 via the 'Tagging phones by phone
+"""Apply Trestle dial-tier tags to phones in prod-account via the 'Tagging phones by phone
 numbers' update wizard, from a Phone Number / Phone Tags CSV.
 
   python src/run_phone_tag_upload.py                 # dry (stop at Review, screenshots)

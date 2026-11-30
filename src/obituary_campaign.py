@@ -283,7 +283,7 @@ def build_book(people, houses, out: Path, today):
 
     ws = wb.active
     ws.title = "1 Summary"
-    _title(ws, "Obituary mail campaign", f"ty+2, top 60 obituary opportunities, {today}")
+    _title(ws, "Obituary mail campaign", f"prod-account, top 60 obituary opportunities, {today}")
     _w(ws, [40, 92])
     _kv(ws, 4, [
         ["The number", ""],

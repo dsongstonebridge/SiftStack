@@ -4,11 +4,11 @@ Ground truth from an actual investor rehab in Dayton, OH (Tier 2 market, ~0.82x 
 **This is the single most important reference file.** When estimates diverge from these patterns, default to these real-world benchmarks.
 
 ## The Property
-- **Address**: 5532 Joyce Ann Dr, Dayton, OH 45415
+- **Address**: 5532 Example Ann Dr, Dayton, OH 45415
 - **Type**: 3 bed / 2 bath, 1,892 SF, 1961 brick ranch
 - **ARV**: $265,000
 - **Purchase Price**: $155,000
-- **Contractor**: WB Bailey Contracting Services (Columbus, OH)
+- **Contractor**: Sample Contracting Services (Columbus, OH)
 - **Actual SOW Total**: $55,217.85
 - **Actual $/SF**: $29.19/SF
 - **Cheat Sheet Estimate (pre-contingency)**: $46,720
@@ -63,32 +63,32 @@ The v3 skill estimated $62,086 pre-contingency ($68,295 with 10% contingency). T
 4. Window counting: count from photos, expect 60-80% replacement not 100%
 5. Small items pass: $400-700 in commonly missed items (caulk, registers, underlayment, etc.)
 
-### V4 Test Run: AI Estimate vs Aaron's Manual Deal Analyzer
+### V4 Test Run: AI Estimate vs Owen's Manual Deal Analyzer
 
-The v4 skill was tested against Aaron's manual "Repair Cheat Sheet" (the company's real-world scoping tool). The AI estimated $55,379 pre-contingency + 10% = $60,917. Aaron's manual cheat sheet estimated $46,720 pre-contingency + 20% = $56,064.
+The v4 skill was tested against Owen's manual "Repair Cheat Sheet" (the company's real-world scoping tool). The AI estimated $55,379 pre-contingency + 10% = $60,917. Owen's manual cheat sheet estimated $46,720 pre-contingency + 20% = $56,064.
 
 **Net difference: AI was $4,853 higher than the manual estimate (after contingency).**
 
-However, the delta is misleading because the AI and Aaron scoped different items — the AI over-included some things and missed others entirely:
+However, the delta is misleading because the AI and Owen scoped different items — the AI over-included some things and missed others entirely:
 
-| Category | AI Est | Aaron Manual | Delta | Root Cause |
+| Category | AI Est | Owen Manual | Delta | Root Cause |
 |----------|--------|-------------|-------|------------|
-| Roof | $8,550 | $0 | **+$8,550** | AI included full roof replacement speculatively; Aaron did NOT (needs inspection first) |
-| Demo + Dumpsters | $4,560 | $1,000 | **+$3,560** | AI assumed full demo + 2 dumpsters; Aaron only scoped cleanup — this is a standard flip, not a gut |
-| Windows | $6,600 (12) | $4,400 (8) | **+$2,200** | AI counted 12, Aaron counted 8 from the same photos — Aaron knows the property better |
-| Drywall | $1,820 | $500 | **+$1,320** | AI over-scoped drywall; Aaron only scoped patches needed |
+| Roof | $8,550 | $0 | **+$8,550** | AI included full roof replacement speculatively; Owen did NOT (needs inspection first) |
+| Demo + Dumpsters | $4,560 | $1,000 | **+$3,560** | AI assumed full demo + 2 dumpsters; Owen only scoped cleanup — this is a standard flip, not a gut |
+| Windows | $6,600 (12) | $4,400 (8) | **+$2,200** | AI counted 12, Owen counted 8 from the same photos — Owen knows the property better |
+| Drywall | $1,820 | $500 | **+$1,320** | AI over-scoped drywall; Owen only scoped patches needed |
 | Kitchen | $8,061 | ~$6,700 | **+$1,361** | AI had more detailed breakdown but slightly higher total |
 | Appliances | $0 | $2,950 | **-$2,950** | AI MISSED appliances entirely — SS package always needed for flips |
-| AC Unit | $0 | $2,800 | **-$2,800** | AI excluded AC (HVAC 2 yrs old) but Aaron included AC replacement separately |
+| AC Unit | $0 | $2,800 | **-$2,800** | AI excluded AC (HVAC 2 yrs old) but Owen included AC replacement separately |
 | Siding/Exterior | $2,775 | $1,500 | **+$1,275** | AI included more exterior items |
-| Contingency | 10% ($5,538) | 20% ($9,344) | **-$3,806** | Aaron uses 20% as standard for pre-1970 properties |
+| Contingency | 10% ($5,538) | 20% ($9,344) | **-$3,806** | Owen uses 20% as standard for pre-1970 properties |
 
 **Key learnings for v5**:
 1. **NEVER include roof in base estimate** unless actively failing — it's the #1 inflator. Note it as a separate "if needed" budget item.
 2. **ALWAYS include appliances** — this was the biggest miss. Every flip needs an appliance package when comps show updated kitchens.
 3. **Demo scoping must match the actual work** — a standard cosmetic flip is NOT a gut job. Most flips need cleanup + targeted demo, not "full house demo + 2 dumpsters."
 4. **Window counts must be conservative** — when photo evidence is ambiguous, use the LOWER count and note uncertainty. Over-counting windows at $550/ea is an expensive mistake.
-5. **Default contingency should be 15-20% for pre-1970 properties** — the 10% default was too low. Aaron's 20% is a better real-world buffer.
+5. **Default contingency should be 15-20% for pre-1970 properties** — the 10% default was too low. Owen's 20% is a better real-world buffer.
 6. **AC can be separate from furnace** — even when the furnace/HVAC is newer, the AC unit may need replacement. Budget $2,800 when the AC unit age is unknown or >15 years.
 
 **Fixes applied in v5**:
@@ -99,11 +99,11 @@ However, the delta is misleading because the AI and Aaron scoped different items
 5. Contingency defaults updated: 15-20% for pre-1970, 10% only for post-1990 in good condition
 6. AC scoping: include when >15 years old, separate from furnace assessment
 
-**V5 result (simulated): ~$59,423 with 20% contingency = 6.0% over Aaron's $56,064. Still outside the 5% target.**
+**V5 result (simulated): ~$59,423 with 20% contingency = 6.0% over Owen's $56,064. Still outside the 5% target.**
 
 ### V6 Fix: Cheat Sheet Alignment
 
-Root cause of remaining 6% gap: the AI was pricing using **contractor SOW methodology** (detailed per-unit prices from WB Bailey), while Aaron prices using the **Repair Cheat Sheet methodology** (lump-sum categories, standard template prices). These are different estimating approaches that produce different numbers. The cheat sheet is the company's estimating standard — the AI must match it.
+Root cause of remaining 6% gap: the AI was pricing using **contractor SOW methodology** (detailed per-unit prices from Sample Contracting), while Owen prices using the **Repair Cheat Sheet methodology** (lump-sum categories, standard template prices). These are different estimating approaches that produce different numbers. The cheat sheet is the company's estimating standard — the AI must match it.
 
 **V5 → V6 changes:**
 
@@ -123,13 +123,13 @@ Root cause of remaining 6% gap: the AI was pricing using **contractor SOW method
 
 **V6 simulated result on test property:**
 - V6 subtotal: ~$46,533
-- Aaron's subtotal: $46,720
+- Owen's subtotal: $46,720
 - **Pre-contingency delta: -$187 (-0.4%)**
 - V6 with 20% contingency: ~$55,840
-- Aaron with 20% contingency: $56,064
+- Owen with 20% contingency: $56,064
 - **Grand total delta: -$224 (-0.4%)**
 
-**This is within 0.4% of Aaron's estimate — well under the 5% target.**
+**This is within 0.4% of Owen's estimate — well under the 5% target.**
 
 **Key principle established in v6:** The Repair Cheat Sheet defines the estimating methodology. The contractor SOW provides verification that prices are realistic. When these conflict, the cheat sheet wins because it represents how the team actually budgets deals.
 
@@ -432,7 +432,7 @@ Total Hold Time = Rehab Duration + Marketing/Sale Period + Closing Period (1 mon
 - **If no DOM data**: Default 1.5 months (Tier 2), 1 month (hot markets), 2 months (slow markets)
 - **Always add 1 month for closing** (buyer financing, inspections, appraisal, title work)
 
-**Joyce Ann Dr benchmark**: Full cosmetic rehab (2 months) + ~30 DOM (1 month marketing) + 1 month closing = 4 months total. This matches the control deal analyzer.
+**Example Ann Dr benchmark**: Full cosmetic rehab (2 months) + ~30 DOM (1 month marketing) + 1 month closing = 4 months total. This matches the control deal analyzer.
 
 ### Holding Cost Breakdown (Monthly)
 | Item | Monthly | How to Find |

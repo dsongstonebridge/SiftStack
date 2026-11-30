@@ -30,21 +30,21 @@ class TestVacantLandFilter:
 
     def test_foreclosure_without_house_number_still_removed(self):
         """The filter must keep doing its real job on types that carry an address."""
-        out = _filter_vacant_land([_n("foreclosure", "0 Andersonville Pike")])
+        out = _filter_vacant_land([_n("foreclosure", "0 Example Pike")])
         assert out == []
 
     def test_foreclosure_with_no_address_removed(self):
         assert _filter_vacant_land([_n("foreclosure", "")]) == []
 
     def test_foreclosure_with_house_number_kept(self):
-        out = _filter_vacant_land([_n("foreclosure", "158 Old State Rd")])
+        out = _filter_vacant_land([_n("foreclosure", "158 Old Example Rd")])
         assert len(out) == 1
 
     def test_mixed_run_keeps_probate_and_drops_vacant_foreclosure(self):
         """The exact shape of a scheduled Knox+Blount run."""
         batch = [
-            _n("foreclosure", "158 Old State Rd"),
-            _n("foreclosure", "0 Andersonville Pike"),
+            _n("foreclosure", "158 Old Example Rd"),
+            _n("foreclosure", "0 Example Pike"),
             _n("probate"),
             _n("probate"),
         ]
@@ -57,11 +57,11 @@ class TestVacantLandFilter:
 
     def test_probate_resolved_to_vacant_land_is_dropped(self):
         """The exemption covers "not looked up yet", not "exempt forever".
-        A probate lookup that resolves to "0 Minnis Ave" found a real vacant
+        A probate lookup that resolves to "0 Sample Ave" found a real vacant
         lot; seven of those reached DataSift before this was distinguished."""
-        assert _filter_vacant_land([_n("probate", "0 Minnis Ave")]) == []
-        assert _filter_vacant_land([_n("probate", "0000 Shipe Rd")]) == []
+        assert _filter_vacant_land([_n("probate", "0 Sample Ave")]) == []
+        assert _filter_vacant_land([_n("probate", "0000 Example Rd")]) == []
 
     def test_probate_with_a_real_address_still_kept(self):
-        out = _filter_vacant_land([_n("probate", "9406 Island Creek Ln")])
+        out = _filter_vacant_land([_n("probate", "9406 Sample Creek Ln")])
         assert len(out) == 1

@@ -9,7 +9,7 @@ TWO BUGS PRODUCED THIS, and the second one was mine.
 2. The first repair attempt posted `owner: {first_name, last_name}` with NO
    owner address. DataSift then linked the property to an EXISTING owner entity
    rather than the intended person, and it picked the wrong one: 17 of 35
-   records ended up owned by someone from an unrelated record ("Deborah Estep"
+   records ended up owned by someone from an unrelated record ("Deborah Kinnaird"
    landed on seven different properties). Including the owner's mailing address
    makes the write bind to the right person. Verified live.
 

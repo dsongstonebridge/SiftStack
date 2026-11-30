@@ -1,4 +1,7 @@
-"""Unit test for notice_parser against real captured notice text.
+"""Unit test for notice_parser against captured notice text.
+
+The page layout is exactly as captured; the parties, the property, the phone and
+the record numbers in it are fictional, since this repo is public.
 
 Run: .venv/Scripts/python.exe tests/test_parser.py
 """
@@ -16,12 +19,12 @@ from notice_parser import (
     _normalize_date,
 )
 
-# ── Real notice text captured from live test (Notice ID 509975) ────────
+# ── Notice page shaped like a live capture (Notice ID 504817) ────────
 
 FULL_PAGE_TEXT = """About Public Notices
 |
 Help
-Welcome, ty@volunteerhomebuyers.com
+Welcome, owner@example.com
 |
 Change password
 |
@@ -51,8 +54,8 @@ Notice Keywords:
 real+estate foreclosure foreclosed foreclose judicial+sale judgment notice+of+sale forfeiture forfeit magistrate+sale
 
 Notice Authentication Number:
-202602222008240194710
-1816537541
+202602222008240187352
+1816529038
 
 Notice URL:
 
@@ -65,7 +68,7 @@ Back
 
 Notice Content
 
-SUCCESSOR TRUSTEE'S NOTICE OF SALE OF REAL ESTATE \xa0 ANTHONY R. STEELE is the Successor Trustee of a Deed of Trust executed on November 4, 2016, by DANIEL H. WILLIAMS, a single person. The deed of trust appears of record in the Register's Office of Knox County, Tennessee, at Instrument 201611180032554. The Successor Trustee will sell the property described below for cash at a foreclosure sale requested by the current holder of the Deed of Trust and underlying indebtedness, Truist Bank, successor by merger to SunTrust Bank. Sale Date and Location: MARCH 6, 2026, at 2:00 p.m. at the Knox County Courthouse, designated as near the Main Assembly Room inside the northernmost entrance from Main Avenue to the City-County Building in Knoxville, Knox County, TN. The terms of sale shall be payment by cashier's check or certified funds immediately upon conclusion of the sale. Third-party internet posting website: foreclosuretennessee.com Property Description: Abbreviated description per TCA 35-5-104(a)(2) is the property described in the Deed of Trust and additionally referenced at Instrument 200004240026535, and commonly known as 5100 Stokely Ln., Knoxville, Knox County, TN 37918. Property Address: 5100 Stokely Ln., Knoxville, Knox County, TN 37918. Tax Map Identification No.: 049GE011 Parties Interested: NONE KNOWN. All sales of Property are "AS IS" and "WHERE IS" without representation or warranty. THE PURPOSE OF THIS COMMUNICATION IS TO COLLECT THE DEBT. This the 6TH day of February, 2026. \xa0 Anthony R. Steele, Successor Trustee \xa0 Winchester, Sellers, Foster & Steele, P.C. P. O. Box 2428 Knoxville, TN 37901 (865) 637-1980 Publication Dates: February 13 and 20, 2026.
+SUCCESSOR TRUSTEE'S NOTICE OF SALE OF REAL ESTATE \xa0 MARTIN R. CALLOWAY is the Successor Trustee of a Deed of Trust executed on November 4, 2016, by GERALD H. WINSLOW, a single person. The deed of trust appears of record in the Register's Office of Knox County, Tennessee, at Instrument 201611180047318. The Successor Trustee will sell the property described below for cash at a foreclosure sale requested by the current holder of the Deed of Trust and underlying indebtedness, Truist Bank, successor by merger to SunTrust Bank. Sale Date and Location: MARCH 6, 2026, at 2:00 p.m. at the Knox County Courthouse, designated as near the Main Assembly Room inside the northernmost entrance from Main Avenue to the City-County Building in Knoxville, Knox County, TN. The terms of sale shall be payment by cashier's check or certified funds immediately upon conclusion of the sale. Third-party internet posting website: foreclosuretennessee.com Property Description: Abbreviated description per TCA 35-5-104(a)(2) is the property described in the Deed of Trust and additionally referenced at Instrument 200004240038712, and commonly known as 5100 Example Ln., Knoxville, Knox County, TN 37918. Property Address: 5100 Example Ln., Knoxville, Knox County, TN 37918. Tax Map Identification No.: 048GE017 Parties Interested: NONE KNOWN. All sales of Property are "AS IS" and "WHERE IS" without representation or warranty. THE PURPOSE OF THIS COMMUNICATION IS TO COLLECT THE DEBT. This the 6TH day of February, 2026. \xa0 Martin R. Calloway, Successor Trustee \xa0 Ashford, Benton, Carlisle & Calloway, P.C. P. O. Box 7316 Knoxville, TN 37901 (865) 555-0142 Publication Dates: February 13 and 20, 2026.
 
 Back
 
@@ -81,8 +84,8 @@ Spanish"""
 def test_extract_notice_content():
     content = _extract_notice_content(FULL_PAGE_TEXT)
     assert content.startswith("SUCCESSOR TRUSTEE"), f"Got: {content[:80]}"
-    assert "DANIEL H. WILLIAMS" in content
-    assert "5100 Stokely Ln" in content
+    assert "GERALD H. WINSLOW" in content
+    assert "5100 Example Ln" in content
     # Should NOT include footer
     assert "If you have any questions" not in content
     assert "Select Language" not in content
@@ -111,7 +114,7 @@ def test_parse_address():
     print(f"  zip:      {notice.zip!r}")
 
     assert "5100" in notice.address, f"Expected 5100 in address, got: {notice.address}"
-    assert "Stokely" in notice.address, f"Expected Stokely in address, got: {notice.address}"
+    assert "Example" in notice.address, f"Expected Example in address, got: {notice.address}"
     assert notice.city == "Knoxville", f"Expected Knoxville, got: {notice.city}"
     assert notice.zip == "37918", f"Expected 37918, got: {notice.zip}"
     print("PASS: _parse_address")
@@ -124,14 +127,14 @@ def test_parse_name_foreclosure():
 
     print(f"  owner_name: {notice.owner_name!r}")
 
-    assert "Daniel" in notice.owner_name, f"Expected Daniel in name, got: {notice.owner_name}"
-    assert "Williams" in notice.owner_name, f"Expected Williams in name, got: {notice.owner_name}"
+    assert "Gerald" in notice.owner_name, f"Expected Gerald in name, got: {notice.owner_name}"
+    assert "Winslow" in notice.owner_name, f"Expected Winslow in name, got: {notice.owner_name}"
     print("PASS: _parse_name (foreclosure)")
 
 
 if __name__ == "__main__":
     print("=" * 60)
-    print("Testing notice_parser against real captured notice text")
+    print("Testing notice_parser against captured notice text (fictional parties)")
     print("=" * 60)
     print()
 

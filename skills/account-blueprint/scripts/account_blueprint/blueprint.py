@@ -5,7 +5,7 @@ source.account_uuid, which exists so apply can refuse to clone an account
 onto itself. Everything else that was a uuid in the source account is a
 {"$ref": kind, "title": ...} the apply side resolves against the TARGET.
 
-The leak scan is part of validation, not a warning: ty+2's sequences carry a
+The leak scan is part of validation, not a warning: prod-account's sequences carry a
 real phone number, a real email and an integration uuid, and the file is
 meant to be handed to strangers.
 """
@@ -22,6 +22,8 @@ UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]
 UUID_ANY = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.I)
 PHONE_RE = re.compile(r"(?<![\w-])\+?1?[\s.-]?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}(?![\w-])")
 EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
+# A webhook receiver's address carries its secret in the path (/hooks/<source>/<secret>/...).
+HOOK_URL_RE = re.compile(r"https?://[^\s\"']*/hooks/[^\s\"']*")
 
 REF_KINDS = ("list", "tag", "status", "board", "column", "user", "task_preset",
              "task_group", "sequence_folder", "custom_field", "self")
@@ -30,7 +32,7 @@ FAMILY_KEYS = ("statuses", "lists", "tags", "custom_field_groups", "custom_field
                "task_groups", "task_presets", "boards", "users", "sequence_folders",
                "sequences", "preset_folders", "siftmap_presets")
 
-# Cohort, import-batch and diagnostic tags. ty+2 carries ~134 of these and not
+# Cohort, import-batch and diagnostic tags. prod-account carries ~134 of these and not
 # one of them belongs in another account. A tag matching any of these can only
 # be exported by being explicitly anchored, which none of them are.
 JUNK_TAG_RE = re.compile(
@@ -120,6 +122,8 @@ def scan_leaks(bp: dict) -> list[str]:
         problems.append("email leaked: %s" % m)
     for m in PHONE_RE.findall(text):
         problems.append("phone-shaped string leaked: %s" % m.strip())
+    for m in HOOK_URL_RE.findall(text):
+        problems.append("webhook URL leaked (it carries the receiver's secret): %s/hooks/..." % m.split("/hooks/")[0])
     return sorted(set(problems))
 
 

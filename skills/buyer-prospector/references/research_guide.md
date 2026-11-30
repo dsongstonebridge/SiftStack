@@ -58,14 +58,14 @@ When the Secretary of State website is down, returning errors, or simply not sho
 
 **Example:**
 ```
-Input: GDP PROPERTIES LLC (TN)
+Input: SAMPLE RIDGE PROPERTIES LLC (TN)
 
 Tennessee SOS Search:
-- Entity Name: GDP PROPERTIES LLC
+- Entity Name: SAMPLE RIDGE PROPERTIES LLC
 - Status: Active
 - Formation Date: 01/15/2019
 - Registered Agent: JOHN DOE
-- Principal Address: 11002 Kingston Pike Ste 203, Farragut, TN 37934
+- Principal Address: 11002 Example Pike Ste 203, Farragut, TN 37934
 
 Result:
 DecisionMaker_Name: John Doe
@@ -135,16 +135,16 @@ Many trust names reveal the trustee or grantor:
 
 **Example:**
 ```
-Input: BENNETT REVOCABLE LIVING TRUST
+Input: HARLAN REVOCABLE LIVING TRUST
 
 Analysis: "Revocable Living Trust" indicates the grantor is the trustee.
-The name "Bennett" is the grantor's surname.
+The name "Harlan" is the grantor's surname.
 
 Result:
-DecisionMaker_Name: [First Name] Bennett
+DecisionMaker_Name: [First Name] Harlan
 DecisionMaker_Role: Trustee/Grantor
 Verification_Source: Trust naming convention analysis
-Note: First name needed - search county records or skip trace "Bennett" at the trust's mailing address
+Note: First name needed - search county records or skip trace "Harlan" at the trust's mailing address
 ```
 
 ### Method 2: County Deed Records
@@ -257,7 +257,7 @@ One of these situations:
 - Only deed records found — name came from a recorded document, not SOS
 - SOS match but registered agent is a commercial service and no members disclosed
 
-Example: `[M] TN SOS - Dissolved 2024, deed signer: Jane Doe at 123 Main St`
+Example: `[M] TN SOS - Dissolved 2024, deed signer: Jane Doe at 123 Example St`
 
 ### LOW Confidence [L]
 

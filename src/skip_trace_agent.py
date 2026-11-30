@@ -1376,6 +1376,13 @@ def writeback(subjects: list[dict], *, sources: list[str],
                         if check.get("retried"):
                             result.setdefault("tag_retries", []).extend(check["retried"])
                         if not check["ok"]:
+                            # Held for the end-of-run sweep (2026-11-30): only
+                            # numbers with NO tags at all are safe to re-send.
+                            held = {n: deduped[n] for n in check["missing"]
+                                    if not (check.get("on_record") or {}).get(n)}
+                            if held:
+                                result.setdefault("_sweep", {}).setdefault(
+                                    owner_uuid, {}).update(held)
                             result["skipped"].append({
                                 "street": s["property_address"],
                                 "reason": f"phone tags did not land: {check['missing']}"})
@@ -1408,7 +1415,49 @@ def writeback(subjects: list[dict], *, sources: list[str],
             result["records"] += 1
     finally:
         _api.set_dry_run(False)
+    if not dry_run and result.get("_sweep"):
+        _final_tag_sweep(result)
     return result
+
+
+def _final_tag_sweep(result: dict, *, settle: float = 60.0) -> None:
+    """End-of-run sweep: re-tag numbers whose tag list is still EMPTY.
+
+    2026-11-30: 18 Tracerfy numbers on 5 records stayed untagged through every
+    in-line re-send, then all landed when re-sent an hour later. By the end of
+    the run the numbers have had minutes to settle. Only numbers with NO tags
+    are re-sent (tags are append-only), and each owner is re-read first.
+    """
+    import time
+    pending = result.pop("_sweep")
+    total = sum(len(v) for v in pending.values())
+    logger.warning("final tag sweep: %d untagged number(s) on %d record(s) - "
+                   "re-checking in %.0fs", total, len(pending), settle)
+    time.sleep(settle)
+    still = {}
+    for owner_uuid, wanted in pending.items():
+        try:
+            check = _api.verify_phone_tags(owner_uuid, wanted)
+            on_record = check.get("on_record") or {}
+            empty = {n: wanted[n] for n in check["missing"] if not on_record.get(n)}
+            if not empty:
+                continue
+            _api.set_phone_tags(empty)
+            time.sleep(15)
+            again = _api.verify_phone_tags(owner_uuid, empty)
+            if not again["ok"]:
+                still[owner_uuid] = again["missing"]
+        except _api.DataSiftAPIError as e:
+            logger.warning("final tag sweep failed on owner %s: %s", owner_uuid, e)
+            still[owner_uuid] = wanted
+    fixed = total - sum(len(v) for v in still.values())
+    result["sweep_fixed"] = fixed
+    result["sweep_still_untagged"] = still
+    if still:
+        logger.error("final tag sweep: %d number(s) STILL UNTAGGED - fix by hand: %s",
+                     total - fixed, still)
+    else:
+        logger.info("final tag sweep: all %d number(s) now tagged", total)
 
 
 def _write_mailing_address(subject: dict, result: dict) -> None:

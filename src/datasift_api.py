@@ -1855,15 +1855,31 @@ def apply_phone_tags_verified(owner_uuid: str, number_to_tags: dict[str, list[st
         refreshed.update(retried=[], partial={**partial, **refreshed["missing"]})
         return refreshed
 
-    logger.warning("phone tags: %d number(s) still have NO tags - re-sending once",
-                    len(empty))
-    set_phone_tags(empty)
-    time.sleep(retry_pause)
-    again = verify_phone_tags(owner_uuid, number_to_tags)
-    again.update(retried=sorted(empty), partial=partial)
+    # 2026-11-30: one re-send 15s later was not enough. 18 Tracerfy numbers on
+    # 5 records stayed untagged through it, then all landed when re-sent an
+    # hour later - the brand-new numbers apparently were not settled yet. So
+    # re-send up to 3 times with growing waits, each time ONLY to numbers
+    # whose tag list is still genuinely EMPTY (append-only safety unchanged).
+    retried: set[str] = set()
+    again = refreshed
+    for wait in (30.0, 60.0, 120.0):
+        logger.warning("phone tags: %d number(s) still have NO tags - re-sending, "
+                        "re-reading in %.0fs", len(empty), wait)
+        set_phone_tags(empty)
+        retried.update(empty)
+        time.sleep(wait)
+        again = verify_phone_tags(owner_uuid, number_to_tags)
+        on_record = again.get("on_record") or {}
+        empty = {n: number_to_tags[n] for n in again["missing"] if not on_record.get(n)}
+        if not empty:
+            break
+    again.update(retried=sorted(retried), partial=partial)
     if again["ok"]:
         logger.info("phone tags: re-send landed - all %d number(s) verified",
                      len(number_to_tags))
+    elif empty:
+        logger.error("phone tags: %d number(s) STILL UNTAGGED after 3 re-sends on owner %s: %s",
+                      len(empty), owner_uuid, empty)
         return again
 
     # SECOND, SLOWER re-send. On 2026-10-08 all 4 of Naugle's numbers were

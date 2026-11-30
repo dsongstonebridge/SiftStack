@@ -2977,6 +2977,17 @@ count (28 rows -> 24 credits).
     permanent mis-attribution of finding 14. It hit 7 of 7 numbers on
     2026-09-11; `writeback()` now does the verify-and-re-send-once itself via
     `apply_phone_tags_verified()`.
+    **2026-11-30: one re-send was not enough.** On the P1 Needs Skipped run, 18
+    numbers on 5 of 29 records (every one a Tracerfy number, added seconds
+    before tagging) stayed untagged through the 15s re-send, then all landed
+    when re-sent an hour later. Likely cause: the brand-new numbers were not
+    settled yet. Two fixes: `apply_phone_tags_verified()` now re-sends up to 3
+    times (30s / 60s / 120s waits), and `writeback()` ends with
+    `_final_tag_sweep()`, which waits 60s, re-reads each held record and
+    re-sends to numbers still carrying NO tags. Anything still untagged after
+    that logs `STILL UNTAGGED - fix by hand` and lands in
+    `sweep_still_untagged` on the result. Both only touch numbers with an EMPTY
+    tag list (append-only safety unchanged). Neither bills anything.
 
 #### Spend discipline
 

@@ -74,6 +74,7 @@ THE CREATION RULE, settled by single-variable tests 2026-08-21:
 import json as _json
 import logging
 import re
+import threading
 import time
 from typing import Any
 
@@ -135,13 +136,39 @@ def _headers(has_body: bool, auth: str = "api_key") -> dict:
     return headers
 
 
+_pace_lock = threading.Lock()
+
+
 def _pace() -> None:
-    """Enforce the single-threaded ~2 req/s ceiling before every call."""
+    """Enforce the ~2 req/s ceiling before every call, across ALL threads.
+
+    2026-12-01: the trace pipeline now works several records at once. Each
+    thread reserves the next free slot under the lock and sleeps outside it,
+    so N threads together still never exceed one call per
+    _MIN_INTERVAL_SECONDS (DataSift allows 120/min per account).
+    """
     global _last_request_at
-    elapsed = time.monotonic() - _last_request_at
-    if elapsed < _MIN_INTERVAL_SECONDS:
-        time.sleep(_MIN_INTERVAL_SECONDS - elapsed)
-    _last_request_at = time.monotonic()
+    with _pace_lock:
+        now = time.monotonic()
+        slot = max(now, _last_request_at + _MIN_INTERVAL_SECONDS)
+        _last_request_at = slot
+    if slot > now:
+        time.sleep(slot - now)
+
+
+def _is_connect_failure(exc: Exception) -> bool:
+    """True when the request never reached DataSift (DNS / connect refused /
+    connect timeout). Only then is it safe to retry a WRITE: nothing was sent,
+    so a retry cannot double-submit (a second skip-trace charge, a duplicate
+    board post). A read timeout after sending is NOT safe for a write."""
+    if isinstance(exc, requests.exceptions.ConnectTimeout):
+        return True
+    if isinstance(exc, requests.exceptions.ConnectionError):
+        text = repr(exc)
+        return any(k in text for k in ("NewConnectionError", "NameResolutionError",
+                                        "Failed to resolve", "getaddrinfo failed",
+                                        "Failed to establish a new connection"))
+    return False
 
 
 _DRY_RUN = False
@@ -189,12 +216,32 @@ def _request(method: str, url: str, *, json_body: Any = None,
         return {"_dry_run": True, "method": method, "url": url, "body": json_body}
 
     delay = 2.0
-    for attempt in range(1, max_retries + 1):
+    # 2026-12-01: a wifi drop mid-run killed a 119-record trace AFTER it had
+    # paid Tracerfy and submitted DataSift. Connection failures now wait it
+    # out (~4.5 min in total) instead of crashing. Writes are retried only
+    # when the request provably never left the machine.
+    net_waits = [5, 10, 20, 30, 45, 60, 60, 60]
+    net_attempt = 0
+    attempt = 0
+    while attempt < max_retries:
+        attempt += 1
         _pace()
-        resp = requests.request(
-            method, url, headers=_headers(has_body=json_body is not None, auth=auth),
-            json=json_body, params=params, timeout=timeout,
-        )
+        try:
+            resp = requests.request(
+                method, url, headers=_headers(has_body=json_body is not None, auth=auth),
+                json=json_body, params=params, timeout=timeout,
+            )
+        except (requests.exceptions.ConnectionError, requests.exceptions.Timeout) as e:
+            retryable = (not mutating) or _is_connect_failure(e)
+            if not retryable or net_attempt >= len(net_waits):
+                raise
+            wait = net_waits[net_attempt]
+            net_attempt += 1
+            attempt -= 1   # network waits do not use up the 429/5xx budget
+            logger.warning("DataSift API unreachable (%s), retrying in %ds [%d/%d]: %s",
+                           type(e).__name__, wait, net_attempt, len(net_waits), url)
+            time.sleep(wait)
+            continue
         if resp.status_code == 429:
             wait = delay
             retry_after = resp.headers.get("Retry-After")

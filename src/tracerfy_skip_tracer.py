@@ -40,6 +40,32 @@ TRACERFY_TRACE_URL = "https://tracerfy.com/v1/api/trace/"
 TRACERFY_QUEUE_URL = "https://tracerfy.com/v1/api/queue/"
 
 
+TRACERFY_QUEUES_URL = "https://tracerfy.com/v1/api/queues/"
+
+
+def _queue_pending(queue_id) -> bool | None:
+    """Is Tracerfy job `queue_id` still running? Reads the job list
+    (GET /v1/api/queues/, newest first), whose rows carry `pending`.
+
+    Returns True/False, or None when the job cannot be found or the read
+    fails - callers treat None as "not known to be finished" and keep polling.
+    """
+    try:
+        r = requests.get(TRACERFY_QUEUES_URL,
+                         headers={"Authorization": f"Bearer {cfg.TRACERFY_API_KEY}"},
+                         timeout=30)
+        r.raise_for_status()
+        body = r.json()
+    except (requests.exceptions.RequestException, ValueError) as e:
+        logger.warning("Tracerfy: could not read job list: %s", e)
+        return None
+    rows = body if isinstance(body, list) else (body.get("results") or body.get("data") or [])
+    for row in rows:
+        if str(row.get("id")) == str(queue_id):
+            return bool(row.get("pending"))
+    return None
+
+
 def trace_contacts(contacts: list[dict], timeout_sec: int = 300) -> list[dict]:
     """Batch skip-trace a list of plain contact dicts — not tied to the
     NoticeData scraper pipeline. Built for raw property-template CSVs
@@ -112,20 +138,34 @@ def trace_contacts(contacts: list[dict], timeout_sec: int = 300) -> list[dict]:
             logger.warning("Tracerfy batch returned no queue_id")
             return []
 
+        logger.info("Tracerfy: job %s submitted (results are re-downloadable free "
+                    "from /v1/api/queues/ if this run dies)", queue_id)
         elapsed = 0
         poll_interval = 5
         while elapsed < timeout_sec:
             time.sleep(poll_interval)
             elapsed += poll_interval
-            rr = requests.get(
-                f"{TRACERFY_QUEUE_URL}{queue_id}",
-                headers={"Authorization": f"Bearer {cfg.TRACERFY_API_KEY}"},
-                timeout=15,
-            )
-            rr.raise_for_status()
-            result_data = rr.json()
+            try:
+                rr = requests.get(
+                    f"{TRACERFY_QUEUE_URL}{queue_id}",
+                    headers={"Authorization": f"Bearer {cfg.TRACERFY_API_KEY}"},
+                    timeout=15,
+                )
+                rr.raise_for_status()
+                result_data = rr.json()
+            except requests.exceptions.RequestException as e:
+                # The job is already paid for: a wifi blip while polling must
+                # not throw the results away.
+                logger.warning("Tracerfy: poll of job %s failed (%s), retrying", queue_id, e)
+                continue
             if isinstance(result_data, list):
                 if not result_data:
+                    continue
+                # The queue endpoint returns rows WHILE the job is still
+                # running. 2026-12-01: a 102-row job was read after 7s with 4
+                # rows and the other 79 paid hits were dropped. Only return
+                # once the job itself says it is finished.
+                if _queue_pending(queue_id) is not False:
                     continue
                 logger.info("Tracerfy: %d record(s) returned", len(result_data))
                 return result_data
@@ -517,6 +557,10 @@ def batch_skip_trace(
                     if attempt % 6 == 5:
                         logger.info("  Tracerfy batch still processing (%ds)...",
                                     (attempt + 1) * 5)
+                    continue
+                # Rows arrive while the job is still running - see
+                # trace_contacts(). Wait for the job to say it is done.
+                if _queue_pending(queue_id) is not False:
                     continue
                 records = result_data
             elif isinstance(result_data, dict):

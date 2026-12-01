@@ -40,7 +40,9 @@ Person: {
 from __future__ import annotations
 
 import logging
+import os
 import re
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from typing import Iterable
 
@@ -48,6 +50,13 @@ import config
 import datasift_api as _api
 
 logger = logging.getLogger(__name__)
+
+#: How many records (resolve, writeback) or numbers (Trestle) are worked at
+#: once (2026-12-01; a 119-record batch took ~45 min one at a time). DataSift
+#: calls still share datasift_api._pace(), so this never exceeds the
+#: account's 120 calls/min - it just stops each record waiting on the last.
+PARALLEL_WORKERS = max(1, int(os.getenv("SKIP_TRACE_WORKERS", "4")))
+TRESTLE_WORKERS = max(1, int(os.getenv("TRESTLE_WORKERS", "6")))
 
 SOURCE_TRACERFY = "Tracerfy"
 SOURCE_DATASIFT = "DataSift"          # found by DataSift's own skip trace
@@ -155,19 +164,19 @@ def resolve_subjects(rows: Iterable[dict]) -> tuple[list[dict], list[dict]]:
 
     Returns (subjects, unresolved).
     """
-    subjects, unresolved = [], []
-    for row in rows:
+    def _one(row: dict) -> tuple[list[dict], list[dict]]:
+        subjects, unresolved = [], []
         street = (row.get("street") or "").strip()
         city = (row.get("city") or "").strip()
         if not street:
             unresolved.append({**row, "reason": "no street"})
-            continue
+            return subjects, unresolved
 
         hit = _api.find_property_by_address(street, city)
         if not hit:
             unresolved.append({**row, "reason": "no CRM record matched"})
             logger.warning("resolve: no record for %r / %r", street, city)
-            continue
+            return subjects, unresolved
 
         # The search result is a LIST object and does NOT carry the owner's
         # phones — re-read the detail. Skipping this makes an already-traced
@@ -179,7 +188,7 @@ def resolve_subjects(rows: Iterable[dict]) -> tuple[list[dict], list[dict]]:
         except _api.DataSiftAPIError as e:
             logger.warning("resolve: detail read failed for %s: %s", hit.get("uuid"), e)
             unresolved.append({**row, "reason": f"detail read failed: {e}"})
-            continue
+            return subjects, unresolved
 
         addr = rec.get("address") or {}
         owner = rec.get("owner") or {}
@@ -264,6 +273,17 @@ def resolve_subjects(rows: Iterable[dict]) -> tuple[list[dict], list[dict]]:
             # Empty dict for foreclosure, which just omits the block.
             **_probate_context(rec, row),
         })
+        return subjects, unresolved
+
+    # 2026-12-01: one record at a time made this ~3s/record (~6 min for
+    # 119). Lookups are independent and read-only, so run PARALLEL_WORKERS
+    # at once; datasift_api._pace() still holds the account-wide ceiling.
+    # Output order matches input order.
+    subjects, unresolved = [], []
+    with ThreadPoolExecutor(max_workers=PARALLEL_WORKERS) as ex:
+        for subs, unres in ex.map(_one, list(rows)):
+            subjects.extend(subs)
+            unresolved.extend(unres)
     logger.info("resolve: %d subject(s), %d unresolved", len(subjects), len(unresolved))
     return subjects, unresolved
 
@@ -890,16 +910,25 @@ def score_phones(subjects: list[dict], *, dry_run: bool = True) -> dict[str, dic
         logger.error("TRESTLE_API_KEY not set - cannot score")
         return {}
 
-    results: dict[str, dict] = {}
-    no_litigator_answer: list[str] = []
-    for i, number in enumerate(sorted(unique), 1):
+    def _call(number: str):
         try:
             # add_litigator=True: the litigator/TCPA-plaintiff flag is a "do
             # not call" signal, not an optional extra, so every scoring call
             # requests it rather than leaving it behind an opt-in flag.
-            data = call_trestle(number, api_key, add_litigator=True) or {}
+            return number, (call_trestle(number, api_key, add_litigator=True) or {}), None
         except Exception as e:                    # noqa: BLE001 - never lose a batch to one number
-            logger.warning("trestle: %s failed: %s", number, e)
+            return number, None, e
+
+    # 2026-12-01: TRESTLE_WORKERS numbers at once. Each lookup is independent
+    # and billed once either way; one at a time was ~6s per number.
+    with ThreadPoolExecutor(max_workers=TRESTLE_WORKERS) as ex:
+        answers = list(ex.map(_call, sorted(unique)))
+
+    results: dict[str, dict] = {}
+    no_litigator_answer: list[str] = []
+    for i, (number, data, err) in enumerate(answers, 1):
+        if err is not None:
+            logger.warning("trestle: %s failed: %s", number, err)
             continue
         if data.get("error"):
             logger.warning("trestle: %s -> %s", number, data["error"])
@@ -1276,6 +1305,27 @@ def _current_phone_state(property_uuid: str) -> dict[str, dict]:
     return out
 
 
+def _merge_writeback(total: dict, part: dict) -> None:
+    """Fold one record's writeback tally into the run total: counts add,
+    lists extend, and the `_sweep` map (owner uuid -> numbers) merges."""
+    for k, v in part.items():
+        if isinstance(v, bool) or v is None:
+            total[k] = v
+        elif isinstance(v, (int, float)):
+            total[k] = total.get(k, 0) + v
+        elif isinstance(v, list):
+            total.setdefault(k, []).extend(v)
+        elif isinstance(v, dict):
+            dst = total.setdefault(k, {})
+            for kk, vv in v.items():
+                if isinstance(vv, dict) and isinstance(dst.get(kk), dict):
+                    dst[kk].update(vv)
+                else:
+                    dst[kk] = vv
+        else:
+            total[k] = v
+
+
 def writeback(subjects: list[dict], *, sources: list[str],
                dry_run: bool = True) -> dict:
     """Write phones + tags + one message-board post per record.
@@ -1285,136 +1335,148 @@ def writeback(subjects: list[dict], *, sources: list[str],
     """
     _api.set_dry_run(dry_run)
     result = {"records": 0, "phones": 0, "tagged": 0, "posted": 0, "skipped": []}
-    try:
-        for s in subjects:
-            uuid, owner_uuid = s["property_uuid"], s["owner_uuid"]
-            if not owner_uuid:
+
+    def _one(s: dict) -> dict:
+        # Each record keeps its own tally; merged below. 2026-12-01: run
+        # PARALLEL_WORKERS records at once - one at a time took ~12s per
+        # record, mostly waiting on tag re-sends. Calls still share
+        # datasift_api._pace(), so the account ceiling holds.
+        result = {"records": 0, "phones": 0, "tagged": 0, "posted": 0, "skipped": []}
+        uuid, owner_uuid = s["property_uuid"], s["owner_uuid"]
+        if not owner_uuid:
+            result["skipped"].append({"street": s["property_address"],
+                                       "reason": "no owner uuid"})
+            return result
+
+        # Phones and their tags are TWO separate writes. Tags passed inline
+        # to upsert-phones are not applied — they go through
+        # POST /api/internal/phone/add-phone-tag/ keyed by number + tag
+        # uuid. Sending them inline looks like it worked and silently
+        # tags nothing.
+        # Phones and their tags are TWO separate writes. Tags passed inline
+        # to upsert-phones are not applied — they go through
+        # POST /api/internal/phone/add-phone-tag/, which takes a list whose
+        # items carry a `tags` array of tag UUIDs.
+        phones, scored_any = [], False
+        number_to_tags: dict[str, list[str]] = {}
+        # Probate: the traced subject IS an heir or the PR, so the numbers
+        # a skip trace found for them get the relationship the filing
+        # states (user, 2026-09-11). Tyler Austin's rule - the owner's own
+        # numbers carry source + tier only - still holds everywhere else:
+        # a foreclosure owner is nobody's relative, and this returns None.
+        rel_tag = _primary_relationship_tag(s)
+        for p in s["people"]:
+            for ph in p["phones"]:
+                entry = {"number": ph["number"]}
+                if ph.get("type_raw"):
+                    entry["type"] = ph["type_raw"]
+                phones.append(entry)
+
+                tags = list(ph["sources"])
+                if ph.get("tier"):
+                    scored_any = True
+                if ph.get("litigator_risk"):
+                    # REPLACES the dial-tier tag, never sits beside it.
+                    # A "Dial First" tag next to "Litigator Risk" is still
+                    # a number a caller could pull off a Dial First list
+                    # by filtering on that tag alone — the whole point
+                    # here is that this number must never be called, so
+                    # it must never carry a callable-tier tag at all.
+                    tags.append(PHONE_TAG_LITIGATOR_RISK)
+                elif ph.get("tier"):
+                    tags.append(ph["tier"])
+                if p.get("relationship") and not p["is_primary"]:
+                    tags.append(p["relationship"])
+                elif (p["is_primary"] and rel_tag
+                      and set(ph.get("sources") or []) & _TRACE_SOURCES):
+                    # Only numbers a trace found for THIS person. A
+                    # Pre-existing number's owner is unknown, and the tag
+                    # is permanent.
+                    tags.append(rel_tag)
+                # All of a number's tags go in ONE item — the endpoint
+                # accepts several per number, and batching avoids N calls.
+                number_to_tags.setdefault(ph["number"], []).extend(tags)
+
+        if phones:
+            # Carry each existing number's status / connected / verified
+            # flags into the upsert, or the write resets them.
+            try:
+                current = _current_phone_state(uuid)
+            except _api.DataSiftAPIError as e:
+                logger.warning("could not read current phones on %s, NOT writing "
+                               "phones (would wipe caller statuses): %s", uuid, e)
                 result["skipped"].append({"street": s["property_address"],
-                                           "reason": "no owner uuid"})
-                continue
-
-            # Phones and their tags are TWO separate writes. Tags passed inline
-            # to upsert-phones are not applied — they go through
-            # POST /api/internal/phone/add-phone-tag/ keyed by number + tag
-            # uuid. Sending them inline looks like it worked and silently
-            # tags nothing.
-            # Phones and their tags are TWO separate writes. Tags passed inline
-            # to upsert-phones are not applied — they go through
-            # POST /api/internal/phone/add-phone-tag/, which takes a list whose
-            # items carry a `tags` array of tag UUIDs.
-            phones, scored_any = [], False
-            number_to_tags: dict[str, list[str]] = {}
-            # Probate: the traced subject IS an heir or the PR, so the numbers
-            # a skip trace found for them get the relationship the filing
-            # states (user, 2026-09-11). Tyler Austin's rule - the owner's own
-            # numbers carry source + tier only - still holds everywhere else:
-            # a foreclosure owner is nobody's relative, and this returns None.
-            rel_tag = _primary_relationship_tag(s)
-            for p in s["people"]:
-                for ph in p["phones"]:
-                    entry = {"number": ph["number"]}
-                    if ph.get("type_raw"):
-                        entry["type"] = ph["type_raw"]
-                    phones.append(entry)
-
-                    tags = list(ph["sources"])
-                    if ph.get("tier"):
-                        scored_any = True
-                    if ph.get("litigator_risk"):
-                        # REPLACES the dial-tier tag, never sits beside it.
-                        # A "Dial First" tag next to "Litigator Risk" is still
-                        # a number a caller could pull off a Dial First list
-                        # by filtering on that tag alone — the whole point
-                        # here is that this number must never be called, so
-                        # it must never carry a callable-tier tag at all.
-                        tags.append(PHONE_TAG_LITIGATOR_RISK)
-                    elif ph.get("tier"):
-                        tags.append(ph["tier"])
-                    if p.get("relationship") and not p["is_primary"]:
-                        tags.append(p["relationship"])
-                    elif (p["is_primary"] and rel_tag
-                          and set(ph.get("sources") or []) & _TRACE_SOURCES):
-                        # Only numbers a trace found for THIS person. A
-                        # Pre-existing number's owner is unknown, and the tag
-                        # is permanent.
-                        tags.append(rel_tag)
-                    # All of a number's tags go in ONE item — the endpoint
-                    # accepts several per number, and batching avoids N calls.
-                    number_to_tags.setdefault(ph["number"], []).extend(tags)
-
-            if phones:
-                # Carry each existing number's status / connected / verified
-                # flags into the upsert, or the write resets them.
-                try:
-                    current = _current_phone_state(uuid)
-                except _api.DataSiftAPIError as e:
-                    logger.warning("could not read current phones on %s, NOT writing "
-                                   "phones (would wipe caller statuses): %s", uuid, e)
-                    result["skipped"].append({"street": s["property_address"],
-                                               "reason": f"phones not written, read failed: {e}"})
-                    phones = []
-                else:
-                    for entry in phones:
-                        entry.update(current.get(entry["number"], {}))
-            if phones:
-                try:
-                    _api.upsert_phones(owner_uuid, phones)
-                    result["phones"] += len(phones)
-                except _api.DataSiftAPIError as e:
-                    logger.warning("upsert_phones failed for %s: %s", uuid, e)
-                    result["skipped"].append({"street": s["property_address"],
-                                               "reason": f"phones: {e}"})
-                else:
-                    deduped = {n: sorted(set(t)) for n, t in number_to_tags.items() if t}
-                    try:
-                        # Sent, read back, and re-sent ONCE to any number that
-                        # came back with no tags at all - see
-                        # _api.apply_phone_tags_verified. The endpoint returns
-                        # an empty body whether it worked or silently did
-                        # nothing, so the record is the only trustworthy signal.
-                        check = _api.apply_phone_tags_verified(owner_uuid, deduped)
-                        if check.get("retried"):
-                            result.setdefault("tag_retries", []).extend(check["retried"])
-                        if not check["ok"]:
-                            # Held for the end-of-run sweep (2026-11-30): only
-                            # numbers with NO tags at all are safe to re-send.
-                            held = {n: deduped[n] for n in check["missing"]
-                                    if not (check.get("on_record") or {}).get(n)}
-                            if held:
-                                result.setdefault("_sweep", {}).setdefault(
-                                    owner_uuid, {}).update(held)
-                            result["skipped"].append({
-                                "street": s["property_address"],
-                                "reason": f"phone tags did not land: {check['missing']}"})
-                        elif not dry_run:
-                            result["tagged_phones"] = (
-                                result.get("tagged_phones", 0) + len(deduped))
-                    except _api.DataSiftAPIError as e:
-                        logger.warning("phone tags failed on %s: %s", uuid, e)
-                        result["skipped"].append({"street": s["property_address"],
-                                                   "reason": f"phone tags: {e}"})
-
-            _write_mailing_address(s, result)
-
-            tags = [TAG_TRACERFY_SKIPPED]
-            if scored_any:
-                tags.append(TAG_TRESTLE_SCORED)
+                                           "reason": f"phones not written, read failed: {e}"})
+                phones = []
+            else:
+                for entry in phones:
+                    entry.update(current.get(entry["number"], {}))
+        if phones:
             try:
-                _api.add_tags(uuid, tags)
-                result["tagged"] += 1
+                _api.upsert_phones(owner_uuid, phones)
+                result["phones"] += len(phones)
             except _api.DataSiftAPIError as e:
-                logger.warning("add_tags failed for %s: %s", uuid, e)
+                logger.warning("upsert_phones failed for %s: %s", uuid, e)
+                result["skipped"].append({"street": s["property_address"],
+                                           "reason": f"phones: {e}"})
+            else:
+                deduped = {n: sorted(set(t)) for n, t in number_to_tags.items() if t}
+                try:
+                    # Sent, read back, and re-sent ONCE to any number that
+                    # came back with no tags at all - see
+                    # _api.apply_phone_tags_verified. The endpoint returns
+                    # an empty body whether it worked or silently did
+                    # nothing, so the record is the only trustworthy signal.
+                    check = _api.apply_phone_tags_verified(owner_uuid, deduped)
+                    if check.get("retried"):
+                        result.setdefault("tag_retries", []).extend(check["retried"])
+                    if not check["ok"]:
+                        # Held for the end-of-run sweep (2026-11-30): only
+                        # numbers with NO tags at all are safe to re-send.
+                        held = {n: deduped[n] for n in check["missing"]
+                                if not (check.get("on_record") or {}).get(n)}
+                        if held:
+                            result.setdefault("_sweep", {}).setdefault(
+                                owner_uuid, {}).update(held)
+                        result["skipped"].append({
+                            "street": s["property_address"],
+                            "reason": f"phone tags did not land: {check['missing']}"})
+                    elif not dry_run:
+                        result["tagged_phones"] = (
+                            result.get("tagged_phones", 0) + len(deduped))
+                except _api.DataSiftAPIError as e:
+                    logger.warning("phone tags failed on %s: %s", uuid, e)
+                    result["skipped"].append({"street": s["property_address"],
+                                               "reason": f"phone tags: {e}"})
 
-            try:
-                _api.post_message_board(owner_uuid,
-                                         build_message_board(s, sources=sources))
-                result["posted"] += 1
-            except _api.DataSiftAPIError as e:
-                logger.warning("message board failed for %s: %s", uuid, e)
+        _write_mailing_address(s, result)
 
-            result["records"] += 1
+        tags = [TAG_TRACERFY_SKIPPED]
+        if scored_any:
+            tags.append(TAG_TRESTLE_SCORED)
+        try:
+            _api.add_tags(uuid, tags)
+            result["tagged"] += 1
+        except _api.DataSiftAPIError as e:
+            logger.warning("add_tags failed for %s: %s", uuid, e)
+
+        try:
+            _api.post_message_board(owner_uuid,
+                                     build_message_board(s, sources=sources))
+            result["posted"] += 1
+        except _api.DataSiftAPIError as e:
+            logger.warning("message board failed for %s: %s", uuid, e)
+
+        result["records"] += 1
+        return result
+
+    try:
+        with ThreadPoolExecutor(max_workers=PARALLEL_WORKERS) as ex:
+            partials = list(ex.map(_one, subjects))
     finally:
         _api.set_dry_run(False)
+    for part in partials:
+        _merge_writeback(result, part)
     if not dry_run and result.get("_sweep"):
         _final_tag_sweep(result)
     return result

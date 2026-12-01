@@ -1,0 +1,266 @@
+"""The 2026-12-01 skip-trace speedup and the two failures that came with it.
+
+Zero network: every HTTP call and every DataSift / Trestle function is stubbed.
+
+1. datasift_api._pace() is shared by threads and still spaces calls.
+2. A dropped connection is waited out, and a WRITE is retried only when the
+   request never left the machine (no double skip-trace charge).
+3. Tracerfy rows read while the job is still running are not returned
+   (a 102-row job was read at 4 rows and 79 paid hits were lost).
+4. Parallel resolve / score / writeback give the same answer, in input
+   order, as one-at-a-time.
+"""
+import sys
+import threading
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+import requests  # noqa: E402
+
+import datasift_api as ds  # noqa: E402
+import skip_trace_agent as sta  # noqa: E402
+import tracerfy_skip_tracer as tst  # noqa: E402
+
+ds.config.DATASIFT_API_KEY = "test.key"   # headers only; requests is stubbed
+ds._MIN_INTERVAL_SECONDS = 0.0
+
+FAILS = []
+
+
+def check(name, ok, detail=""):
+    print(("PASS " if ok else "FAIL ") + name + (f"  ({detail})" if detail and not ok else ""))
+    if not ok:
+        FAILS.append(name)
+
+
+class _Resp:
+    def __init__(self, status=200, body=None):
+        self.status_code = status
+        self._body = body if body is not None else {}
+        self.headers = {}
+        self.ok = 200 <= status < 300
+        self.content = b"x"
+        self.text = str(self._body)
+
+    def json(self):
+        return self._body
+
+    def raise_for_status(self):
+        if not self.ok:
+            raise requests.HTTPError(str(self.status_code))
+
+
+# ── 1. pacer across threads ──────────────────────────────────────────
+def test_pacer():
+    old = ds._MIN_INTERVAL_SECONDS   # 0.0 for the rest of the suite
+    ds._MIN_INTERVAL_SECONDS = 0.05
+    ds._last_request_at = 0.0
+    stamps, lock = [], threading.Lock()
+
+    def worker():
+        for _ in range(5):
+            ds._pace()
+            with lock:
+                stamps.append(time.monotonic())
+
+    ts = [threading.Thread(target=worker) for _ in range(4)]
+    [t.start() for t in ts]
+    [t.join() for t in ts]
+    ds._MIN_INTERVAL_SECONDS = old
+    stamps.sort()
+    gaps = [b - a for a, b in zip(stamps, stamps[1:])]
+    check("pacer: 20 calls from 4 threads never closer than the interval",
+          len(stamps) == 20 and min(gaps) >= 0.045, f"min gap {min(gaps):.3f}")
+
+
+# ── 2. connection drops ──────────────────────────────────────────────
+def _patch_requests(seq):
+    calls = []
+
+    def fake(method, url, **kw):
+        calls.append(method)
+        item = seq.pop(0)
+        if isinstance(item, Exception):
+            raise item
+        return item
+
+    orig_req, orig_sleep = requests.request, time.sleep
+    requests.request = fake
+    ds.time.sleep = lambda s: None
+    return calls, (orig_req, orig_sleep)
+
+
+def _unpatch(orig):
+    requests.request = orig[0]
+    ds.time.sleep = orig[1]
+
+
+def test_connection_retry():
+    connect_fail = requests.exceptions.ConnectionError(
+        "HTTPSConnectionPool: Max retries exceeded (Caused by NewConnectionError("
+        "'Failed to establish a new connection'))")
+    read_timeout = requests.exceptions.ReadTimeout("read timed out")
+    ds.set_dry_run(False)
+
+    calls, orig = _patch_requests([connect_fail, connect_fail, _Resp(200, {"a": 1})])
+    try:
+        out = ds._request("GET", "https://x/api/internal/activity/")
+    finally:
+        _unpatch(orig)
+    check("GET survives two connect failures", out == {"a": 1} and len(calls) == 3)
+
+    calls, orig = _patch_requests([connect_fail, _Resp(200, {"ok": True})])
+    try:
+        out = ds._request("POST", "https://x/skip-trace/", json_body={"q": 1})
+    finally:
+        _unpatch(orig)
+    check("POST retried when the connection never opened", out == {"ok": True} and len(calls) == 2)
+
+    calls, orig = _patch_requests([read_timeout, _Resp(200, {"ok": True})])
+    raised = False
+    try:
+        ds._request("POST", "https://x/skip-trace/", json_body={"q": 1})
+    except requests.exceptions.ReadTimeout:
+        raised = True
+    finally:
+        _unpatch(orig)
+    check("POST NOT retried after a read timeout (could double-submit)",
+          raised and len(calls) == 1)
+
+    calls, orig = _patch_requests([connect_fail] * 20)
+    raised = False
+    try:
+        ds._request("GET", "https://x/y/")
+    except requests.exceptions.ConnectionError:
+        raised = True
+    finally:
+        _unpatch(orig)
+    check("gives up after the wait schedule instead of looping forever",
+          raised and len(calls) == 9, f"calls={len(calls)}")
+
+
+# ── 3. Tracerfy partial rows ─────────────────────────────────────────
+def test_tracerfy_waits_for_job():
+    polls = {"n": 0}
+    partial = [{"first_name": "A"}] * 4
+    full = [{"first_name": "A"}] * 83
+
+    def fake_post(url, **kw):
+        return _Resp(200, {"queue_id": 777})
+
+    def fake_get(url, **kw):
+        if url == tst.TRACERFY_QUEUES_URL:
+            return _Resp(200, [{"id": 777, "pending": polls["n"] < 3}])
+        polls["n"] += 1
+        return _Resp(200, partial if polls["n"] < 3 else full)
+
+    o = (tst.requests.post, tst.requests.get, tst.time.sleep, tst.cfg.TRACERFY_API_KEY)
+    tst.requests.post, tst.requests.get = fake_post, fake_get
+    tst.time.sleep = lambda s: None
+    tst.cfg.TRACERFY_API_KEY = "k"
+    try:
+        rows = tst.trace_contacts([{"first_name": "A", "last_name": "B"}], timeout_sec=200)
+    finally:
+        tst.requests.post, tst.requests.get, tst.time.sleep, tst.cfg.TRACERFY_API_KEY = o
+    check("Tracerfy: partial rows of a running job are not returned", len(rows) == 83,
+          f"got {len(rows)}")
+
+    def flaky_get(url, **kw):
+        if url == tst.TRACERFY_QUEUES_URL:
+            return _Resp(200, [{"id": 777, "pending": False}])
+        polls["m"] = polls.get("m", 0) + 1
+        if polls["m"] == 1:
+            raise requests.exceptions.ConnectionError("wifi")
+        return _Resp(200, full)
+
+    o = (tst.requests.post, tst.requests.get, tst.time.sleep, tst.cfg.TRACERFY_API_KEY)
+    tst.requests.post, tst.requests.get = fake_post, flaky_get
+    tst.time.sleep = lambda s: None
+    tst.cfg.TRACERFY_API_KEY = "k"
+    try:
+        rows = tst.trace_contacts([{"first_name": "A", "last_name": "B"}], timeout_sec=200)
+    finally:
+        tst.requests.post, tst.requests.get, tst.time.sleep, tst.cfg.TRACERFY_API_KEY = o
+    check("Tracerfy: a failed poll does not throw away a paid job", len(rows) == 83)
+
+
+# ── 4. parallel resolve / writeback match sequential ────────────────
+def _fake_record(i):
+    return {"uuid": f"p{i}", "address": {"street": f"{i} Main St", "city": "Tulsa",
+                                         "state": "OK", "postal_code": "74101"},
+            "owner": {"uuid": f"o{i}", "first_name": f"F{i}", "last_name": f"L{i}",
+                      "address": {}, "phones": []}, "tags": []}
+
+
+def test_parallel_resolve_and_writeback():
+    rows = [{"street": f"{i} Main St", "city": "Tulsa", "first": f"F{i}", "last": f"L{i}"}
+            for i in range(30)]
+    rows.insert(7, {"street": "999 Nowhere", "city": "Tulsa"})
+    o = (ds.find_property_by_address, ds.get_property)
+
+    def fake_find(street, city):
+        time.sleep(0.005)
+        return None if street.startswith("999") else {"uuid": "p" + street.split()[0]}
+
+    ds.find_property_by_address = fake_find
+    ds.get_property = lambda u: _fake_record(int(u[1:]))
+    try:
+        subjects, unresolved = sta.resolve_subjects(rows)
+    finally:
+        ds.find_property_by_address, ds.get_property = o
+    check("resolve: all 30 found, 1 unresolved", len(subjects) == 30 and len(unresolved) == 1)
+    check("resolve: output keeps input order",
+          [s["property_uuid"] for s in subjects] == [f"p{i}" for i in range(30)])
+
+    for i, s in enumerate(subjects):
+        s["people"] = [{"first": s["first"], "last": s["last"], "name": s["name"],
+                        "relationship": None, "is_primary": True, "sources": ["Tracerfy"],
+                        "phones": [{"number": f"91855500{i:02d}", "sources": ["Tracerfy"],
+                                    "type_raw": "Mobile", "tier": "Dial First", "score": 90}],
+                        "emails": []}]
+
+    posted, lock = [], threading.Lock()
+    stubs = {
+        "get_property": lambda u: _fake_record(int(u[1:])),
+        "upsert_phones": lambda ou, ph: None,
+        "apply_phone_tags_verified": lambda ou, m: (
+            {"ok": False, "missing": m, "on_record": {}} if ou == "o3"
+            else {"ok": True, "missing": {}}),
+        "add_tags": lambda u, t: None,
+        "post_message_board": lambda ou, msg: (lock.acquire(), posted.append(ou), lock.release()),
+    }
+    saved = {k: getattr(ds, k) for k in stubs}
+    saved_sweep, saved_mail = sta._final_tag_sweep, sta._write_mailing_address
+    sweeps = []
+    for k, v in stubs.items():
+        setattr(ds, k, v)
+    sta._final_tag_sweep = lambda result: sweeps.append(result.pop("_sweep"))
+    sta._write_mailing_address = lambda s, result: None
+    try:
+        res = sta.writeback(subjects, sources=["Tracerfy", "DataSift"], dry_run=False)
+    finally:
+        for k, v in saved.items():
+            setattr(ds, k, v)
+        sta._final_tag_sweep, sta._write_mailing_address = saved_sweep, saved_mail
+        ds.set_dry_run(False)
+    check("writeback: every record counted once", res["records"] == 30 and res["posted"] == 30,
+          f"records={res['records']} posted={res['posted']}")
+    check("writeback: one board post per owner, no duplicates",
+          sorted(posted) == sorted(f"o{i}" for i in range(30)))
+    check("writeback: phone totals add up", res["phones"] == 30)
+    check("writeback: the untagged record reaches the end-of-run sweep",
+          len(sweeps) == 1 and list(sweeps[0]) == ["o3"])
+    check("writeback: the untagged record is reported skipped",
+          any("did not land" in x["reason"] for x in res["skipped"]))
+
+
+if __name__ == "__main__":
+    test_pacer()
+    test_connection_retry()
+    test_tracerfy_waits_for_job()
+    test_parallel_resolve_and_writeback()
+    print(f"\nFAILURES: {len(FAILS)}")
+    sys.exit(1 if FAILS else 0)

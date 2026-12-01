@@ -31,7 +31,22 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 TAG = "Portfolio Secondary"
 NOTE_PREFIX = "SAME OWNER"
-P1_CALL_PRESETS = ("P1- 02", "P1- 03", "P1- 04", "P1- 05", "P1- 06")
+# Every preset that dials (or sends to paid Deep Prospecting) per house. Jeff,
+# 2026-12-01: P1, P2 and FTM call drills, DP 07-13, and the no-answer rehash.
+# Mail presets are left alone: each house still gets its own letter.
+CALL_PRESETS = {
+    "P1- 02 Ready to Call", "P1- 03 Call Attempt 1", "P1- 04 Call Attempt 2",
+    "P1- 05 Call Attempt 3", "P1- 06 Call Attempt 4",
+    "P2- 02 Ready To Call", "P2- 03 Call Attempt 1", "P2- 04 Call Attempt 2",
+    "P2- 05 Call Attempt 3", "P2- 06 Call Attempt 4",
+    "FTM- 02 Ready to Call", "FTM- 03 Call Attempt 1", "FTM- 04 Call Attempt 2",
+    "FTM- 05 Call Attempt 3", "FTM- 06 Call Attempt 4",
+    "07 Prep for DP", "08 Send to DP", "09 DP R2C", "10 DP Call Attempt 1",
+    "11 DP Call Attempt 2", "12 DP Call Attempt 3", "13 DP Call Attempt 4",
+    "Rehash- no answer (30d)", "Rehash- no answer (90d)",
+}
+# Ready to Call presets whose required tags mark a house as in a call drill.
+QUEUE_ANCHORS = ("P1- 02 Ready to Call", "P2- 02 Ready To Call", "FTM- 02 Ready to Call")
 
 
 def _street(rec: dict) -> str:
@@ -48,7 +63,7 @@ def _tag_titles(rec: dict) -> set[str]:
     return {(t.get("title") if isinstance(t, dict) else t) for t in rec.get("tags") or []}
 
 
-P1_TAG = "Priority 1"                                  # every P1 preset requires it
+ANCHOR_TAGS: set[str] = set()   # Priority 1 / P2 / FTM tag titles, read live in main()
 SKIP_OWNER_WORDS = ("CUSTODIAN", " FBO", " IRA")         # one name, many investors
 # Statuses P1 02-06 exclude; filled from the live Ready to Call preset in main().
 EXCLUDED_STATUSES: set[str] = set()
@@ -60,7 +75,7 @@ def in_call_queue(rec: dict) -> bool:
     and the house's own status."""
     status = (rec.get("status") or "").strip().lower()
     tags = _tag_titles(rec)
-    return P1_TAG in tags and TAG not in tags and status not in EXCLUDED_STATUSES
+    return bool(tags & ANCHOR_TAGS) and TAG not in tags and status not in EXCLUDED_STATUSES
 
 
 def pick_main(records: list[dict]) -> dict:
@@ -216,7 +231,7 @@ def run_presets(api, commit: bool) -> None:
         sys.exit(f"Tag {TAG!r} not found. Tag the houses first.")
     for p in api.list_filter_presets():
         title = p.get("title") or ""
-        if not title.startswith(P1_CALL_PRESETS):
+        if title not in CALL_PRESETS:
             continue
         filters = p.get("filters") or {}
         mn = filters.setdefault("must", {}).setdefault("must_not", {})
@@ -245,12 +260,16 @@ def main() -> None:
     from dotenv import find_dotenv, load_dotenv
     load_dotenv(find_dotenv(usecwd=True))
     import datasift_api as api
+    tag_titles = {t.get("uuid"): t.get("title") for t in api.get_all(f"{api.CORE_BASE}/api/internal/tag/")}
     for p in api.list_filter_presets():
-        if (p.get("title") or "").startswith("P1- 02"):
-            mn = ((p.get("filters") or {}).get("must") or {}).get("must_not") or {}
+        if (p.get("title") or "") in QUEUE_ANCHORS:
+            must = (p.get("filters") or {}).get("must") or {}
+            mn = must.get("must_not") or {}
             EXCLUDED_STATUSES.update(x.strip().lower() for x in mn.get("any_property_status") or [])
-    if not EXCLUDED_STATUSES:
-        sys.exit("Could not read the P1- 02 Ready to Call preset's excluded statuses.")
+            ANCHOR_TAGS.update(tag_titles.get(u) for u in must.get("any_tags") or [] if tag_titles.get(u))
+    if not EXCLUDED_STATUSES or not ANCHOR_TAGS:
+        sys.exit("Could not read the Ready to Call presets' statuses / tags.")
+    print("Call-drill tags:", sorted(ANCHOR_TAGS))
     if args.cohort:
         with open(args.cohort, encoding="utf-8") as f:
             run_houses(api, json.load(f), args.commit)

@@ -11,28 +11,32 @@ RUBRICS = {
     "cold_call": {
         "file": "cold_call.md",
         "title": "Cold Call",
-        # Stonebridge Cold Calling Script (Jeff 2026-11-30): opener, UMBC and close are critical.
-        "weights": {"1": 25, "2": 35, "3": 25, "4": 15},
-        "categories": {"1": "The Opener", "2": "UMBC", "3": "The Close",
-                       "4": "The No, Objections and List Tone"},
+        # DataSift structure, Stonebridge script wording (Jeff 2026-12-01).
+        "weights": {"1": 20, "2": 30, "3": 15, "4": 15, "5": 20},
+        "categories": {"1": "The Opener and Decision-Maker Confirmation", "2": "UMBC Discovery",
+                       "3": "Objection Handling and List Sensitivity",
+                       "4": "Tonality and Call Control", "5": "The Close and Next Step"},
         "criteria": {
-            "1.1": "Is this [Name], wait for yes", "1.2": "The opener line",
-            "1.3": "Silence after the opener", "1.4": "Opener wording rules",
-            "1.5": "Routes the answer",
-            "2.1": "Urgency", "2.2": "Motivation", "2.3": "Ballpark", "2.4": "Condition",
-            "2.5": "UMBC delivery",
-            "3.1": "Right close for the tag", "3.2": "Booking line, two times",
-            "3.3": "Best number", "3.4": "Partner named, save the number",
-            "3.5": "Price handed to the partner",
-            "4.1": "Sorting the no", "4.2": "Objection lines", "4.3": "List-type tone",
-            "4.4": "Natural delivery",
+            "1.1": "Decision-maker confirmed first", "1.2": "The opener line with the property",
+            "1.3": "Awkwardness named", "1.4": "Routes the answer",
+            "2.1": "Urgency", "2.2": "Motivation", "2.3": "Condition", "2.4": "Ballpark",
+            "2.5": "Flow and basic level",
+            "3.1": "Who we are and how we got the number",
+            "3.2": "List-type do-not-say and tone", "3.3": "Sorting the no",
+            "3.4": "Other objections, the doc's line", "3.5": "Street name only",
+            "4.1": "Silence honored", "4.2": "Human, not script-reading",
+            "4.3": "Mirroring and active listening", "4.4": "Confident, friendly, local",
+            "4.5": "Filler-word discipline",
+            "5.1": "Time and agenda set", "5.2": "Two specific times, partner introduced",
+            "5.3": "Best number, partner named, save the number",
+            "5.4": "Right close for the tag", "5.5": "Role discipline",
         },
-        # Cold call: N/A whenever the seller made a criterion unreachable or the
-        # script does not cover the situation. Any criterion may be N/A, with a reason.
+        # Cold call: N/A whenever the seller made a criterion unreachable, the
+        # transcript lacks the signal, or the script does not cover the situation.
         "na_any": True,
         "na_allowed": set(),
         "never_na": set(),
-        "short": {"opener": ["1.1", "1.2", "1.3", "1.4", "1.5"], "conversion": "4.1"},
+        "short": {"opener": ["1.1", "1.2", "1.3", "1.4"], "conversion": "3.3"},
     },
     "lead_management": {
         "file": "lead_management.md",

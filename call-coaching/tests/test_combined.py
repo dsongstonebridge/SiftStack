@@ -77,10 +77,15 @@ def main() -> int:
     check(f"every criterion appears in combined.md ({missing})", missing == [])
 
     # Reused criteria carry the same names as the source rubrics (catches drift)
-    cold, lm = RUBRICS["cold_call"]["criteria"], RUBRICS["lead_management"]["criteria"]
-    pairs = ([(f"1.{i}", cold[f"1.{i}"]) for i in range(1, 5)] +
-             [(f"2.{i}", cold[f"3.{i}"]) for i in range(1, 6)] +
-             [(f"{c + 2}.{i}", lm[f"{c}.{i}"]) for c in (2, 3, 4, 5) for i in range(1, 6) if f"{c}.{i}" in lm])
+    # The combined opening (parts 1-2) reuses the DataSift ORIGINAL cold-call
+    # rubric (1-cold-call-rubric.md), not cold_call.md (Stonebridge wording).
+    orig = (Path(grade.RUBRIC_DIR) / "1-cold-call-rubric.md").read_text(encoding="utf-8").lower()
+    opening = [k for k in spec["criteria"] if k.split(".")[0] in ("1", "2")]
+    not_in_orig = [k for k in opening
+                   if spec["criteria"][k].lower().replace("how did you get my info", '"how did you get my info"') not in orig]
+    check(f"opening criteria come from the DataSift original ({not_in_orig})", not_in_orig == [])
+    lm = RUBRICS["lead_management"]["criteria"]
+    pairs = [(f"{c + 2}.{i}", lm[f"{c}.{i}"]) for c in (2, 3, 4, 5) for i in range(1, 6) if f"{c}.{i}" in lm]
     drift = [k for k, name in pairs if spec["criteria"][k] != name]
     check(f"reused criteria match their source names ({drift})", drift == [])
 

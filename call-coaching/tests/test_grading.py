@@ -115,9 +115,9 @@ def main() -> int:
     short_js = {"call_id": "CAtest", "pipeline": "cold_call", "caller": "Diego", "call_type": "short",
                 "duration_seconds": 20, "outcome": "no", "auto_fail": "PASS", "total": 40.0, "band": "Needs Work",
                 "opener": 3.0, "conversion": 3, "conversion_attempted": True,
-                "criteria": {"1.1": 3, "1.2": 3, "1.3": 3, "1.4": None, "1.5": 3, "4.1": 3}, "recording_url": "x"}
+                "criteria": {"1.1": 3, "1.2": 3, "1.3": 3, "1.4": None, "3.3": 3}, "recording_url": "x"}
     rows = ("| 1.1 x | 3 | \"is this Pat\" |\n| 1.2 x | 3 | \"any plans for it\" |\n| 1.3 x | 3 | \"a little random\" |\n"
-            "| 1.4 x | N/A | N/A: no hesitation |\n| 1.5 x | 3 | \"is this Pat\" |\n| 4.1 x | 3 | \"no now or just no never\" |")
+            "| 1.4 x | N/A | N/A: no hesitation |\n| 3.3 x | 3 | \"no now or just no never\" |")
     short_txt = "SHORT CALL REPORT\nOPENER\n| Criterion | Score | Evidence |\n|---|---|---|\n" + rows + "\n\n```json\n"
     errs = run(short_txt + json.dumps(short_js) + "\n```\n")
     check("short with total caught", any("never ranked" in e for e in errs))

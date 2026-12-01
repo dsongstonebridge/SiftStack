@@ -1333,9 +1333,38 @@ def _merge_writeback(total: dict, part: dict) -> None:
             total[k] = v
 
 
+def _merge_owner_subjects(group: list[dict]) -> dict:
+    """One subject for the single board post of an owner with several records.
+
+    Each record of the owner was traced at its own address, so the people and
+    numbers can differ between them; the post lists the union (by name, then
+    by number), so nothing found on any of the records is left off the board.
+    """
+    if len(group) == 1:
+        return group[0]
+    merged = dict(group[0])
+    people: dict[tuple, dict] = {}
+    order: list[tuple] = []
+    for s in group:
+        for p in s.get("people") or []:
+            key = (bool(p.get("is_primary")), (p.get("name") or "").strip().upper())
+            if key not in people:
+                people[key] = {**p, "phones": []}
+                order.append(key)
+            have = {ph.get("number") for ph in people[key]["phones"]}
+            for ph in p.get("phones") or []:
+                if ph.get("number") not in have:
+                    people[key]["phones"].append(ph)
+                    have.add(ph.get("number"))
+    merged["people"] = [people[k] for k in order]
+    merged["has_results"] = any(s.get("has_results") for s in group)
+    merged["datasift_pending"] = any(s.get("datasift_pending") for s in group)
+    return merged
+
+
 def writeback(subjects: list[dict], *, sources: list[str],
                dry_run: bool = True) -> dict:
-    """Write phones + tags + one message-board post per record.
+    """Write phones + tags per record, and ONE message-board post per owner.
 
     Honors `dry_run` by flipping datasift_api's global switch, so nothing can
     slip through a code path that forgot to check.
@@ -1467,15 +1496,33 @@ def writeback(subjects: list[dict], *, sources: list[str],
         except _api.DataSiftAPIError as e:
             logger.warning("add_tags failed for %s: %s", uuid, e)
 
-        try:
-            _api.post_message_board(owner_uuid,
-                                     build_message_board(s, sources=sources))
-            result["posted"] += 1
-        except _api.DataSiftAPIError as e:
-            logger.warning("message board failed for %s: %s", uuid, e)
-
+        # The board post is NOT made here: it goes once per OWNER, after all
+        # of that owner's records are written (see _one_owner below).
         result["records"] += 1
         return result
+
+    def _one_owner(group: list[dict]) -> dict:
+        # 2026-12-01: one DataSift owner can sit on several property records
+        # (James Reis owns 4 Hickory St houses, all one owner uuid). The board
+        # lives on the OWNER, so posting per record put the same summary on
+        # it 4 times. Records of one owner run in sequence (never two writes
+        # to the same owner at once), then ONE post covers all of them.
+        total = {"records": 0, "phones": 0, "tagged": 0, "posted": 0, "skipped": []}
+        for s in group:
+            _merge_writeback(total, _safe(s))
+        owner_uuid = group[0].get("owner_uuid")
+        if not owner_uuid:
+            return total
+        merged = _merge_owner_subjects(group)
+        try:
+            _api.post_message_board(owner_uuid,
+                                     build_message_board(merged, sources=sources))
+            total["posted"] += 1
+        except _api.DataSiftAPIError as e:
+            logger.warning("message board failed for owner %s: %s", owner_uuid, e)
+        if len(group) > 1:
+            total["owner_posts_saved"] = total.get("owner_posts_saved", 0) + len(group) - 1
+        return total
 
     def _safe(s: dict) -> dict:
         # One record's unexpected error must not discard every other record's
@@ -1489,8 +1536,12 @@ def writeback(subjects: list[dict], *, sources: list[str],
                                  "reason": f"writeback error: {e}"}]}
 
     try:
+        groups: dict[str, list[dict]] = {}
+        for i, s in enumerate(subjects):
+            # No owner uuid: its own group (keyed so it never merges).
+            groups.setdefault(s.get("owner_uuid") or f"_none_{i}", []).append(s)
         with ThreadPoolExecutor(max_workers=PARALLEL_WORKERS) as ex:
-            partials = list(ex.map(_safe, subjects))
+            partials = list(ex.map(_one_owner, groups.values()))
     finally:
         _api.set_dry_run(False)
     for part in partials:

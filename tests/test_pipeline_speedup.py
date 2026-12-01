@@ -332,6 +332,63 @@ def test_one_bad_record_does_not_sink_the_run():
           len(subs) == 4 and len(unres) == 1 and "resolve error" in unres[0]["reason"])
 
 
+def test_one_board_post_per_owner_with_several_records():
+    """2026-12-01: James Reis owns 4 houses, one owner uuid. 4 posts -> 1."""
+    subjects = []
+    for i in range(4):
+        subjects.append({
+            "property_uuid": f"p{i}", "owner_uuid": "oREIS", "has_results": True,
+            "property_address": f"{14208 + 4 * i} S Hickory St", "name": "James Reis",
+            "people": [{"name": "James Reis", "relationship": None, "is_primary": True,
+                        "phones": [{"number": f"918555000{i % 2}", "sources": ["Tracerfy"],
+                                    "tier": "Dial First"}]}]})
+    subjects.append({"property_uuid": "pX", "owner_uuid": "oOTHER", "has_results": True,
+                     "property_address": "1 Main St", "name": "Pat Other",
+                     "people": [{"name": "Pat Other", "relationship": None, "is_primary": True,
+                                 "phones": [{"number": "9185559999", "sources": ["Tracerfy"]}]}]})
+    posted, lock = [], threading.Lock()
+    active, overlap = {}, []
+
+    def fake_upsert(ou, ph):
+        with lock:
+            if active.get(ou):
+                overlap.append(ou)
+            active[ou] = True
+        time.sleep(0.01)
+        with lock:
+            active[ou] = False
+
+    stubs = {
+        "get_property": lambda u: {"owner": {"phones": []}},
+        "upsert_phones": fake_upsert,
+        "apply_phone_tags_verified": lambda ou, m: {"ok": True, "missing": {}},
+        "add_tags": lambda u, t: None,
+        "post_message_board": lambda ou, msg: (lock.acquire(), posted.append((ou, msg)),
+                                               lock.release()),
+    }
+    saved = {k: getattr(ds, k) for k in stubs}
+    saved_mail, saved_cur = sta._write_mailing_address, sta._current_phone_state
+    for k, v in stubs.items():
+        setattr(ds, k, v)
+    sta._write_mailing_address = lambda s, result: None
+    sta._current_phone_state = lambda u: {}
+    try:
+        res = sta.writeback(subjects, sources=["Tracerfy"], dry_run=False)
+    finally:
+        for k, v in saved.items():
+            setattr(ds, k, v)
+        sta._write_mailing_address, sta._current_phone_state = saved_mail, saved_cur
+        ds.set_dry_run(False)
+    owners = sorted(o for o, _ in posted)
+    check("owner board: one post per owner", owners == ["oOTHER", "oREIS"], str(owners))
+    check("owner board: all 5 records still written", res["records"] == 5)
+    check("owner board: 3 duplicate posts avoided", res.get("owner_posts_saved") == 3)
+    reis = next(m for o, m in posted if o == "oREIS")
+    check("owner board: the one post lists numbers from every record",
+          "0000" in reis and "0001" in reis, reis)
+    check("owner board: one owner's records never written at the same time", not overlap)
+
+
 if __name__ == "__main__":
     test_pacer()
     test_connection_retry()
@@ -339,5 +396,6 @@ if __name__ == "__main__":
     test_tracerfy_unconfirmed_job_keeps_rows()
     test_parallel_resolve_and_writeback()
     test_one_bad_record_does_not_sink_the_run()
+    test_one_board_post_per_owner_with_several_records()
     print(f"\nFAILURES: {len(FAILS)}")
     sys.exit(1 if FAILS else 0)

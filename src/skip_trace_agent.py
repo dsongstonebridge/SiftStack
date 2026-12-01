@@ -1122,6 +1122,17 @@ def _signing_chain_block(subject: dict) -> str:
     return "\n".join(lines)
 
 
+def owner_houses_line(group: list[dict]) -> str:
+    """'SAME OWNER, N HOUSES: a; b; c' for an owner with several records."""
+    seen: list[str] = []
+    for s in group:
+        a = (s.get("property_address") or "").strip()
+        if a and a.upper() not in {x.upper() for x in seen}:
+            seen.append(a)
+    return (f"SAME OWNER, {len(seen)} HOUSES: " + "; ".join(seen)
+            + ". Call once and ask about all of them.")
+
+
 def build_message_board(subject: dict, *, sources: list[str]) -> str:
     """One combined post per record, in his house format.
 
@@ -1514,9 +1525,13 @@ def writeback(subjects: list[dict], *, sources: list[str],
         if not owner_uuid:
             return total
         merged = _merge_owner_subjects(group)
+        text = build_message_board(merged, sources=sources)
+        if len(group) > 1:
+            # Jeff, 2026-12-01 (option 3): the owner board shows on every one
+            # of his houses, so it names all of them for the caller.
+            text += "\n\n" + owner_houses_line(group)
         try:
-            _api.post_message_board(owner_uuid,
-                                     build_message_board(merged, sources=sources))
+            _api.post_message_board(owner_uuid, text)
             total["posted"] += 1
         except _api.DataSiftAPIError as e:
             logger.warning("message board failed for owner %s: %s", owner_uuid, e)

@@ -387,6 +387,11 @@ def test_one_board_post_per_owner_with_several_records():
     check("owner board: the one post lists numbers from every record",
           "0000" in reis and "0001" in reis, reis)
     check("owner board: one owner's records never written at the same time", not overlap)
+    check("owner board: names all 4 houses",
+          "SAME OWNER, 4 HOUSES" in reis and all(f"{14208 + 4 * i} S Hickory St" in reis
+                                                for i in range(4)), reis)
+    other = next(m for o, m in posted if o == "oOTHER")
+    check("owner board: a one-house owner gets no house list", "SAME OWNER" not in other)
 
 
 if __name__ == "__main__":

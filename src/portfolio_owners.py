@@ -24,8 +24,11 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import logging
 import sys
 from collections import defaultdict
+
+log = logging.getLogger("portfolio_owners")
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -147,10 +150,10 @@ def note_text(owner: str, main: dict, records: list[dict], this: dict) -> str:
     ordered = [main] + [r for r in records if r["uuid"] != main["uuid"]]
     if this["uuid"] == main["uuid"]:
         here = (f"This is the MAIN house. The other {len(records) - 1} are tagged "
-                f"{TAG} and kept out of P1 Ready to Call and Call Attempts.")
+                f"{TAG} and kept out of the call presets (P1, P2, FTM, DP, rehash).")
     else:
-        here = (f"This house is tagged {TAG} and kept out of P1 Ready to Call and "
-                f"Call Attempts. Work this owner from the main house, {_street(main)}.")
+        here = (f"This house is tagged {TAG} and kept out of the call presets "
+                f"(P1, P2, FTM, DP, rehash). Work this owner from the main house, {_street(main)}.")
     return "\n".join([
         f"{NOTE_PREFIX}: {owner} owns {len(records)} houses in our CRM. "
         "Call once and ask about all of them.",
@@ -161,6 +164,84 @@ def note_text(owner: str, main: dict, records: list[dict], this: dict) -> str:
     ])
 
 
+def owner_houses(api, owner_uuid: str, owner: str) -> list[str]:
+    """Every property in the CRM on this exact DataSift owner. There is no
+    owner -> properties route, so search by the owner's name (verified with a
+    control: a made-up name returns nothing) and keep only rows whose owner
+    uuid matches, so a namesake never joins the group."""
+    import requests
+    if not owner:
+        return []
+    out: list[str] = []
+    for offset in (0, 50):
+        h = api._headers(has_body=True)
+        h["x-http-method-override"] = "GET"
+        api._pace()
+        r = requests.post(f"{api.CORE_BASE}/api/internal/property/", headers=h, timeout=45,
+                          json={"limit": 50, "offset": offset,
+                                "query": {"must": {"search": owner}}})
+        r.raise_for_status()
+        rows = api._page_items(r.json() or {})
+        out += [x["uuid"] for x in rows if (x.get("owner") or {}).get("uuid") == owner_uuid]
+        if len(rows) < 50:
+            break
+    return list(dict.fromkeys(out))
+
+
+def process_owner(api, uuids: list[str], commit: bool, show_sample: bool = False) -> str:
+    """Main house + tags + one board note per house for ONE owner. Returns
+    'done', 'skipped' or 'failed'."""
+    recs = [api.get_property(u) for u in dict.fromkeys(uuids)]
+    if len(recs) < 2:
+        return "skipped"
+    owner = _owner_name(recs[0])
+    if any(w in f" {owner.upper()}" for w in SKIP_OWNER_WORDS):
+        log.info("%s: SKIPPED, a custodian/IRA name can hide several investors", owner)
+        return "skipped"
+    main = pick_main(recs)
+    if not in_call_queue(main):
+        where = "; ".join(_street(r) + " status=" + str(r.get("status")) for r in recs)
+        log.info("%s: SKIPPED, none of the houses is in a call drill (%s)", owner, where)
+        return "skipped"
+    log.info("%s: %d houses, main %s", owner, len(recs), _street(main))
+    failed = False
+    for r in recs:
+        secondary = r["uuid"] != main["uuid"]
+        text = note_text(owner, main, recs, r)
+        have = _tag_titles(r)
+        want_tags = [MULTI_TAG] + ([TAG] if secondary else [])
+        add = [t for t in want_tags if t not in have]
+        board = api.get_property_message_board(r["uuid"])
+        old = next((m for m in board
+                    if (m.get("message") or "").startswith(NOTE_PREFIX)), None)
+        note = ("post" if old is None else
+                "already current" if old.get("message") == text else "update")
+        log.info("  %s %s: tags %s, note %s [attempts=%s status=%s]",
+                 "secondary" if secondary else "MAIN     ", _street(r), add or "ok", note,
+                 r.get("predictivecall_attempts") or 0, r.get("status"))
+        if show_sample:
+            log.info("\n%s\n", text)
+            show_sample = False
+        if not commit:
+            continue
+        if add:
+            api.add_tags(r["uuid"], add)
+        if note == "post":
+            api.post_property_message_board(r["uuid"], text)
+        elif note == "update":
+            # Edit the earlier note in place: one note per house, never a pile.
+            api.update_property_message_board(r["uuid"], old["uuid"], text)
+        back_tags = _tag_titles(api.get_property(r["uuid"]))
+        notes = [m for m in api.get_property_message_board(r["uuid"])
+                 if (m.get("message") or "").startswith(NOTE_PREFIX)]
+        if not (all(t in back_tags for t in want_tags)
+                and len(notes) == 1 and notes[0].get("message") == text):
+            log.warning("    READ-BACK FAILED %s tags=%s notes=%d",
+                        _street(r), sorted(back_tags), len(notes))
+            failed = True
+    return "failed" if failed else "done"
+
+
 def run_houses(api, cohort: list[dict], commit: bool) -> None:
     groups: dict[str, list[str]] = defaultdict(list)
     for r in cohort:
@@ -168,54 +249,73 @@ def run_houses(api, cohort: list[dict], commit: bool) -> None:
         if ou:
             groups[ou].append(r["uuid"])
     multi = {ou: uu for ou, uu in groups.items() if len(set(uu)) > 1}
-    print(f"{len(multi)} owner(s) with more than one house in the cohort")
-    show_sample = True
-    for ou, uuids in multi.items():
-        recs = [api.get_property(u) for u in dict.fromkeys(uuids)]
-        owner = _owner_name(recs[0])
-        if any(w in f" {owner.upper()}" for w in SKIP_OWNER_WORDS):
-            print(f"\n{owner}: SKIPPED, a custodian/IRA name can hide several investors")
-            continue
-        main = pick_main(recs)
-        if not in_call_queue(main):
-            where = "; ".join(_street(r) + " status=" + str(r.get("status")) for r in recs)
-            print(f"\n{owner}: SKIPPED, none of the houses is in the P1 call queue ({where})")
-            continue
-        print(f"\n{owner}: main {_street(main)}")
-        for r in recs:
-            secondary = r["uuid"] != main["uuid"]
-            text = note_text(owner, main, recs, r)
-            have = _tag_titles(r)
-            want_tags = [MULTI_TAG] + ([TAG] if secondary else [])
-            add = [t for t in want_tags if t not in have]
-            board = api.get_property_message_board(r["uuid"])
-            old = next((m for m in board
-                        if (m.get("message") or "").startswith(NOTE_PREFIX)), None)
-            note = ("post" if old is None else
-                    "already current" if old.get("message") == text else "update")
-            print(f"  {'secondary' if secondary else 'MAIN     '} {_street(r)}: "
-                  f"tags {add or 'ok'}, note {note}  [in queue={in_call_queue(r)} "
-                  f"attempts={r.get('predictivecall_attempts') or 0} status={r.get('status')}]")
-            if show_sample:
-                print("\n" + text + "\n")
-                show_sample = False
-            if not commit:
-                continue
-            if add:
-                api.add_tags(r["uuid"], add)
-            if note == "post":
-                api.post_property_message_board(r["uuid"], text)
-            elif note == "update":
-                # Edit the earlier note in place: one note per house, never a pile.
-                api.update_property_message_board(r["uuid"], old["uuid"], text)
-            back_tags = _tag_titles(api.get_property(r["uuid"]))
-            notes = [m for m in api.get_property_message_board(r["uuid"])
-                     if (m.get("message") or "").startswith(NOTE_PREFIX)]
-            if not (all(t in back_tags for t in want_tags)
-                    and len(notes) == 1 and notes[0].get("message") == text):
-                print(f"    READ-BACK FAILED tags={sorted(back_tags)} notes={len(notes)}")
+    log.info("%d owner(s) with more than one house in the cohort", len(multi))
+    first = True
+    for uuids in multi.values():
+        process_owner(api, uuids, commit, show_sample=first)
+        first = False
     if not commit:
-        print("\nDRY RUN: nothing written. Add --commit.")
+        log.info("DRY RUN: nothing written. Add --commit.")
+
+
+_rules_loaded = False
+
+
+def load_rules(api) -> None:
+    """Read which tags put a house in a call drill and which statuses take it
+    out, live from the Ready to Call presets."""
+    global _rules_loaded
+    if _rules_loaded:
+        return
+    tag_titles = {t.get("uuid"): t.get("title")
+                  for t in api.get_all(f"{api.CORE_BASE}/api/internal/tag/")}
+    for p in api.list_filter_presets():
+        if (p.get("title") or "") in QUEUE_ANCHORS:
+            must = (p.get("filters") or {}).get("must") or {}
+            mn = must.get("must_not") or {}
+            EXCLUDED_STATUSES.update(x.strip().lower() for x in mn.get("any_property_status") or [])
+            ANCHOR_TAGS.update(tag_titles.get(u) for u in must.get("any_tags") or []
+                               if tag_titles.get(u))
+    if not EXCLUDED_STATUSES or not ANCHOR_TAGS:
+        raise RuntimeError("Could not read the Ready to Call presets' statuses / tags.")
+    _rules_loaded = True
+
+
+def run_after_trace(subjects: list[dict], commit: bool) -> dict:
+    """Runs at the end of every skip trace (main.py). For each traced owner,
+    finds ALL of that owner's houses in the CRM (not just this batch) and,
+    when there are 2+, picks the main house, tags the rest and writes the
+    board notes. Never raises: a failure here leaves owners showing more than
+    once, exactly as before, and never touches the trace itself."""
+    import datasift_api as api
+    tally = {"owners": 0, "done": 0, "skipped": 0, "failed": 0}
+    try:
+        load_rules(api)
+    except Exception as e:                       # noqa: BLE001
+        log.warning("multi-house owners: skipped, could not read presets (%s)", e)
+        return tally
+    seen: set[str] = set()
+    for s in subjects:
+        ou = s.get("owner_uuid")
+        if not ou or ou in seen:
+            continue
+        seen.add(ou)
+        try:
+            o = api._request("GET", f"{api.CORE_BASE}/api/internal/owner/{ou}/") or {}
+            name = (o.get("company") or
+                    f"{o.get('first_name') or ''} {o.get('last_name') or ''}").strip()
+            houses = owner_houses(api, ou, name)
+            if len(houses) < 2:
+                continue
+            tally["owners"] += 1
+            tally[process_owner(api, houses, commit)] += 1
+        except Exception as e:                   # noqa: BLE001
+            log.warning("multi-house owners: %s failed (%s)", ou, e)
+            tally["failed"] += 1
+    log.info("multi-house owners: %d found, %d done, %d skipped, %d failed%s",
+             tally["owners"], tally["done"], tally["skipped"], tally["failed"],
+             "" if commit else " (DRY RUN, nothing written)")
+    return tally
 
 
 def _tag_uuid(api) -> str | None:
@@ -257,18 +357,11 @@ def main() -> None:
     ap.add_argument("--presets", action="store_true", help="exclude the tag from P1 02-06")
     ap.add_argument("--commit", action="store_true")
     args = ap.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
     from dotenv import find_dotenv, load_dotenv
     load_dotenv(find_dotenv(usecwd=True))
     import datasift_api as api
-    tag_titles = {t.get("uuid"): t.get("title") for t in api.get_all(f"{api.CORE_BASE}/api/internal/tag/")}
-    for p in api.list_filter_presets():
-        if (p.get("title") or "") in QUEUE_ANCHORS:
-            must = (p.get("filters") or {}).get("must") or {}
-            mn = must.get("must_not") or {}
-            EXCLUDED_STATUSES.update(x.strip().lower() for x in mn.get("any_property_status") or [])
-            ANCHOR_TAGS.update(tag_titles.get(u) for u in must.get("any_tags") or [] if tag_titles.get(u))
-    if not EXCLUDED_STATUSES or not ANCHOR_TAGS:
-        sys.exit("Could not read the Ready to Call presets' statuses / tags.")
+    load_rules(api)
     print("Call-drill tags:", sorted(ANCHOR_TAGS))
     if args.cohort:
         with open(args.cohort, encoding="utf-8") as f:

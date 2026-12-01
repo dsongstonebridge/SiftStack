@@ -2739,6 +2739,15 @@ def _run_skip_trace(args) -> None:
                 len(res["subjects"]), len(res["unresolved"]), res["spend_estimate"])
     for u in res["unresolved"]:
         logger.warning("  unresolved: %s", _json.dumps(u)[:160])
+    # Jeff, 2026-12-01: an owner with several houses shows ONCE in the call
+    # presets. Finds each traced owner's other houses in the CRM, keeps one
+    # main house, tags the rest Portfolio Secondary and writes one property
+    # board note per house. Writes only on --commit; never breaks the trace.
+    try:
+        from portfolio_owners import run_after_trace
+        run_after_trace(res.get("subjects") or [], commit=not dry)
+    except Exception as e:                       # noqa: BLE001
+        logger.warning("multi-house owners step failed (trace unaffected): %s", e)
     if res.get("already_traced"):
         logger.warning("ALREADY TRACED - %d record(s) skipped, nothing billed for them "
                        "(pass --allow-retrace only if a second trace is really wanted):",

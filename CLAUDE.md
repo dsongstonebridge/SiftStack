@@ -16,6 +16,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **This fork is focused on Tulsa County, Oklahoma** (OSCN, Tulsa County Assessor/Treasurer/Clerk, Tulsa World; see the Tulsa sections below). The Knox and Blount, Tennessee material is Ty's upstream and is kept so future upstream syncs merge cleanly; it is not this operation's market. Business timezone defaults to America/Chicago here. A realtor sphere-of-influence beta runs on the Columbus OH metro (the `soi_*` modules; see "Sphere of Influence Pipeline").
 
+**This fork (`dsongstonebridge/SiftStack`) is PRIVATE as of 2026-12-01** (switched with `gh repo edit --visibility private`; GitHub's settings page would not allow it). Ty's upstream is still public. Older lines below that say "this repo is PUBLIC" either are Ty's text about his upstream (left as written so upstream syncs merge cleanly) or explain why something was kept out of this repo; those things stay where they are. Private is not a reason to commit secrets: `.env`, tokens, session files and owner data stay gitignored exactly as before. Only Jeff's account can see the repo; anyone else needs to be added as a collaborator. GitHub Actions runs now count against the free private-repo minutes.
+
 8. **REI Skill Library:** 21 Claude Co-Work skill files (`.skill`/`.plugin` ZIPs) for distribution to DataSift community via [learn.datasift.ai/claude-skills-rei](https://learn.datasift.ai/claude-skills-rei). Skills teach Claude specific REI workflows when uploaded to Co-Work sessions or Projects.
 
 ## Working with Jeff (read first; his frustrations, 2026-10-27/28)

@@ -257,10 +257,87 @@ def test_parallel_resolve_and_writeback():
           any("did not land" in x["reason"] for x in res["skipped"]))
 
 
+def test_tracerfy_unconfirmed_job_keeps_rows():
+    """Job never shows up as finished: return what was read, not nothing."""
+    def fake_post(url, **kw):
+        return _Resp(200, {"queue_id": 888})
+
+    def fake_get(url, **kw):
+        if url == tst.TRACERFY_QUEUES_URL:
+            return _Resp(500, {})          # job list unreadable the whole time
+        return _Resp(200, [{"first_name": "A"}] * 12)
+
+    o = (tst.requests.post, tst.requests.get, tst.time.sleep, tst.cfg.TRACERFY_API_KEY)
+    tst.requests.post, tst.requests.get = fake_post, fake_get
+    tst.time.sleep = lambda s: None
+    tst.cfg.TRACERFY_API_KEY = "k"
+    try:
+        rows = tst.trace_contacts([{"first_name": "A", "last_name": "B"}], timeout_sec=20)
+    finally:
+        tst.requests.post, tst.requests.get, tst.time.sleep, tst.cfg.TRACERFY_API_KEY = o
+    check("Tracerfy: an unconfirmed paid job still returns its rows", len(rows) == 12,
+          f"got {len(rows)}")
+
+
+def test_one_bad_record_does_not_sink_the_run():
+    subjects = [{"property_uuid": f"p{i}", "owner_uuid": f"o{i}", "property_address": f"{i} Main",
+                 "first": "F", "last": "L", "name": "F L", "has_results": True,
+                 "existing_phones": [], "already_traced": [], "people": [
+                     {"first": "F", "last": "L", "name": "F L", "relationship": None,
+                      "is_primary": True, "sources": ["Tracerfy"], "emails": [],
+                      "phones": [{"number": f"91855501{i:02d}", "sources": ["Tracerfy"],
+                                  "type_raw": "Mobile", "tier": "Dial First", "score": 90}]}]}
+                for i in range(6)]
+
+    def get_prop(u):
+        if u == "p2":
+            raise KeyError("boom")      # not a DataSiftAPIError
+        return _fake_record(int(u[1:]))
+
+    stubs = {"get_property": get_prop, "upsert_phones": lambda ou, ph: None,
+             "apply_phone_tags_verified": lambda ou, m: (
+                 {"ok": False, "missing": m, "on_record": {}} if ou == "o4"
+                 else {"ok": True, "missing": {}}),
+             "add_tags": lambda u, t: None, "post_message_board": lambda ou, msg: None}
+    saved = {k: getattr(ds, k) for k in stubs}
+    saved_sweep, saved_mail = sta._final_tag_sweep, sta._write_mailing_address
+    sweeps = []
+    for k, v in stubs.items():
+        setattr(ds, k, v)
+    sta._final_tag_sweep = lambda result: sweeps.append(result.pop("_sweep"))
+    sta._write_mailing_address = lambda s, result: None
+    try:
+        res = sta.writeback(subjects, sources=["Tracerfy"], dry_run=False)
+    finally:
+        for k, v in saved.items():
+            setattr(ds, k, v)
+        sta._final_tag_sweep, sta._write_mailing_address = saved_sweep, saved_mail
+        ds.set_dry_run(False)
+    check("writeback: one record's error leaves the other 5 counted", res["records"] == 5,
+          f"records={res['records']}")
+    check("writeback: the error is reported, not swallowed",
+          any("writeback error" in x["reason"] for x in res["skipped"]))
+    check("writeback: the end-of-run sweep still runs", len(sweeps) == 1 and "o4" in sweeps[0])
+
+    o = (ds.find_property_by_address, ds.get_property)
+    ds.find_property_by_address = lambda st, c: (_ for _ in ()).throw(ValueError("x")) \
+        if st.startswith("3 ") else {"uuid": "p" + st.split()[0]}
+    ds.get_property = lambda u: _fake_record(int(u[1:]))
+    try:
+        subs, unres = sta.resolve_subjects([{"street": f"{i} Main St", "city": "Tulsa"}
+                                            for i in range(5)])
+    finally:
+        ds.find_property_by_address, ds.get_property = o
+    check("resolve: one row's error lands in unresolved, others resolve",
+          len(subs) == 4 and len(unres) == 1 and "resolve error" in unres[0]["reason"])
+
+
 if __name__ == "__main__":
     test_pacer()
     test_connection_retry()
     test_tracerfy_waits_for_job()
+    test_tracerfy_unconfirmed_job_keeps_rows()
     test_parallel_resolve_and_writeback()
+    test_one_bad_record_does_not_sink_the_run()
     print(f"\nFAILURES: {len(FAILS)}")
     sys.exit(1 if FAILS else 0)

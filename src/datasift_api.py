@@ -87,7 +87,12 @@ logger = logging.getLogger(__name__)
 CORE_BASE = config.DATASIFT_API_CORE_BASE
 SIFTMAP_BASE = config.DATASIFT_API_SIFTMAP_BASE
 
-_MIN_INTERVAL_SECONDS = 0.5  # ~2 req/s
+# ~83 calls/min. DataSift allows 120/min AND 5,000/hr per account, and the
+# live SMS agent shares this account: it re-reads DataSift before every send
+# and HOLDS the text when that read fails. Single-threaded, request latency
+# kept the real rate well under 120; with parallel workers (2026-12-01) the
+# pacer is the real ceiling, so leave headroom for the SMS agent.
+_MIN_INTERVAL_SECONDS = 0.72
 _last_request_at = 0.0
 
 _JWT_REFRESH_SECONDS = 30 * 60  # re-mint well inside the ~48h expiry, per docs' own guidance

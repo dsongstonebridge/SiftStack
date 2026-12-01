@@ -66,7 +66,7 @@ def _queue_pending(queue_id) -> bool | None:
     return None
 
 
-def trace_contacts(contacts: list[dict], timeout_sec: int = 300) -> list[dict]:
+def trace_contacts(contacts: list[dict], timeout_sec: int = 900) -> list[dict]:
     """Batch skip-trace a list of plain contact dicts — not tied to the
     NoticeData scraper pipeline. Built for raw property-template CSVs
     (Property Street/City/State/Zip, First Name, Last Name) fed in through
@@ -142,6 +142,7 @@ def trace_contacts(contacts: list[dict], timeout_sec: int = 300) -> list[dict]:
                     "from /v1/api/queues/ if this run dies)", queue_id)
         elapsed = 0
         poll_interval = 5
+        last_rows: list[dict] = []
         while elapsed < timeout_sec:
             time.sleep(poll_interval)
             elapsed += poll_interval
@@ -165,6 +166,7 @@ def trace_contacts(contacts: list[dict], timeout_sec: int = 300) -> list[dict]:
                 # running. 2026-12-01: a 102-row job was read after 7s with 4
                 # rows and the other 79 paid hits were dropped. Only return
                 # once the job itself says it is finished.
+                last_rows = result_data
                 if _queue_pending(queue_id) is not False:
                     continue
                 logger.info("Tracerfy: %d record(s) returned", len(result_data))
@@ -178,6 +180,14 @@ def trace_contacts(contacts: list[dict], timeout_sec: int = 300) -> list[dict]:
                 if status == "failed":
                     logger.warning("Tracerfy batch job %s failed", queue_id)
                     return []
+        if last_rows:
+            # The job is paid for. Better the rows we have than nothing, but
+            # say loudly that they may be incomplete and how to get the rest.
+            logger.error("Tracerfy job %s not confirmed finished after %ds - returning the "
+                         "%d row(s) read so far. Full results stay downloadable free from "
+                         "/v1/api/queues/ (job %s); do NOT re-submit.",
+                         queue_id, timeout_sec, len(last_rows), queue_id)
+            return last_rows
         logger.warning("Tracerfy batch job %s timed out after %ds", queue_id, timeout_sec)
         return []
     except Exception as e:
@@ -539,8 +549,9 @@ def batch_skip_trace(
         est_wait = queue_data.get("estimated_wait_seconds", "unknown")
         logger.info("  Tracerfy batch job %s submitted (est. %ss)", queue_id, est_wait)
 
-        # Poll for results (up to 5 minutes)
-        for attempt in range(60):
+        # Poll for results (up to 15 minutes; big batches take longer than 5)
+        last_rows: list[dict] = []
+        for attempt in range(180):
             time.sleep(5)
             result_resp = requests.get(
                 f"{TRACERFY_QUEUE_URL}{queue_id}",
@@ -560,6 +571,7 @@ def batch_skip_trace(
                     continue
                 # Rows arrive while the job is still running - see
                 # trace_contacts(). Wait for the job to say it is done.
+                last_rows = result_data
                 if _queue_pending(queue_id) is not False:
                     continue
                 records = result_data
@@ -589,8 +601,14 @@ def batch_skip_trace(
 
             return stats
 
-        logger.warning("Tracerfy batch job %s timed out after 5 min", queue_id)
         stats["cost"] = stats["submitted"] * 0.02  # Still charged
+        if last_rows:
+            logger.error("Tracerfy job %s not confirmed finished after 15 min - matching the "
+                         "%d row(s) read so far. Full results stay downloadable free from "
+                         "/v1/api/queues/; do NOT re-submit.", queue_id, len(last_rows))
+            _match_results(last_rows, lookup_map, stats)
+            return stats
+        logger.warning("Tracerfy batch job %s timed out after 15 min", queue_id)
         return stats
 
     except Exception as e:
@@ -681,7 +699,7 @@ def _retry_compound_names(
 
         logger.info("  Tracerfy retry job %s submitted", queue_id)
 
-        for attempt in range(60):
+        for attempt in range(180):
             time.sleep(5)
             result_resp = requests.get(
                 f"{TRACERFY_QUEUE_URL}{queue_id}",
@@ -693,6 +711,8 @@ def _retry_compound_names(
 
             if isinstance(result_data, list):
                 if not result_data:
+                    continue
+                if _queue_pending(queue_id) is not False:   # partial rows - see trace_contacts()
                     continue
                 records = result_data
             elif isinstance(result_data, dict):

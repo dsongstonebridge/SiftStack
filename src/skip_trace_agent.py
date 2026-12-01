@@ -279,9 +279,16 @@ def resolve_subjects(rows: Iterable[dict]) -> tuple[list[dict], list[dict]]:
     # 119). Lookups are independent and read-only, so run PARALLEL_WORKERS
     # at once; datasift_api._pace() still holds the account-wide ceiling.
     # Output order matches input order.
+    def _safe(row: dict) -> tuple[list[dict], list[dict]]:
+        try:
+            return _one(row)
+        except Exception as e:                    # noqa: BLE001 - one bad row never sinks the batch
+            logger.exception("resolve: failed on %r", row.get("street"))
+            return [], [{**row, "reason": f"resolve error: {e}"}]
+
     subjects, unresolved = [], []
     with ThreadPoolExecutor(max_workers=PARALLEL_WORKERS) as ex:
-        for subs, unres in ex.map(_one, list(rows)):
+        for subs, unres in ex.map(_safe, list(rows)):
             subjects.extend(subs)
             unresolved.extend(unres)
     logger.info("resolve: %d subject(s), %d unresolved", len(subjects), len(unresolved))
@@ -1470,9 +1477,20 @@ def writeback(subjects: list[dict], *, sources: list[str],
         result["records"] += 1
         return result
 
+    def _safe(s: dict) -> dict:
+        # One record's unexpected error must not discard every other record's
+        # tally (or skip the end-of-run tag sweep): report it and move on.
+        try:
+            return _one(s)
+        except Exception as e:                    # noqa: BLE001
+            logger.exception("writeback failed on %s", s.get("property_address"))
+            return {"records": 0, "phones": 0, "tagged": 0, "posted": 0,
+                    "skipped": [{"street": s.get("property_address"),
+                                 "reason": f"writeback error: {e}"}]}
+
     try:
         with ThreadPoolExecutor(max_workers=PARALLEL_WORKERS) as ex:
-            partials = list(ex.map(_one, subjects))
+            partials = list(ex.map(_safe, subjects))
     finally:
         _api.set_dry_run(False)
     for part in partials:

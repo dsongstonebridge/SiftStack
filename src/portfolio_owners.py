@@ -3,8 +3,10 @@
 DataSift keeps phones on the OWNER, but the P1 call presets count attempts
 and status per PROPERTY, so an owner with 4 houses came up in Ready to Call 4
 times. This picks one MAIN house per owner, tags the others
-"Portfolio Secondary" (which P1 02-06 exclude), and posts one note on every
-house's PROPERTY Message Board naming all of them.
+"Portfolio Secondary" (which P1 02-06 exclude), tags every house "Owns
+Multiple Properties", and keeps ONE note on every house's PROPERTY Message
+Board listing all the owner's houses with each one's distress lists and
+fields, value, equity and record link (edited in place on a re-run).
 
 Writes only to PROPERTY records (tags + property board) and, with
 --presets, to the P1 02-06 filter presets. Never to owner records.
@@ -57,23 +59,91 @@ def in_call_queue(rec: dict) -> bool:
     OWNER, so they are the same for every house; what differs is the P1 tag
     and the house's own status."""
     status = (rec.get("status") or "").strip().lower()
-    return P1_TAG in _tag_titles(rec) and status not in EXCLUDED_STATUSES
+    tags = _tag_titles(rec)
+    return P1_TAG in tags and TAG not in tags and status not in EXCLUDED_STATUSES
 
 
 def pick_main(records: list[dict]) -> dict:
     """A house that is in the call queue, then the furthest along, then the
     most valuable. Picking one outside the queue would hide the owner."""
+    # A house already chosen on an earlier run (the one NOT tagged secondary)
+    # keeps the role, so a re-run never swaps the main house.
     return max(records, key=lambda r: (in_call_queue(r),
+                                       TAG not in _tag_titles(r),
                                        r.get("predictivecall_attempts") or 0,
                                        float(r.get("estimate_value") or 0)))
 
 
-def note_text(owner: str, main: dict, records: list[dict]) -> str:
-    others = [_street(r) for r in records if r["uuid"] != main["uuid"]]
-    return (f"{NOTE_PREFIX} ({owner}) OWNS {len(records)} HOUSES: "
-            f"{_street(main)} (main, in the call queue); " + "; ".join(others)
-            + f". The others are tagged {TAG} and kept out of P1 Ready to Call "
-              "and Call Attempts. Call once and ask about all of them.")
+MULTI_TAG = "Owns Multiple Properties"
+RECORD_URL = "https://app.reisift.io/records/properties/%s"
+# Date / amount fields that mark distress, in the order a caller cares about.
+DISTRESS_FIELDS = (
+    ("auction_date", "Auction"), ("foreclosure_date", "Foreclosure filed"),
+    ("tax_auction_date", "Tax auction"), ("tax_delinquent_value", "Taxes owed"),
+    ("tax_delinquent_year", "Tax delinquent year"),
+    ("year_behind_on_taxes", "Years behind on taxes"),
+    ("probate_open_date", "Probate opened"), ("last_obituary_date", "Obituary"),
+    ("lien_type", "Lien"), ("lien_recording_date", "Lien recorded"),
+    ("bankruptcy_recording_date", "Bankruptcy"), ("divorce_file_date", "Divorce filed"),
+)
+
+
+def _money(v) -> str:
+    try:
+        return f"${float(v):,.0f}"
+    except (TypeError, ValueError):
+        return str(v)
+
+
+def house_block(n: int, rec: dict, is_main: bool) -> str:
+    """One numbered house: role, distress lists, distress fields, value, link."""
+    role = "MAIN, the one in the call queue" if is_main else f"{TAG}, kept out of the call queue"
+    lists = list(dict.fromkeys((rec.get("system_lists") or []) + (rec.get("lists") or [])))
+    lines = [f"{n}. {_street(rec)} ({role})",
+             "   Lists: " + (", ".join(lists) or "none")]
+    extra = []
+    for key, label in DISTRESS_FIELDS:
+        v = rec.get(key)
+        if v not in (None, "", 0, "0", "0.00"):
+            extra.append(f"{label} {_money(v) if key == 'tax_delinquent_value' else v}")
+    if (rec.get("address") or {}).get("vacant"):
+        extra.append("Vacant")
+    mls = rec.get("mls")
+    if mls and str(mls).lower() != "off market":
+        extra.append(f"MLS {mls}")
+    if extra:
+        lines.append("   Distress: " + "; ".join(extra))
+    facts = []
+    if rec.get("estimate_value"):
+        facts.append(f"value {_money(rec['estimate_value'])}")
+    if rec.get("equity_percent") not in (None, ""):
+        facts.append(f"equity {float(rec['equity_percent']):.0f}%")
+    if rec.get("status"):
+        facts.append(f"status {rec['status']}")
+    facts.append(f"call attempts {rec.get('predictivecall_attempts') or 0}")
+    lines.append("   " + ", ".join(facts))
+    lines.append("   " + RECORD_URL % rec["uuid"])
+    return "\n".join(lines)
+
+
+def note_text(owner: str, main: dict, records: list[dict], this: dict) -> str:
+    """The note for ONE house's board: the same house list everywhere, plus a
+    line saying which house this board belongs to."""
+    ordered = [main] + [r for r in records if r["uuid"] != main["uuid"]]
+    if this["uuid"] == main["uuid"]:
+        here = (f"This is the MAIN house. The other {len(records) - 1} are tagged "
+                f"{TAG} and kept out of P1 Ready to Call and Call Attempts.")
+    else:
+        here = (f"This house is tagged {TAG} and kept out of P1 Ready to Call and "
+                f"Call Attempts. Work this owner from the main house, {_street(main)}.")
+    return "\n".join([
+        f"{NOTE_PREFIX}: {owner} owns {len(records)} houses in our CRM. "
+        "Call once and ask about all of them.",
+        here, "",
+        *[house_block(i, r, r["uuid"] == main["uuid"]) for i, r in enumerate(ordered, 1)],
+        "", f"Phones are on the owner, so every number is shared by all "
+            f"{len(records)} houses. Every house is tagged {MULTI_TAG}.",
+    ])
 
 
 def run_houses(api, cohort: list[dict], commit: bool) -> None:
@@ -84,6 +154,7 @@ def run_houses(api, cohort: list[dict], commit: bool) -> None:
             groups[ou].append(r["uuid"])
     multi = {ou: uu for ou, uu in groups.items() if len(set(uu)) > 1}
     print(f"{len(multi)} owner(s) with more than one house in the cohort")
+    show_sample = True
     for ou, uuids in multi.items():
         recs = [api.get_property(u) for u in dict.fromkeys(uuids)]
         owner = _owner_name(recs[0])
@@ -95,34 +166,39 @@ def run_houses(api, cohort: list[dict], commit: bool) -> None:
             where = "; ".join(_street(r) + " status=" + str(r.get("status")) for r in recs)
             print(f"\n{owner}: SKIPPED, none of the houses is in the P1 call queue ({where})")
             continue
-        text = note_text(owner, main, recs)
         print(f"\n{owner}: main {_street(main)}")
         for r in recs:
             secondary = r["uuid"] != main["uuid"]
+            text = note_text(owner, main, recs, r)
+            have = _tag_titles(r)
+            want_tags = [MULTI_TAG] + ([TAG] if secondary else [])
+            add = [t for t in want_tags if t not in have]
             board = api.get_property_message_board(r["uuid"])
-            has_note = any((m.get("message") or "").startswith(NOTE_PREFIX) for m in board)
-            todo = []
-            if secondary and TAG not in _tag_titles(r):
-                todo.append("tag")
-            if not has_note:
-                todo.append("note")
+            old = next((m for m in board
+                        if (m.get("message") or "").startswith(NOTE_PREFIX)), None)
+            note = ("post" if old is None else
+                    "already current" if old.get("message") == text else "update")
             print(f"  {'secondary' if secondary else 'MAIN     '} {_street(r)}: "
-                  f"{', '.join(todo) or 'already done'}  [in queue={in_call_queue(r)} "
-                  f"attempts={r.get('predictivecall_attempts') or 0} "
-                  f"status={r.get('status')}]")
+                  f"tags {add or 'ok'}, note {note}  [in queue={in_call_queue(r)} "
+                  f"attempts={r.get('predictivecall_attempts') or 0} status={r.get('status')}]")
+            if show_sample:
+                print("\n" + text + "\n")
+                show_sample = False
             if not commit:
                 continue
-            if "tag" in todo:
-                api.add_tags(r["uuid"], [TAG])
-            if "note" in todo:
+            if add:
+                api.add_tags(r["uuid"], add)
+            if note == "post":
                 api.post_property_message_board(r["uuid"], text)
-            # Read back.
-            back = api.get_property(r["uuid"])
-            ok_tag = (TAG in _tag_titles(back)) if secondary else True
-            ok_note = any((m.get("message") or "").startswith(NOTE_PREFIX)
-                          for m in api.get_property_message_board(r["uuid"]))
-            if not (ok_tag and ok_note):
-                print(f"    READ-BACK FAILED tag={ok_tag} note={ok_note}")
+            elif note == "update":
+                # Edit the earlier note in place: one note per house, never a pile.
+                api.update_property_message_board(r["uuid"], old["uuid"], text)
+            back_tags = _tag_titles(api.get_property(r["uuid"]))
+            notes = [m for m in api.get_property_message_board(r["uuid"])
+                     if (m.get("message") or "").startswith(NOTE_PREFIX)]
+            if not (all(t in back_tags for t in want_tags)
+                    and len(notes) == 1 and notes[0].get("message") == text):
+                print(f"    READ-BACK FAILED tags={sorted(back_tags)} notes={len(notes)}")
     if not commit:
         print("\nDRY RUN: nothing written. Add --commit.")
 

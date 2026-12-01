@@ -37,7 +37,7 @@ report.
 
 ## How to grade it
 
-1. Read this file AND `cold_call.md` AND `lead_management.md` in full. The
+1. Read this file AND `1-cold-call-rubric.md` AND `lead_management.md` in full. The
    criteria below point to those files by number; use their "What Great Looks
    Like", "Common Failure" and 0/3/5 anchors exactly as written there.
 2. Find the switch: the first line where the caller moves from the cold-call
@@ -57,26 +57,26 @@ qualification (65%).
 
 ### Part A: Opening (cold-call criteria, judged before the switch)
 
-**Category 1: Opener and Decision-Maker Confirmation (15%)**, from `cold_call.md` Category 1
+**Category 1: Opener and Decision-Maker Confirmation (15%)**, from `1-cold-call-rubric.md` Category 1
 
 | Criterion | Source |
 |---|---|
-| 1.1 Decision-maker confirmed first | cold_call.md 1.1 |
-| 1.2 Soft plans frame with specific property | cold_call.md 1.2 |
-| 1.3 Awkwardness named | cold_call.md 1.3 |
-| 1.4 Escalation discipline | cold_call.md 1.4 |
+| 1.1 Decision-maker confirmed first | 1-cold-call-rubric.md 1.1 |
+| 1.2 Soft plans frame with specific property | 1-cold-call-rubric.md 1.2 |
+| 1.3 Awkwardness named | 1-cold-call-rubric.md 1.3 |
+| 1.4 Escalation discipline | 1-cold-call-rubric.md 1.4 |
 
-**Category 2: Objection Handling and List Sensitivity (10%)**, from `cold_call.md` Category 3
+**Category 2: Objection Handling and List Sensitivity (10%)**, from `1-cold-call-rubric.md` Category 3
 
 | Criterion | Source |
 |---|---|
-| 2.1 How did you get my info | cold_call.md 3.1 |
-| 2.2 List-type do-not-say discipline | cold_call.md 3.2 |
-| 2.3 Converting the no | cold_call.md 3.3 |
-| 2.4 Delay and busy handled small | cold_call.md 3.4 |
-| 2.5 Address earned, not demanded | cold_call.md 3.5 |
+| 2.1 How did you get my info | 1-cold-call-rubric.md 3.1 |
+| 2.2 List-type do-not-say discipline | 1-cold-call-rubric.md 3.2 |
+| 2.3 Converting the no | 1-cold-call-rubric.md 3.3 |
+| 2.4 Delay and busy handled small | 1-cold-call-rubric.md 3.4 |
+| 2.5 Address earned, not demanded | 1-cold-call-rubric.md 3.5 |
 
-Not used from the cold-call rubric, on purpose: Category 2 (Four Pillars
+Not used from `1-cold-call-rubric.md`, on purpose: Category 2 (Four Pillars
 Discovery), because Part C grades UMBC in full depth; Category 4
 (Tonality), because Category 6 grades tone over the whole call; Category 5
 (Close and Next Step), because the switch replaces the booked callback.
@@ -146,7 +146,7 @@ real opener, and 3.3 grades expectation setting at the switch.
 ## N/A rules
 
 - Part A (categories 1 and 2): any criterion may be N/A when the seller made
-  it unreachable or the transcript lacks the signal, as in `cold_call.md`
+  it unreachable or the transcript lacks the signal, as in `1-cold-call-rubric.md`
   (example: the seller never asked how we got their info, so 2.1 is N/A).
 - Part B (category 3): never N/A. A combined call switched, so the switch is
   always graded.

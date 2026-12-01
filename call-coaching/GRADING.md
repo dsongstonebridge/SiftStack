@@ -15,9 +15,8 @@ breaks a mechanical rule. The judgment rules below are the grader's to keep.
    written to. The rubric is picked from what was said on the call, not from
    who dialed.
 2. For each call, read the WHOLE rubric file (`rubrics/cold_call.md`,
-   `lead_management.md`, `combined.md` or `closing.md`, including its "Tulsa
-   Homebuyers changes" section) and the WHOLE transcript, then write the
-   report. A **combined** call also needs `cold_call.md` and
+   `lead_management.md`, `combined.md` or `closing.md`, including its opening section) and the WHOLE transcript, then write the
+   report. A **combined** call also needs `1-cold-call-rubric.md` and
    `lead_management.md` read in full, because its criteria point to theirs.
    The transcript header says whether the user set the type ("type set by:
    the user"); if so, never re-route it, grade it on that rubric.

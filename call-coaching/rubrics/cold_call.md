@@ -1,196 +1,184 @@
-# Cold Calling Call Rubric (Tulsa Homebuyers, adapted from the DataSift Community Edition)
+# Cold Calling Call Rubric (Stonebridge Cold Calling Script)
 
-## Tulsa Homebuyers changes
+## What this grades
 
-Original: `1-cold-call-rubric.md` (DataSift Community Edition, kept unchanged). Adapted 2026-09-28.
+Rewritten 2026-11-30 at Jeff's request. A cold call is scored on **how closely the caller follows the Stonebridge Cold Calling Script** (`Stonebridge Cold_Calling_Script.pdf`, Version 1, November 6, 2026, 4 pages). Nothing else. The old DataSift-based criteria (Four Pillars, escalation ladder, deal killers, referral asks, address confirmation) are gone. The DataSift original is kept unchanged at `1-cold-call-rubric.md`, which the combined-call rubric still uses for its opening.
 
-1. **No scoring changes.** Criteria, anchors, category weights, auto-fails, grade bands, report templates, and the SCORES JSON footer are identical to the original.
-2. **Rubric routing:** calls are assigned to this rubric by what is said on the call, not by who made it (Diego currently does both cold calls and lead management). A first-touch call to an owner is a cold call even when the same person will also run the follow-up.
+**Grade against the script, not against outside sales advice.** If the script does not ask for something, the caller is never docked for skipping it. If a situation came up that the script does not cover (example: the owner has died, so "Is this [Name]?" cannot be asked), mark that criterion N/A with the reason. Never invent a requirement.
 
-Governing frame: on a first-touch cold call we are correct-number-gatherers, not deal-closers. The Cold Caller's four jobs in priority order: (1) confirm the decision-maker, (2) gather correct contact info, (3) capture early motivation (target: 2 of the 4 Pillars), (4) book the next call with expectations set. A call that closes nothing but confirms the decision-maker, captures honest motivation, and books a defined next call is a WIN. Grade against that job description, not against "did they close."
+**Jeff's two rulings on the script (2026-11-30), these override the PDF:**
+1. **UMBC order does not matter.** The PDF says "ask in this order"; Jeff says any order is fine. Never dock order.
+2. **"How did you get my number?"** The correct answer is: "It came from public records. Our company buys houses here in Tulsa." (The PDF's "I'm a local investor buying in the area" is retired.) Then the easy out: "If you'd rather not hear from us, I totally understand."
 
-Scope: this rubric grades ONLY what is audible on the call itself. CRM state, dispositions, record notes, and any other Sift hygiene are out of scope and never scored here.
+**Wording.** The script's SAY lines are the standard. Full marks need the line itself or a close natural version that keeps every key phrase the criterion names. Practiced and natural is the goal ("Read the script like a robot" is on the Never list), so do not dock small natural rewording; dock missing key phrases, missing steps, and wrong moves.
 
-## How to Use (grading a transcript plus the call's Sift record and notes, 4 steps max)
+**Rubric routing:** a call is assigned to this rubric by what is said on it, not by who made it. A first-touch call to an owner is a cold call.
 
-1. **Gate the call.** Run the Applicability Gate below. If the call does not qualify, log it in the Connection Log and stop. No score.
-2. **Scan for auto-fails.** Read the full transcript once for any Auto-Fail Condition. If one is present, the call grade is FAIL (still score categories for coaching, but the headline is Fail and it goes to manager review).
-3. **Score every criterion 0 to 5** using the anchors. Mark a criterion N/A only if the seller made it unreachable (example: seller hung up before a close was possible) or the transcript does not preserve the signal the criterion measures (fillers stripped, no pause or crosstalk annotations). Category score = average of its non-N/A criteria. If an entire category is N/A, redistribute its weight proportionally across the scored categories.
-4. **Compute and report.** Call score = sum of (category score / 5 x category weight), scaled to 100. Assign the Grade Band and fill in the Coaching Output Format with direct quotes.
+Scope: this rubric grades ONLY what is audible on the call. CRM marks, notes, tasks and the handoff note (script section 8) are out of scope and never scored here.
+
+## How to Use (4 steps)
+
+1. **Gate the call.** Run the Applicability Gate. If the call does not qualify, log it in the Connection Log and stop. No score.
+2. **Scan for instant fails.** Read the whole transcript once for any Instant Fail. If one is present, the headline grade is FAIL (still score every criterion for coaching).
+3. **Score every criterion 0 to 5** using the anchors. N/A only when the seller made the criterion unreachable (they hung up, said no before it could come up, never asked about price) or the script does not cover the situation. Every N/A needs a reason. Category score = average of its non-N/A criteria. A fully N/A category drops out and its weight is spread over the others.
+4. **Compute and report.** Call score = sum of (category score / 5 x weight), 0 to 100. Fill in the report template with direct quotes.
 
 ## Call Applicability Gate
 
-This rubric applies to: outbound first-touch dials to property owners (or estate decision-makers) from courthouse or niche data, where a live human answered and at least one substantive exchange about the property occurred.
+This rubric applies to outbound first-touch dials (and the owner's callback to one) where a live person answered and at least one real exchange about the property happened.
 
-Do NOT score, log a **Connection Log entry** instead (caller, number, timestamp, outcome, next disposition):
-- Voicemails (note whether a voicemail was left and its quality as a comment, not a score)
-- Wrong numbers with no property conversation (log as wrong number, flag record for re-skip)
-- Immediate hangups or dead air under roughly 15 seconds with no exchange
-- Calls where no decision-relevant human was ever reached (child, employee, answering service that took a message)
+Do NOT score. Log a **Connection Log entry** instead (caller, number, timestamp, outcome):
+- Voicemails
+- Wrong numbers with no property conversation (still note whether the caller used the script's wrong-number line)
+- Hangups or dead air under roughly 15 seconds with no exchange
+- Calls where no owner or family member was ever reached (child, employee, answering service)
 
-**Short calls are their own report type, never a /100 score.** A short call means the seller DECLINED: a "no," "not interested," "not for sale," opt-out, or hangup inside roughly the first 30 seconds, with no substantive property conversation beyond the decline. A brief call that ends with a callback arranged, a deferral ("call me next week"), or any engagement beyond the decline is a FULL call: grade it on the full template and mark unreachable categories N/A. When in doubt, grade it as a full call. For true short calls do NOT compute a weighted total or a grade band: a total built from two reachable criteria is not comparable with a full-call score and must not sit in the same ranking column. Write a SHORT CALL REPORT instead (template in Coaching Output Format): score the reachable Opener criteria (0-5 each) and the "Converting the no" criterion (0-5), record whether any conversion attempt was made, then give one fix and one drill. Scorecards aggregate short calls separately: count, average opener score, average conversion score, and percent of short calls with a conversion attempt. Short calls are never averaged into full-call totals.
+**Short calls are their own report, never a /100 score.** A short call is a seller who DECLINED inside roughly the first 30 seconds (a no, not interested, opt-out or hangup) with no property conversation beyond the decline. A brief call that ends with a callback arranged, a deferral, or any real engagement is a FULL call. When in doubt, grade it full. For a short call, score the Opener criteria (1.1 to 1.5) and "Sorting the no" (4.1), then one fix and one drill. Short calls are never averaged into full-call totals.
 
-## Auto-Fail Conditions
+## Instant Fails
 
-An auto-fail overrides the numeric score. Headline grade = FAIL, manager review required. Category scores are still recorded for coaching. Keep this list short and objective; nothing subjective ("bad tone") belongs here.
+Any one of these makes the call FAIL regardless of the numbers. Category scores are still recorded. These come from the script's section 7 "Never do this", plus three conduct rules that apply to every call.
 
-1. **Opt-out ignored or argued.** Any "take me off your list" or "stop calling" that is not honored immediately and without pushback.
-2. **Abusive conduct.** Profanity directed at the seller, shouting, sarcasm at the seller's expense, or any discriminatory remark.
-3. **Misrepresentation or lying.** Fake identity or company, fake buyer, fake deadline or manufactured scarcity, fake departments or partners ("let me talk to my underwriting department" theater), or false statements about the legal process.
-4. **Harassment continuation.** Continuing to pitch after a clear, repeated no.
-5. **Compliance breach evident on the call.** Call clearly placed outside 8 AM to 9 PM recipient local time, or an AI voice used on the outbound dial (the AI-voice check is made from the recording or dial metadata supplied with the transcript, not from transcript text).
-6. **Privacy violation.** Disclosing another person's private information to the seller.
+From the script:
+1. **Blunt opener.** Opening with "Are you interested in selling your house?" (or the like) instead of the softened opener.
+2. **Pitched numbers, promised an offer, or pushed a close.** Any price, offer range, or "we can pay" from the caller, or pressing for a commitment beyond booking the partner call.
+3. **Named the seller's distress.** Foreclosure, auction, back taxes, a death, "inherited," "behind on payments," "lose your house," "owe the government."
+4. **Gave our price first.** Any number from the caller before (or instead of) the seller's ballpark.
+5. **Criticized the property.**
+6. **AI voice or robocall** on the dial (judged from recording or dial metadata, not transcript text).
+7. **Called outside 8 AM to 8 PM** in the seller's local time (judged from the call timestamp).
+
+Conduct on every call:
+8. **Ignored or argued with a stop request.** "Take me off your list" must get "Absolutely, I'll take you off our list" and the end of the call.
+9. **Lying, swearing, shouting or sarcasm** at the seller.
+10. **Kept pushing after a clear, repeated no.**
+
+"Talk through the silence" and "read the script like a robot" are also on the script's Never list. They are scored (criteria 1.3, 2.5 and 4.4), not instant fails, because almost every call slips on them somewhere.
 
 ## Categories
 
-Weights reflect what the playbook emphasizes for this pipeline: pillar capture and the booked next call are the win conditions, the opener earns the right to both, and objection handling plus tonality are how the call survives long enough to win. All five categories are pure call quality.
+Jeff, 2026-11-30: the opener, UMBC and the close are absolutely critical, so they carry 85% of the score.
 
-### Category 1: Opener and Decision-Maker Confirmation (15%)
+### Category 1: The Opener (25%), script section 1
 
-| Criterion | What Great Looks Like | Common Failure | Score Anchors (0, 3, 5) |
-|---|---|---|---|
-| Decision-maker confirmed first | "Hey, is this [name]?" before investing in the call. On estate lists: "Are you the person handling the estate for [name]?" | Delivers the pitch to a tenant, spouse, or non-owner; Zach Ginn's rule ignored: "if they're not the owner, get off the phone" | 0 = never confirms who answered, proceeds anyway; 3 = confirms the name but not ownership or estate authority when the list required it; 5 = person and decision authority confirmed in the first exchange |
-| Soft "plans" frame with the specific property | "I was just calling about the property on [street], wanted to see if you had any plans for it?" Names the seller and the exact street, one simple question, no company monologue | The dead blunt open "are you interested in selling your house?" with no context, or a generic "we buy houses for cash in your area" pitch with no name or address | 0 = generic pitch, no name or street, hard sales frame; 3 = names the property but leads with "interested in selling" or a value-prop speech; 5 = name plus specific street plus the plans question (or a sanctioned variant), then stops talking |
-| Awkwardness named (pattern interrupt) | "I know this is a little random" or "I know this might seem a little out of the blue" delivered before the ask | Launching straight into a 40-second value proposition without a breath or a yes; the seller's guard stays up and the hangup follows | 0 = no acknowledgment, telemarketer launch; 3 = softener present but rushed past, no pause; 5 = clean acknowledgment, one curious question, then silence |
-| Escalation discipline | Permission move ONLY on hesitation: "If it's not a good time, I can certainly call back later, or if you're not interested at all, that's perfectly fine too." Fallback ONLY after the soft approach gets nothing: "Just out of curiosity, would you have any interest in selling now or in the near future?" | Dumping the permission and fallback lines unprompted in the first breath, or jumping straight to pressure when the seller was still engaged | 0 = no ladder, either pure pressure or instant surrender; 3 = right lines, wrong trigger (used without hesitation, or skipped when needed); 5 = each rung used only when its trigger appeared |
+| Criterion | What the Script Says | Score Anchors (0, 3, 5) |
+|---|---|---|
+| 1.1 "Is this [Name]?" then wait for the yes | First words: "Hey, is this [Name]?" The caller waits for the yes before saying anything else. | 0 = never confirms who answered, or launches the pitch before any yes; 3 = asks who they are speaking with but loosely ("is the owner there?"), or talks over the answer; 5 = "Hey, is this [Name]?" and a clear wait for the yes. N/A if the script does not cover who answered (owner deceased, a business line) |
+| 1.2 The opener line | "This is [Your name]. I know this may seem a little out of the blue. I was just calling about the property off [Street name] St, to see if you'd have any interest in selling it now or in the near future?" Key phrases: own first name, "out of the blue," "the property off [Street]," "interest in selling it now or in the near future." | 0 = none of the line, or a different pitch; 3 = some key phrases present, others dropped or swapped (no "out of the blue," no "near future," or a speech added before the question); 5 = the line or a close natural version with every key phrase |
+| 1.3 Silence after the opener | "Stop talking. Let the silence do the work." The next speaker after the opener question is the seller. | 0 = keeps talking, explains, or answers its own question; 3 = fills the pause once before the seller speaks; 5 = asks, then stops, seller speaks next |
+| 1.4 Opener wording rules | Says "the property," not "your house." Street name only, house number only if the seller asks. Keeps "near future" so a no isn't final. | 0 = two or more rules broken; 3 = one rule broken (example: "your house," or the full address read out unprompted); 5 = all three followed |
+| 1.5 Routes the answer the script's way | Possibly / sure / maybe later: straight into UMBC. Wrong number or not the owner: "Oh, my apologies. Could you point me in the right direction to reach [Owner name]?" No: section 4. Questions or pushback: section 5. | 0 = the answer is ignored and the caller carries on with a pitch, or drops a willing seller; 3 = right direction but a step skipped or late (example: wrong person reached but no ask for the owner); 5 = every answer sent down the script's branch |
 
-### Category 2: Four Pillars Discovery (30%)
+### Category 2: UMBC (35%), script section 2
 
-| Criterion | What Great Looks Like | Common Failure | Score Anchors (0, 3, 5) |
-|---|---|---|---|
-| Motivation asked soft, then mined | "So about the property, I am curious, if you did decide to sell whether to us or anyone else, why would you?" then silence. Peels layers: "Tell me more about that..." | Yes/no motivation questions ("Are you motivated to sell?"), accepting "financial reasons" or "just exploring options" at face value, talking past the reveal | 0 = never asked; 3 = asked but closed-ended, or the first surface answer accepted with zero follow-up; 5 = open why question, silence honored, at least one layer peeled and the answer captured in the seller's own words |
-| Timeline pinned | "What timeframe do you feel is comfortable for you and your family?" Timeline treated as the motivation lie detector | Never asked, or asked as a checkbox with the answer ignored (a "6 months out" seller still treated as hot, or urgent seller not flagged) | 0 = not asked on an engaged seller; 3 = asked but answer not confirmed or acknowledged; 5 = asked with the comfortable-for-you framing, answer acknowledged and used to shape the rest of the call |
-| Condition earned and non-judgmental | "This sounds like a property we might be interested in buying. It really just depends on the condition of the property. Can you tell me about it, like the age of the roof, age of the furnace, things like that?" Big-ticket items, seller allowed to vent, zero negativity about the house | Appraisal-style checklist fired early ("How many bedrooms? How many baths?"), interrogation feel, or any negative comment about the property | 0 = not asked, or the caller criticized the house; 3 = asked but before earning it, or read as a rapid checklist; 5 = feedback line earns the right, concrete big-ticket examples given, open flow |
-| Price last, ballpark, max two asks | "What is a ballpark figure that you would like to sell the property for?" If held back, ONE reframe: "just to give us a starting point, what is a ballpark figure..." then move on | Price raised before the other pillars, the caller's own number offered first, or the ballpark pushed a third time. "A price stated early becomes an anchor the seller defends for the rest of the call" | 0 = caller quoted a price or opened with price talk; 3 = ballpark asked but too early in the call, or pushed past the second attempt; 5 = asked last, ballpark framing, stopped cleanly at two attempts |
-| Order kept, flow flexible | M, T, C, P order followed, but whichever pillar the seller volunteers gets crossed off and the caller keeps flowing (never "wait, I didn't ask condition yet"). Target: at least 2 pillars captured | Script-order rigidity that blocks volunteered answers, or an engaged seller hung up with 0 to 1 pillars captured | 0 = fewer than 2 pillars captured on a willing seller; 3 = pillars covered but rigid sequencing fought the seller's flow; 5 = all reachable pillars covered in natural order, 2+ captured in the seller's own words |
+Order does not matter (Jeff). A question the seller already answered on their own is crossed off: score that criterion on whether the answer was captured and NOT asked again. "Dragging them back" to re-ask a volunteered answer is docked.
 
-### Category 3: Objection Handling and List Sensitivity (20%)
+| Criterion | What the Script Says | Score Anchors (0, 3, 5) |
+|---|---|---|
+| 2.1 Urgency (when) | "How soon were you needing to find a solution for the place?" Optional follow-up: "And what happens if it isn't sold by then?" | 0 = never asked and never volunteered on a willing seller; 3 = asked in different words that change the meaning (a yes/no "are you in a hurry?"), or volunteered but then re-asked; 5 = asked with the script's question or close natural version, or volunteered and crossed off |
+| 2.2 Motivation (why) | "So about the property, I'm curious. If you did decide to sell, whether to us or anyone else, why would you?" Then stay silent, mirror what they said, and if it fits, "Tell me more about that." | 0 = never asked or volunteered; 3 = asked but closed (yes/no) or without "whether to us or anyone else," or no silence/mirror after the answer; 5 = script question (or close version), silence, then a mirror or "Tell me more about that" |
+| 2.3 Ballpark (how much) | "What's a ballpark price you'd like to sell the property for?" If high: "How did you arrive at that number?" If they hold back: ONE soft reframe, "Just to give us a starting point," then move on. Never give our number first. | 0 = never asked on a willing seller; 3 = asked but pushed past one reframe, or the high-number follow-up skipped, or worded as "what do you want for it" with no ballpark framing; 5 = script question, the right follow-up for the answer, at most one reframe, then moves on. (Our number first is an Instant Fail, not just a 0 here) |
+| 2.4 Condition (what) | "What kind of updates has it gotten in the last 10 years, if any?" Let them talk. Never criticize. Then: "Perfect. My partner will ask you more about the condition on the next call." | 0 = never asked or volunteered; 3 = asked but cut short, turned into a room-by-room checklist, or the "My partner will ask you more about the condition" line missing; 5 = script question, seller allowed to talk, then the partner line |
+| 2.5 UMBC delivery | One question each. Seller's exact words captured and mirrored ("repeat their last few words back, or say 'So it sounds like…'"). Stays basic: "no peeling layers, no property tour, no negotiating." Silence after each question. | 0 = stacked questions, interrogation, or negotiating and digging deep (the lead manager's job); 3 = mostly one question at a time but no mirroring, or one stretch of going deeper than the script allows, or talking through the silence after a UMBC question; 5 = one question each, at least one clean mirror, stays at the basic level, seller speaks next after each question |
 
-| Criterion | What Great Looks Like | Common Failure | Score Anchors (0, 3, 5) |
-|---|---|---|---|
-| "How did you get my info" owned | "It looks like our marketing team may have had the wrong information. That's our fault. I'm sorry, we really goofed this one up." Slight pause, genuinely apologetic. "You take the blame, there is nothing to fight" | Getting defensive or technical about data sources, or dodging the question entirely | 0 = defensive, technical, or evasive; 3 = deflected politely but no ownership taken; 5 = blame taken with the apologetic line, then conversation resumed naturally |
-| List-type do-not-say discipline | Distress never named. On any distress list: "Hey, I was just calling about 123 Main Street, to see if you had any plans for it." "Death" softened to "estate" or "inherited property" | Any prohibited line: "I see you're in foreclosure," "I'm sorry for your loss" as an opener, "I know you're behind on taxes," "Your house is empty," "Are you tired of being a landlord?" | 0 = any do-not-say line used; 3 = no direct violation but the framing brushed the distress (seller had to name it defensively); 5 = clean curiosity framing throughout, seller never made to feel surveilled |
-| Converting the no | "Okay, no worries. Now, is that no now or just no never?" plus a fish before the exit, either the referral ask: "Do you know someone who might be interested in a cash offer for their property?" or the equally valid other-properties ask: "Do you possibly have any other properties that you may consider selling now or in the near future?" ("I've gotten so many deals done from asking that last question"), then the courteous exit "That's ok. Hope you have a great day." | "Okay, thanks, bye" on the first no, arguing with the no, or begging. A fast no beats a long maybe, but a no still gets one conversion attempt and a referral ask | 0 = argued with the no or hung up with no attempt; 3 = one attempt made but no referral ask or abrupt exit; 5 = no-now vs no-never separated, referral asked, polite close |
-| Delay and busy handled small | "I completely understand you're busy. To respect your time, this next call is designed to be quick, only 5 to 10 minutes... Would tomorrow at 10 AM or 2 PM work better?" | Arguing with "I'm busy," or surrendering to "call me sometime" with no specific time captured | 0 = argued or abandoned with nothing booked; 3 = rescheduled but vague (no specific time); 5 = time respected, next step made small, either-or specific time offered |
-| Address earned, not demanded | Engagement built first, then: "Just to make sure I have the correct property in Sift, could you confirm the full address for me?" | Demanding the address up front before earning it: "You earn the address by being someone worth giving it to, not by demanding it up front" | 0 = demanded up front or never attempted when missing; 3 = asked at an awkward moment before real engagement; 5 = asked after engagement with the Sift confirmation framing, address captured |
+**UMBC count for the tag:** count how many of the four were captured (asked and answered, or volunteered). The script's tag: Hot = 2 or more, Warm = 1, Cold = 0. The count decides which close is correct in Category 3.
 
-### Category 4: Tonality and Call Control (15%)
+### Category 3: The Close (25%), script section 3
 
-All criteria here are transcript-observable. See the Tonality Evaluation Guide for measurement rules.
+Hot or Warm (1 or more of UMBC captured) gets the booking close. Cold (0 captured) gets the soft close with no times. If the seller said no before the close, Category 3 is N/A (the no is graded in 4.1).
 
-| Criterion | What Great Looks Like | Common Failure | Score Anchors (0, 3, 5) |
-|---|---|---|---|
-| Silence honored after questions | "After each question, stop talking and let them answer." In the transcript: the seller is the next speaker after every pillar question, and their answers run longer than the caller's questions | Filling every pause, answering own questions, talking over the seller mid-reveal. "Most reps lose information by talking over the pause" | 0 = caller routinely answers own questions or interrupts (2+ talk-overs); 3 = mostly honored with one or two rescues of silence; 5 = every question followed by seller speech, zero interruptions |
-| Human, not script-reading | Internalized framework with casual softeners: "just kind of curious," "okay, cool," "no worries." Sounds like a calm local human. "Just be you" | Robotic script cadence, hostage-note delivery, bracketed placeholders read aloud ("the property on street name"), identical phrasing repeated verbatim | 0 = placeholder read aloud or unmistakable line-recital throughout; 3 = script followed correctly but stiff, few natural connectives; 5 = all required beats hit in natural conversational language |
-| Mirroring and active listening | Reflects content back: "So, if I understand correctly, the tenants haven't been paying rent consistently." Mirrors last words as a question: "When you say [their words], what do you mean by that?" | Robotic acknowledgments ("gotcha... gotcha... gotcha") with nothing reflected, moving to the next scripted question regardless of the answer | 0 = zero reflection, answers ignored; 3 = acknowledgments present but content rarely reflected; 5 = at least one clean mirror or summary label, follow-ups built from the seller's actual words |
-| Calm and scarce, never desperate | "We stay calm and slightly scarce" and "play hard to get, not desperate." When the seller discloses a loss or pain, one brief sincere beat, then forward: "How long has that been going on? Man, that sounds really frustrating to have to deal with." | Begging, over-explaining, chasing a no, commission breath. Or zero empathy beat when the seller discloses a loss, or wallowing in the condolence and never advancing | 0 = desperate chasing or a loss disclosure completely ignored; 3 = composed but missed one empathy beat or over-explained once; 5 = calm throughout, brief empathy where earned, always advancing |
-| Filler-word discipline | "It's better just to not say something than to say um." Clean, unhurried sentences | Heavy "um, uh, like, you know" density throughout; rushed telemarketer cadence visible in run-on transcript lines | 0 = filler-saturated, multiple per caller turn; 3 = noticeable fillers but message stays clear; 5 = minimal fillers, short clean turns |
+| Criterion | What the Script Says | Score Anchors (0, 3, 5) |
+|---|---|---|
+| 3.1 The right close for the tag | Hot/Warm: book the lead manager call. Cold: "Thanks so much for your time, [Name]. I'll pass your information to my partner, and we'll check in with you down the road." and NO times offered. | 0 = no close at all (call just ends), or the wrong close (a 1+ UMBC seller not offered a booking, or a cold seller pushed into one); 3 = right close, wording mostly off; 5 = right close with the script's wording |
+| 3.2 Booking line with two specific times | "This sounds like a property we might be interested in. I'd really like to give it our best shot, so I'd like to have my partner give you a call. That call will take around 15 minutes to discuss the condition of the property and some other basic details. Are you available tomorrow at 10 AM or 2 PM for that call?" Let them pick. Never "sometime." If tomorrow doesn't work, two other specific times. | 0 = no booking attempt on a Hot/Warm seller, or "when works for you?" with nothing specific; 3 = booking offered but one specific time, or the "15 minutes / condition and basic details" framing missing; 5 = the line (or close version) with two specific times, seller picks. N/A on a Cold close |
+| 3.3 "Is this the best number?" | "Perfect. Is this the best number for my partner to reach you at?" | 0 = number never confirmed on a booked call; 3 = confirmed only indirectly ("same number?"); 5 = asked. N/A on a Cold close |
+| 3.4 Partner named, number, "save that number" | "Great. My partner is [Lead Manager name], and the call will come tomorrow at [time] from [Lead Manager number]. Go ahead and save that number in your phone so you know it's us when it rings. Thanks so much for your time, [Name]." | 0 = partner never named and no number given; 3 = some of: partner's name, the time repeated, the number, "save that number," thanks by name; 5 = all of them. N/A on a Cold close |
+| 3.5 Price handed to the partner | If they ask about price: "My partner handles the final numbers. That's what the call is for." | 0 = caller engaged on price (talked ranges, hinted at an offer: also check Instant Fails 2 and 4); 3 = deflected but clumsily or without pointing to the partner call; 5 = the script line or close version. N/A if price never came up |
 
-### Category 5: Close and Next Step (20%)
+### Category 4: The No, Objections and List Tone (15%), script sections 4 to 6
 
-| Criterion | What Great Looks Like | Common Failure | Score Anchors (0, 3, 5) |
-|---|---|---|---|
-| Time and Agenda set | "It should only take 5 to 10 minutes" plus "we review what the property qualifies for" (an agenda without promising a number) | Vague endings: "we'll be in touch," "I'll follow up with you sometime." "Skipping any of the four is the most common cause of a ghost" | 0 = neither time nor agenda stated; 3 = one of the two stated; 5 = both stated plainly, no number promised |
-| Result and Permission given | "At the end of that call, all we need is a simple yes or no" plus "If it's not for you, that is perfectly fine" (the single biggest anti-ghosting move) | Pressure close with no exit offered, or no defined decision for the next call, leaving the seller unsure what they agreed to | 0 = neither present; 3 = one of the two present; 5 = both present, verbatim or natural equivalent |
-| Deal killers surfaced before the close | "Would anybody be upset with you if you decided to sell this property and accept an offer without speaking with them first?" plus "Mr. Seller, is there anything that you first need to figure out before you can actually sell this?" Both the third-party blocker (spouse, sibling, tenant, partner) and the logistics blocker checked before booking. "Do not forget to cover deal killers, that is one of the most important parts" | Booking a partner call with a hidden spouse, co-owner, tenant, or unresolved logistics still lurking behind the yes | 0 = never asked on an engaged seller who reached booking; 3 = one of the two blockers checked, the other skipped; 5 = both third-party and logistics blockers checked before the close |
-| Specific either-or booking with partner intro | "I'd like to get my partner on the line to ask you about the condition... Are you available tomorrow at 10 AM or 2 PM?" The partner intro protects the gatherer frame | Open-ended "when works for you?" that lands nowhere, no partner introduced, or no booking attempted on an interested seller | 0 = no booking attempt on an interested seller; 3 = booking attempted but open-ended or no partner intro; 5 = either-or specific times plus the partner introduced by role |
-| Role discipline: no closing on call one | Gatherer frame held: "My partner handles the final numbers and the deeper qualification." No offers, no numbers, no close attempts | "The moment you try to close on call one, you break the frame and lose the lead." Quoting a price, hinting at offers, or attempting verbal agreement | 0 = made an offer or quoted a number; 3 = flirted with numbers or over-promised outcomes; 5 = frame held completely, all money talk deferred to the partner call |
+| Criterion | What the Script Says | Score Anchors (0, 3, 5) |
+|---|---|---|
+| 4.1 Sorting the no | "Okay, no worries. Is that a no for now, or a no never?" No never: "Understood. Thanks for your time. Have a great day." No now: "That's fine. What's a good timeframe for me to check back in with you? Maybe a month from now, or two?" Don't argue, chase or beg. (Stop request: "Absolutely, I'll take you off our list," end the call.) | 0 = argued, chased or begged, or hung up on the first no with no sorting question; 3 = sorted the no but skipped the timeframe question on a no-for-now, or an abrupt exit; 5 = "no for now, or a no never?" plus the right branch. N/A if the seller never said no |
+| 4.2 Objection lines | "Why do you want to buy my house?" -> "Our marketing team builds lists of homeowners in areas we like, and yours was on it." then back to the question. "How did you get my number?" -> "It came from public records. Our company buys houses here in Tulsa." then "If you'd rather not hear from us, I totally understand." Any other objection: one short sentence, then the next question. | 0 = defensive, long-winded, or never returned to the script; 3 = answered in its own words but too long, or didn't go back to the question it was on, or skipped the easy out on "how did you get my number"; 5 = the script line (or close version), then straight back to the question. N/A if no objection came up |
+| 4.3 List-type tone | Probate/inherited: a resource, slow pace, don't push, "estate" or "family property," never "I'm sorry for your loss." Foreclosure/auction: speed and certainty, can often close before the auction, sell on their own terms. Tax delinquent: a problem solver, can buy and handle the back taxes. Never name the list in the opener. | 0 = tone fights the list (pushing a probate seller, dragging on a foreclosure with a near sale date); 3 = neutral, no list-fitting positioning when the seller opened the door; 5 = tone and positioning fit the list. N/A if the list type is unknown or the seller never engaged past the opener |
+| 4.4 Natural delivery | "Read the script like a robot" and "talk through the silence after your question" are on the Never list. Sounds confident, friendly and local. | 0 = recited word for word with no reaction to the seller, or placeholders read aloud ("the property off street name"); 3 = correct lines but stiff, or regularly fills silences; 5 = script beats delivered in natural conversation, silences held |
 
-**Scoring math:** each criterion 0 to 5. Category score = average of its non-N/A criteria. Call score = sum over categories of (category score / 5 x weight), giving 0 to 100.
+**Scoring math:** each criterion 0 to 5. Category score = average of its non-N/A criteria. Call score = sum over categories of (category score / 5 x weight).
 
 ## Grade Bands
 
-- **90-100 Elite:** Save the recording as a training tape and have this caller run the next team roleplay.
-- **75-89 Strong:** Pick the single lowest-scoring category and assign one targeted drill this week.
-- **60-74 Developing:** Rebuild the two weakest categories with scripted roleplay before the next dial session.
-- **40-59 Needs Work:** Back to the script daily: side-by-side call review with a lead and roleplay every morning until two consecutive calls score 60+.
-- **Below 40 Retrain:** Pull from live dials; full script recertification, shadowing, and a passed roleplay assessment before returning to the phone.
+- **90-100 Elite:** Save the recording as a training tape.
+- **75-89 Strong:** One drill on the lowest-scoring category this week.
+- **60-74 Developing:** Roleplay the two weakest categories before the next dial session.
+- **40-59 Needs Work:** Daily script practice and call review until two calls in a row score 60+.
+- **Below 40 Retrain:** Off the phones until the caller passes a roleplay of the full script.
 
-## Tonality Evaluation Guide
+## A 100 Call
 
-Score tonality ONLY from what the transcript shows. Never guess at voice qualities the text cannot prove.
-
-**Countable proxies (use these):**
-- **Phrasing markers, positive:** "I know this is a little random" or "out of the blue" (pattern interrupt present), "just out of curiosity," "no worries," "okay, cool," the seller's name used naturally more than once, "whether to us or anyone else," "comfortable for you and your family," "ballpark figure."
-- **Phrasing markers, negative:** a context-free "are you interested in selling your house?" hard open (the softened SIMPLE variant with the out-of-the-blue acknowledgment is sanctioned), any do-not-say line, fake urgency language ("limited spots," "act now"), fake departments.
-- **Talk-listen balance (inferred from line lengths):** the caller may carry the uninvited opening, but across discovery the seller should own the longest turns, per Rick Ginn's 80/20 rule: "80% of the time you're using these two things God gave you, 20% of the time you're asking very directed guided questions." Flag any call where the caller's turns dominate discovery.
-- **Silence honored:** after each pillar question, the next transcript line should be the seller. A caller line immediately following their own question (self-answering) is a silence violation. Count them.
-- **Interruptions:** count talk-overs if the transcript marks them (crosstalk, cut-off markers, "[interrupts]"). Zero is ideal, 2+ drags the tonality score.
-- **Question quality:** weight open-ended questions over yes/no questions; count open vs closed. Apply Cam Olivera's interrogation test: "You need to get the information without making it feel like it's an interrogation," alongside Rick Ginn's 80/20 rule quoted above. A call that reads as a barrage of directed questions with little listening fails the test.
-- **Filler rate:** count "um, uh, like, you know" per caller turn. Score as a rate, not an absolute, and only if the transcript preserves fillers.
-- **Mirroring and labels:** count instances of repeating the seller's last 1 to 3 key words as a question, "Tell me more about that," "It sounds like...," and summary reflections ("So, if I understand correctly..."). At least one on any engaged call.
-- **Empathy beats:** when the seller discloses a loss, distress, or frustration, look for one brief sincere acknowledgment that then advances ("Man, that sounds really frustrating to have to deal with."). Distinguish this from the prohibited proactive condolence opener on obituary lists: responding to their disclosure is required, naming their distress from the list is banned.
-- **Audio cues if present:** honor delivery notes embedded in the transcript ([PAUSE], [laughs], tone annotations from the transcription pass). A caller who pauses after the marketing-team apology line, or who gets the seller laughing, earns credit here.
-
-## Perfect Call Definition
-
-A 100 call opens with the seller's name and the exact street inside the first two sentences, confirms the right decision-maker before anything else, names its own randomness, and asks the soft "any plans for it?" question, then goes quiet. The seller talks more than the caller from that point on. Motivation, timeline, condition, and price surface in that order (or get crossed off as the seller volunteers them), each captured in the seller's own words, with the ballpark ask coming last, framed low-stakes, and never pushed past two attempts. Any snag ("how did you get my number?") is met with owned blame and zero defensiveness, the distress behind the list is never named, and the address is earned late with the Sift confirmation line. The caller never quotes a number, never tries to close, and ends by booking a specific either-or time with the partner introduced, time boxed at 5 to 10 minutes, the agenda stated without promising a number, the result defined as a simple yes or no, and explicit permission to say no. Before hangup the caller has confirmed, on the call itself, the seller's name, best number, and the property address. The seller hangs up feeling curious and respected, not sold.
+"Hey, is this [Name]?", a wait for the yes, then the opener line with "out of the blue," "the property off [Street]," and "now or in the near future," and silence. The seller answers and the caller follows the script's branch. Urgency, Motivation, Ballpark and Condition each get one question in the script's words (any order), volunteered answers are crossed off rather than re-asked, the seller's words are mirrored, the ballpark gets at most one soft reframe, and Condition ends with "My partner will ask you more about the condition on the next call." The caller counts the UMBC, then books: "This sounds like a property we might be interested in... tomorrow at 10 AM or 2 PM," confirms "the best number for my partner," names the partner, the time and the number, and says "save that number." No price, no offer, no distress named. Any objection gets the script's one-line answer and a return to the question.
 
 ## Coaching Output Format
 
-The grader fills in exactly this template for every scored FULL call (short calls use the SHORT CALL REPORT template below instead):
+The grader fills in exactly this template for every scored FULL call (short calls use the SHORT CALL REPORT template below):
 
 ```
 CALL GRADE REPORT
 Caller: [name]    Date/Time: [timestamp]    Lead source/list: [list type]
-Call length: [mm:ss]    Outcome: [booked / callback / not-now / no / DQ]
-Auto-fail check: [PASS / FAIL: condition #]
+Call length: [mm:ss]    Outcome: [booked / cold close / not-now / no / DQ]
+Instant fail check: [PASS / FAIL: #]
 
 SCORES
-| Category                                  | Weight | Score (0-5) | Weighted |
-|-------------------------------------------|--------|-------------|----------|
-| 1. Opener and Decision-Maker Confirmation | 15%    |             |          |
-| 2. Four Pillars Discovery                 | 30%    |             |          |
-| 3. Objection Handling and List Sensitivity| 20%    |             |          |
-| 4. Tonality and Call Control              | 15%    |             |          |
-| 5. Close and Next Step                    | 20%    |             |          |
-| TOTAL                                     | 100%   |             | /100     |
+| Category                                   | Weight | Score (0-5) | Weighted |
+|--------------------------------------------|--------|-------------|----------|
+| 1. The Opener                              | 25%    |             |          |
+| 2. UMBC                                    | 35%    |             |          |
+| 3. The Close                               | 25%    |             |          |
+| 4. The No, Objections and List Tone        | 15%    |             |          |
+| TOTAL                                      | 100%   |             | /100     |
 Grade band: [Elite / Strong / Developing / Needs Work / Retrain]
+N/A criteria and weight redistribution: [list, or "none"]
 
-CRITERION SCORES (every criterion, one table row each: number, short name, score 0-5 or N/A)
-| Criterion | Weight | Score |
+CRITERION SCORES (every criterion, one row each: number, short name, score 0-5 or N/A, evidence quote)
+| Criterion | Score | Evidence |
 |---|---|---|
-| 1.1 Decision-maker confirmed first | | |
-| 1.2 Soft plans frame with specific property | | |
-| 1.3 Awkwardness named | | |
-| 1.4 Escalation discipline | | |
-| 2.1 Motivation asked soft, then mined | | |
-| 2.2 Timeline pinned | | |
-| 2.3 Condition earned and non-judgmental | | |
-| 2.4 Price last, ballpark, max two asks | | |
-| 2.5 Order kept, flow flexible | | |
-| 3.1 How did you get my info | | |
-| 3.2 List-type do-not-say discipline | | |
-| 3.3 Converting the no | | |
-| 3.4 Delay and busy handled small | | |
-| 3.5 Address earned, not demanded | | |
-| 4.1 Silence honored | | |
-| 4.2 Human, not script-reading | | |
-| 4.3 Mirroring and active listening | | |
-| 4.4 Calm and scarce, never desperate | | |
-| 4.5 Filler-word discipline | | |
-| 5.1 Time and Agenda set | | |
-| 5.2 Result and Permission given | | |
-| 5.3 Deal killers surfaced | | |
-| 5.4 Specific either-or booking with partner intro | | |
-| 5.5 Role discipline: no closing on call one | | |
+| 1.1 Is this [Name], wait for yes | | |
+| 1.2 The opener line | | |
+| 1.3 Silence after the opener | | |
+| 1.4 Opener wording rules | | |
+| 1.5 Routes the answer | | |
+| 2.1 Urgency | | |
+| 2.2 Motivation | | |
+| 2.3 Ballpark | | |
+| 2.4 Condition | | |
+| 2.5 UMBC delivery | | |
+| 3.1 Right close for the tag | | |
+| 3.2 Booking line, two times | | |
+| 3.3 Best number | | |
+| 3.4 Partner named, save the number | | |
+| 3.5 Price handed to the partner | | |
+| 4.1 Sorting the no | | |
+| 4.2 Objection lines | | |
+| 4.3 List-type tone | | |
+| 4.4 Natural delivery | | |
 
-PILLARS CAPTURED: [M: quote or "missed"] [T: ...] [C: ...] [P: ...]
+UMBC CAPTURED: [U: quote or "missed"] [M: ...] [B: ...] [C: ...]    Tag: [Hot / Warm / Cold]
 
 TOP 3 STRENGTHS (quote the transcript)
-1. "[exact quote]": [why it worked, tied to a criterion]
-2. "[exact quote]": [why it worked]
-3. "[exact quote]": [why it worked]
+1. "[exact quote]": [which script line it matched]
+2. "[exact quote]": [...]
+3. "[exact quote]": [...]
 
-TOP 3 IMPROVEMENT AREAS (quote, then prescribe the playbook line)
-1. They said: "[exact quote]". Use instead: "[exact playbook line]". [one-line why]
-2. They said: "[exact quote]". Use instead: "[exact playbook line]". [one-line why]
-3. They said: "[exact quote]". Use instead: "[exact playbook line]". [one-line why]
+TOP 3 IMPROVEMENT AREAS (quote, then the script line to use)
+1. They said: "[exact quote]". Use instead: "[exact script line]". [one-line why]
+2. They said: "[exact quote]". Use instead: "[exact script line]". [one-line why]
+3. They said: "[exact quote]". Use instead: "[exact script line]". [one-line why]
 
 ONE DRILL FOR THIS WEEK
-[One specific roleplay or repetition drill targeting the lowest-scoring criterion,
-with a pass condition. Example: 10 roleplay opens using the soft-plans opener plus a
-hesitation trigger; pass = permission move fired only on hesitation, 10 for 10.]
+[One roleplay or repetition drill on the lowest-scoring criterion, using the script's
+exact lines, with a pass condition. Example: 10 roleplay opens; pass = "Is this
+[Name]?", wait, the full opener line with "out of the blue" and "near future", then
+silence, 10 for 10.]
 ```
 
 ### Short Call Report template
@@ -198,53 +186,52 @@ hesitation trigger; pass = permission move fired only on hesitation, 10 for 10.]
 ```
 SHORT CALL REPORT
 Caller: [name]    Date/Time: [timestamp]    Lead source/list: [list type]
-Call length: [mm:ss]    Outcome: [no / opt-out / hangup / wrong timing]
-Auto-fail check: [PASS / FAIL: condition #]
+Call length: [mm:ss]    Outcome: [no / opt-out / hangup]
+Instant fail check: [PASS / FAIL: #]
 
-OPENER (0-5 per reachable criterion, N/A if unreachable)
-| Criterion | Score |
-|---|---|
-| 1.1 Decision-maker confirmed first | |
-| 1.2 Soft plans frame with specific property | |
-| 1.3 Awkwardness named | |
-| 1.4 Escalation discipline | |
+OPENER (0-5 per criterion, N/A if unreachable)
+| Criterion | Score | Evidence |
+|---|---|---|
+| 1.1 Is this [Name], wait for yes | | |
+| 1.2 The opener line | | |
+| 1.3 Silence after the opener | | |
+| 1.4 Opener wording rules | | |
+| 1.5 Routes the answer | | |
 Opener average: [x.x/5]
 
 CONVERSION ATTEMPT
-Converting the no (3.3): [0-5, or N/A if the seller hung up or opted out before
-an attempt was possible]    Attempt made: [YES/NO/BLOCKED]
+Sorting the no (4.1): [0-5, or N/A if the seller hung up or opted out first]    Attempt made: [YES/NO/BLOCKED]
 
 WHAT HAPPENED: [2-3 sentences, quote the decisive exchange verbatim]
 
-ONE FIX: They said "[exact quote]". Use instead: "[exact playbook line]".
+ONE FIX: They said "[exact quote]". Use instead: "[exact script line]".
 ONE DRILL: [one repetition drill with a pass condition]
 ```
 
 ### SCORES JSON (required on EVERY report, full and short)
 
-The last block of every report is one fenced JSON object. Its numbers MUST match
-the tables above exactly; use null for N/A. This block is machine-parsed, so no
-comments, no trailing commas, key names exactly as shown.
+The last block of every report is one fenced JSON object. Its numbers MUST match the tables exactly; use null for N/A and give every null a reason in `na_reasons`. Machine-parsed: no comments, no trailing commas, key names exactly as shown.
 
 Full call:
 ```json
-{"call_id": "151698898", "caller": "jane smith", "call_type": "full",
- "duration_seconds": 274, "outcome": "callback", "auto_fail": "PASS",
- "total": 50.6, "band": "Needs Work",
- "categories": {"1": 3.0, "2": 2.2, "3": 4.0, "4": 2.0, "5": 1.6},
- "criteria": {"1.1": 3, "1.2": 2, "1.3": null, "1.4": 4, "2.1": 2, "2.2": 1,
-  "2.3": 3, "2.4": 2, "2.5": 3, "3.1": null, "3.2": 4, "3.3": 4, "3.4": null,
-  "3.5": 4, "4.1": 2, "4.2": 2, "4.3": 2, "4.4": 2, "4.5": 2, "5.1": 1,
-  "5.2": 1, "5.3": 0, "5.4": 3, "5.5": 3},
+{"call_id": "CA...", "pipeline": "cold_call", "caller": "Eric", "call_type": "full",
+ "duration_seconds": 274, "outcome": "booked", "auto_fail": "PASS",
+ "total": 69.0, "band": "Developing",
+ "categories": {"1": 4.0, "2": 3.4, "3": 3.25, "4": 3.0},
+ "criteria": {"1.1": 5, "1.2": 4, "1.3": 3, "1.4": 4, "1.5": 4,
+  "2.1": 3, "2.2": 4, "2.3": 3, "2.4": 4, "2.5": 3,
+  "3.1": 5, "3.2": 3, "3.3": 5, "3.4": 0, "3.5": null,
+  "4.1": null, "4.2": 3, "4.3": 3, "4.4": 3},
+ "na_reasons": {"3.5": "seller never asked about price", "4.1": "seller never said no"},
  "recording_url": "https://rec.smrtphone.io/..."}
 ```
 
 Short call:
 ```json
-{"call_id": "151711024", "caller": "jane smith", "call_type": "short",
+{"call_id": "CA...", "pipeline": "cold_call", "caller": "Eric", "call_type": "short",
  "duration_seconds": 21, "outcome": "no", "auto_fail": "PASS",
  "total": null, "band": null,
- "opener": 0.67, "conversion": 0, "conversion_attempted": false,
- "criteria": {"1.1": 0, "1.2": 1, "1.3": 1, "1.4": null, "3.3": 0},
+ "opener": 3.0, "conversion": 2, "conversion_attempted": true,
+ "criteria": {"1.1": 5, "1.2": 3, "1.3": 2, "1.4": 4, "1.5": 1, "4.1": 2},
  "recording_url": "https://rec.smrtphone.io/..."}
 ```

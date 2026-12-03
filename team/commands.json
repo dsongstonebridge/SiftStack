@@ -1,13 +1,13 @@
 {
  "about": "GENERATED from src/*.py by python src/agents/commands.py --write. Do not edit by hand.",
  "counts": {
-  "browser": 24,
-  "package": 1,
-  "paid": 14,
+  "browser": 40,
+  "package": 2,
+  "paid": 23,
   "retired": 18,
-  "runnable": 53,
+  "runnable": 80,
   "wired": 32,
-  "writes": 21
+  "writes": 32
  },
  "scripts": {
   "_debug_login": {
@@ -18,6 +18,19 @@
    "replacement": "",
    "summary": "Debug the headless DataSift login: attempt it, screenshot, and surface why it fails.",
    "why": "an investigation probe of the DataSift web app's screens, written while building the upload wizard",
+   "writes": ""
+  },
+  "_discover_remove_from_list": {
+   "args": [],
+   "browser": [
+    "datasift_core",
+    "sift_upload_wizard"
+   ],
+   "class": "browser",
+   "cli": "none",
+   "complete": true,
+   "summary": "Discover the reisift 'remove from list' / 'delete populated list' network call. Logs into ty+2, opens the Lists page, expands the 'default' folder, locates the 'FTM Foreclosure Blount 2026-06-22' list",
+   "why": "drives a browser (datasift_core, sift_upload_wizard), and the brain has none",
    "writes": ""
   },
   "_dropbox_proof": {
@@ -38,6 +51,19 @@
    "replacement": "",
    "summary": "Probe the reisift Lists UI: navigate to Lists, screenshot, and report controls on the 'FTM Foreclosure Blount' row (delete / menu) so we can automate list removal.",
    "why": "an investigation probe of the DataSift web app's screens, written while building the upload wizard",
+   "writes": ""
+  },
+  "_probe_nolist": {
+   "args": [],
+   "browser": [
+    "datasift_core",
+    "sift_upload_wizard"
+   ],
+   "class": "browser",
+   "cli": "none",
+   "complete": true,
+   "summary": "Probe: can the upload wizard proceed with NO list (uncheck 'Create new list')? Logs into ty+2, opens the wizard, selects 'new list' upload type, then unchecks 'Create new list' and reports whether the",
+   "why": "drives a browser (datasift_core, sift_upload_wizard), and the brain has none",
    "writes": ""
   },
   "_wizard_discover": {
@@ -129,11 +155,6 @@
    "complete": true,
    "not_paid": "imports d4d_call_list for its CRM call wrapper, its gate and its file helpers only; it never scores a number (read 2026-11-13)",
    "paid_deeper": [
-    "Enformion",
-    "Firecrawl",
-    "OpenRouter",
-    "Serper",
-    "Tracerfy",
     "Trestle"
    ],
    "summary": "Calling-agency call list for a pool pulled with pull_by_ids.py: one row per owner, callable numbers only.",
@@ -255,6 +276,55 @@
    ],
    "writes": ""
   },
+  "assessor_check_acclaim_clean6": {
+   "args": [],
+   "browser": [
+    "playwright"
+   ],
+   "class": "browser",
+   "cli": "none",
+   "complete": true,
+   "paid": [
+    "Serper"
+   ],
+   "paid_deeper": [
+    "Claude",
+    "Enformion",
+    "Firecrawl",
+    "OpenRouter",
+    "Smarty",
+    "Tracerfy",
+    "Zillow (OpenWeb Ninja)"
+   ],
+   "summary": "One-off: run the Tulsa Assessor lookup on the 6 verified-clean Acclaim foreclosure records (Timmons, Keeton, Burkart, Richards, Pitton, S. Johnson) to backfill property characteristics (sqft, year bui",
+   "why": "drives a browser (playwright), and the brain has none",
+   "writes": ""
+  },
+  "assignee_alerts": {
+   "args": [
+    {
+     "flags": [
+      "--dry-run"
+     ],
+     "kind": "switch"
+    },
+    {
+     "flags": [
+      "--test"
+     ],
+     "help": "post one real alert, marked TEST, for each person's most recently updated record; changes nothing in DataSift or the saved state",
+     "kind": "switch"
+    }
+   ],
+   "class": "runnable",
+   "cli": "argparse",
+   "complete": true,
+   "dry_flags": [
+    "--dry-run"
+   ],
+   "summary": "Slack alert when a DataSift property is assigned to someone we watch.",
+   "writes": "default"
+  },
   "audit_tags_lists": {
    "args": [
     {
@@ -297,18 +367,52 @@
    "class": "runnable",
    "cli": "argparse",
    "complete": true,
-   "paid_deeper": [
-    "Enformion",
-    "Firecrawl",
-    "OpenRouter",
-    "Serper",
-    "Tracerfy"
-   ],
    "summary": "Audit (and repair) the FTM tag and the notice-type list on every record.",
    "write_flags": [
     "--fix"
    ],
    "writes": "commit"
+  },
+  "batch_ocr": {
+   "args": [
+    {
+     "flags": [
+      "--folder"
+     ],
+     "kind": "value"
+    },
+    {
+     "flags": [
+      "--workers"
+     ],
+     "kind": "value",
+     "type": "int"
+    },
+    {
+     "flags": [
+      "--force"
+     ],
+     "help": "re-OCR PDFs that already have cached text",
+     "kind": "switch"
+    }
+   ],
+   "class": "package",
+   "cli": "argparse",
+   "complete": true,
+   "needs": [
+    "pytesseract"
+   ],
+   "summary": "Batch OCR for scanned foreclosure petition PDFs.",
+   "why": "imports pytesseract, which the brain image does not install",
+   "writes": ""
+  },
+  "build_linda_rd_report": {
+   "args": [],
+   "class": "runnable",
+   "cli": "none",
+   "complete": true,
+   "summary": "Build the combined Deep Prospecting PDF report for 8207 Linda Rd / Jarboe estate.",
+   "writes": ""
   },
   "builder_land": {
    "args": [
@@ -1884,13 +1988,6 @@
    "paid": [
     "Trestle"
    ],
-   "paid_deeper": [
-    "Enformion",
-    "Firecrawl",
-    "OpenRouter",
-    "Serper",
-    "Tracerfy"
-   ],
    "summary": "D4D Top N call list: DataSift skip trace + Trestle dial tiers + dialer CSV.",
    "why": "runs inside idle_records (Atlas), visual_distress (Atlas)",
    "workflows": [
@@ -1945,13 +2042,6 @@
    "class": "runnable",
    "cli": "argparse",
    "complete": true,
-   "paid_deeper": [
-    "Enformion",
-    "Firecrawl",
-    "OpenRouter",
-    "Serper",
-    "Tracerfy"
-   ],
    "summary": "Upload the Knox first-to-market CSV into DataSift entirely over the API.",
    "write_flags": [
     "--commit"
@@ -1970,13 +2060,6 @@
    "class": "wired",
    "cli": "argparse",
    "complete": true,
-   "paid_deeper": [
-    "Enformion",
-    "Firecrawl",
-    "OpenRouter",
-    "Serper",
-    "Tracerfy"
-   ],
    "summary": "Create the DataSift custom fields, select options and lists this pull needs.",
    "why": "runs inside account_setup (Atlas)",
    "workflows": [
@@ -2014,13 +2097,6 @@
    "class": "runnable",
    "cli": "argparse",
    "complete": true,
-   "paid_deeper": [
-    "Enformion",
-    "Firecrawl",
-    "OpenRouter",
-    "Serper",
-    "Tracerfy"
-   ],
    "summary": "Skip trace via the DataSift internal API.",
    "write_flags": [
     "--run"
@@ -2421,7 +2497,6 @@
     "Serper"
    ],
    "paid_deeper": [
-    "Enformion",
     "Google Maps",
     "Tracerfy",
     "Trestle"
@@ -2658,10 +2733,6 @@
     "Trestle"
    ],
    "paid_deeper": [
-    "Enformion",
-    "Firecrawl",
-    "OpenRouter",
-    "Serper",
     "SmartSkip"
    ],
    "summary": "Deep prospecting v5 on one CRM record (build 1.0.58, 2026-10-27).",
@@ -2669,6 +2740,440 @@
    "workflows": [
     "deep_prospect"
    ],
+   "write_flags": [
+    "--commit"
+   ],
+   "writes": "commit"
+  },
+  "deep_prospect_run": {
+   "args": [],
+   "browser": [
+    "playwright"
+   ],
+   "class": "browser",
+   "cli": "argparse",
+   "complete": true,
+   "paid": [
+    "Firecrawl",
+    "OpenRouter",
+    "Serper",
+    "SmartSkip",
+    "Tracerfy"
+   ],
+   "paid_deeper": [
+    "Claude",
+    "Enformion",
+    "OpenAI",
+    "Trestle"
+   ],
+   "subcommand_required": true,
+   "subcommands": {
+    "batch": {
+     "args": [
+      {
+       "flags": [
+        "--list"
+       ],
+       "help": "JSON list of {street, city, state, search_person, search_at, spouse, known, restart, title_ok, root_owner}. title_ok = Jeff cleared a record",
+       "kind": "value",
+       "required": true
+      }
+     ]
+    },
+    "charge": {
+     "args": [
+      {
+       "flags": [
+        "--order"
+       ],
+       "help": "output/deep_prospect/_orders/<id>",
+       "kind": "value"
+      },
+      {
+       "flags": [
+        "--run"
+       ],
+       "help": "a record's run folder: charges that record's order",
+       "kind": "value"
+      },
+      {
+       "flags": [
+        "--records"
+       ],
+       "help": "street of each record Jeff named for this run; repeat. Required to pay: the order must hold exactly these, one row each",
+       "kind": "value"
+      },
+      {
+       "default": 1200,
+       "flags": [
+        "--wait"
+       ],
+       "kind": "value",
+       "type": "int"
+      }
+     ]
+    },
+    "finish": {
+     "args": [
+      {
+       "flags": [
+        "--run"
+       ],
+       "kind": "value",
+       "required": true
+      },
+      {
+       "flags": [
+        "--primary"
+       ],
+       "help": "who to call first, from the SmartSkip results; repeat. May be left out only when dp_research.json has call_first_outside",
+       "kind": "value"
+      },
+      {
+       "flags": [
+        "--research"
+       ],
+       "help": "defaults to in the run folder",
+       "kind": "value"
+      },
+      {
+       "flags": [
+        "--relationship"
+       ],
+       "kind": "value"
+      },
+      {
+       "flags": [
+        "--basis"
+       ],
+       "help": "not used: the basis lives in dp_research.json",
+       "kind": "value"
+      },
+      {
+       "choices": "dynamic",
+       "flags": [
+        "--owner-status"
+       ],
+       "help": "what OUR research verifies about the owner, printed at the top of every post and the PDF. dead needs an obituary confirmed against known fam",
+       "kind": "value",
+       "required": true
+      },
+      {
+       "flags": [
+        "--status-proof"
+       ],
+       "help": "the source that verifies it (required for dead/alive)",
+       "kind": "value"
+      },
+      {
+       "choices": "dynamic",
+       "flags": [
+        "--confidence"
+       ],
+       "help": "how sure the research is that the owner is dead/alive (needed for those)",
+       "kind": "value"
+      },
+      {
+       "flags": [
+        "--mixup-call"
+       ],
+       "help": "Jeff's decision when charge said SmartSkip likely merged two people",
+       "kind": "value"
+      },
+      {
+       "flags": [
+        "--siftmap-call"
+       ],
+       "help": "Jeff's decision when the SiftMap obituary check disagrees with the research or could not run; printed on the board under the owner status",
+       "kind": "value"
+      },
+      {
+       "flags": [
+        "--decedent"
+       ],
+       "help": "the obituary or probate filing CONFIRMS the searched person died: label them Decedent, not Owner (always true on a probate search)",
+       "kind": "switch"
+      },
+      {
+       "flags": [
+        "--score"
+       ],
+       "help": "also Trestle-score this person (a co-owner on title, or a PR SmartSkip calls a catch-all Relative); repeat",
+       "kind": "value"
+      },
+      {
+       "flags": [
+        "--no-score"
+       ],
+       "help": "never score this person even if the default rule would; repeat",
+       "kind": "value"
+      },
+      {
+       "flags": [
+        "--owner-deceased"
+       ],
+       "help": "the OWNER died but the traced person is a living relative: score close family (deceased-owner rule) without labelling the traced person a de",
+       "kind": "switch"
+      },
+      {
+       "flags": [
+        "--close-family"
+       ],
+       "help": "score close family (spouse, parents, children, siblings) whether the owner is living or dead; a living owner is still scored (Jeff, 2026-11-",
+       "kind": "switch"
+      },
+      {
+       "flags": [
+        "--notes"
+       ],
+       "help": "text file of extra research, added to the PDF as 'Research notes'",
+       "kind": "value"
+      },
+      {
+       "flags": [
+        "--repost"
+       ],
+       "kind": "switch"
+      },
+      {
+       "flags": [
+        "--commit"
+       ],
+       "kind": "switch"
+      }
+     ]
+    },
+    "start": {
+     "args": [
+      {
+       "flags": [
+        "--only-one"
+       ],
+       "help": "there truly is only one record to deep prospect",
+       "kind": "switch"
+      },
+      {
+       "flags": [
+        "--street"
+       ],
+       "kind": "value",
+       "required": true
+      },
+      {
+       "flags": [
+        "--city"
+       ],
+       "kind": "value"
+      },
+      {
+       "default": "OK",
+       "flags": [
+        "--state"
+       ],
+       "kind": "value"
+      },
+      {
+       "flags": [
+        "--search-person"
+       ],
+       "help": "who to search: the owner who died or can't be reached (probate: the decedent, since DataSift lists the PR as owner). Never a relative.",
+       "kind": "value"
+      },
+      {
+       "choices": [
+        "mailing",
+        "property"
+       ],
+       "default": "mailing",
+       "flags": [
+        "--search-at"
+       ],
+       "kind": "value"
+      },
+      {
+       "flags": [
+        "--spouse"
+       ],
+       "help": "spouse's name, sharpens the obituary check",
+       "kind": "value"
+      },
+      {
+       "flags": [
+        "--known"
+       ],
+       "help": "a relative already known (heir, PR, child); repeat. Probate heirs and the PR are read off the record's board automatically.",
+       "kind": "value"
+      },
+      {
+       "flags": [
+        "--restart"
+       ],
+       "help": "open a NEW SmartSkip order even though this property was run before (second charge)",
+       "kind": "switch"
+      },
+      {
+       "flags": [
+        "--title-ok"
+       ],
+       "help": "Jeff cleared this record after the title check held it",
+       "kind": "switch"
+      },
+      {
+       "flags": [
+        "--root-owner"
+       ],
+       "help": "the search person is a decedent / root owner who may not be on title",
+       "kind": "switch"
+      }
+     ]
+    }
+   },
+   "summary": "Deep prospect DataSift records, start to finish, in three commands.",
+   "why": "drives a browser (playwright), and the brain has none",
+   "write_flags": [
+    "--commit"
+   ],
+   "writes": "commit"
+  },
+  "deep_prospect_smartskip": {
+   "args": [],
+   "class": "runnable",
+   "cli": "argparse",
+   "complete": true,
+   "paid_deeper": [
+    "Enformion",
+    "Firecrawl",
+    "OpenRouter",
+    "Serper",
+    "Tracerfy",
+    "Trestle"
+   ],
+   "subcommand_required": true,
+   "subcommands": {
+    "promote": {
+     "args": [
+      {
+       "flags": [
+        "--street"
+       ],
+       "kind": "value",
+       "required": true
+      },
+      {
+       "flags": [
+        "--city"
+       ],
+       "kind": "value"
+      },
+      {
+       "default": "OK",
+       "flags": [
+        "--state"
+       ],
+       "kind": "value"
+      },
+      {
+       "flags": [
+        "--only"
+       ],
+       "help": "comma list, e.g. Son,Daughter,Wife,Husband",
+       "kind": "value"
+      },
+      {
+       "flags": [
+        "--commit"
+       ],
+       "help": "actually write and bill Trestle",
+       "kind": "switch"
+      }
+     ]
+    },
+    "write": {
+     "args": [
+      {
+       "flags": [
+        "--export"
+       ],
+       "kind": "value",
+       "required": true
+      },
+      {
+       "flags": [
+        "--input-name"
+       ],
+       "help": "which record, when the export holds several",
+       "kind": "value"
+      },
+      {
+       "flags": [
+        "--primary"
+       ],
+       "help": "'subject' or a relative's name; repeat for co-owners",
+       "kind": "value",
+       "required": true
+      },
+      {
+       "flags": [
+        "--relationship"
+       ],
+       "help": "NAME=Relationship correction",
+       "kind": "value"
+      },
+      {
+       "flags": [
+        "--decedent"
+       ],
+       "help": "research CONFIRMS the traced subject died: label them Decedent, not Owner",
+       "kind": "switch"
+      },
+      {
+       "choices": [
+        "dead",
+        "alive",
+        "unverified"
+       ],
+       "flags": [
+        "--owner-status"
+       ],
+       "help": "what OUR research verifies about the owner (never SmartSkip's flag)",
+       "kind": "value",
+       "required": true
+      },
+      {
+       "flags": [
+        "--status-proof"
+       ],
+       "help": "the source that verifies it",
+       "kind": "value"
+      },
+      {
+       "choices": [
+        "high",
+        "medium"
+       ],
+       "flags": [
+        "--confidence"
+       ],
+       "help": "how sure the research is (needed for dead/alive)",
+       "kind": "value"
+      },
+      {
+       "flags": [
+        "--repost"
+       ],
+       "kind": "switch"
+      },
+      {
+       "flags": [
+        "--commit"
+       ],
+       "help": "actually write and bill Trestle",
+       "kind": "switch"
+      }
+     ]
+    }
+   },
+   "summary": "Deep prospecting: write SmartSkip results into DataSift.",
    "write_flags": [
     "--commit"
    ],
@@ -3070,6 +3575,32 @@
    ],
    "writes": ""
   },
+  "dp_board_split": {
+   "args": [
+    {
+     "flags": [
+      "--run-dir"
+     ],
+     "kind": "value",
+     "required": true,
+     "type": "path"
+    },
+    {
+     "flags": [
+      "--commit"
+     ],
+     "kind": "switch"
+    }
+   ],
+   "class": "runnable",
+   "cli": "argparse",
+   "complete": true,
+   "summary": "Deep prospecting rules (Jeff, 2026-11-02), shared by `deep_prospect_run.py finish` and this repair tool. Our research trumps SmartSkip. Only Dial First / Dial Second numbers stay on a DEEP PROSPECTED ",
+   "write_flags": [
+    "--commit"
+   ],
+   "writes": "commit"
+  },
   "dpd_live": {
    "args": [
     {
@@ -3193,13 +3724,6 @@
    "paid": [
     "Trestle"
    ],
-   "paid_deeper": [
-    "Enformion",
-    "Firecrawl",
-    "OpenRouter",
-    "Serper",
-    "Tracerfy"
-   ],
    "summary": "Dream 100: the hundred largest opportunities in the D4D top 3,000.",
    "why": "runs inside idle_records (Atlas)",
    "workflows": [
@@ -3259,11 +3783,7 @@
     "Trestle"
    ],
    "paid_deeper": [
-    "Claude",
-    "Enformion",
-    "Firecrawl",
-    "OpenRouter",
-    "Serper"
+    "Claude"
    ],
    "siftmap_reads": [
     "get_detail"
@@ -3521,13 +4041,6 @@
    "class": "runnable",
    "cli": "argparse",
    "complete": true,
-   "paid_deeper": [
-    "Enformion",
-    "Firecrawl",
-    "OpenRouter",
-    "Serper",
-    "Tracerfy"
-   ],
    "siftmap_reads": [
     "autocomplete",
     "get_detail"
@@ -3731,13 +4244,6 @@
    "class": "wired",
    "cli": "argparse",
    "complete": true,
-   "paid_deeper": [
-    "Enformion",
-    "Firecrawl",
-    "OpenRouter",
-    "Serper",
-    "Tracerfy"
-   ],
    "summary": "Extract Market Finder data from DataSift.ai, through the published API or the browser.",
    "why": "runs inside market_report (Atlas)",
    "workflows": [
@@ -3848,13 +4354,6 @@
    "paid": [
     "Trestle"
    ],
-   "paid_deeper": [
-    "Enformion",
-    "Firecrawl",
-    "OpenRouter",
-    "Serper",
-    "Tracerfy"
-   ],
    "summary": "Franklin County OH (39049): the top 30,000 records by Doors per Deal, into staging-account.",
    "why": "runs inside list_pull (Atlas)",
    "workflows": [
@@ -3913,13 +4412,6 @@
    "class": "runnable",
    "cli": "argparse",
    "complete": true,
-   "paid_deeper": [
-    "Enformion",
-    "Firecrawl",
-    "OpenRouter",
-    "Serper",
-    "Tracerfy"
-   ],
    "summary": "Push the FTM deep-prospecting v5 results into DataSift.",
    "write_flags": [
     "--commit",
@@ -4222,6 +4714,31 @@
    ],
    "writes": "commit"
   },
+  "funeral_home_scraper": {
+   "args": [],
+   "browser": [
+    "playwright"
+   ],
+   "class": "browser",
+   "cli": "none",
+   "complete": true,
+   "summary": "Direct funeral home website obituary scraper.",
+   "why": "drives a browser (playwright), and the brain has none",
+   "writes": ""
+  },
+  "heir_signing_workflow": {
+   "args": [],
+   "class": "runnable",
+   "cli": "none",
+   "complete": true,
+   "paid": [
+    "Enformion",
+    "Tracerfy",
+    "Trestle"
+   ],
+   "summary": "Cost-optimized heir + signing workflow for a deceased-owner property.",
+   "writes": ""
+  },
   "import_to_upload": {
    "args": [],
    "browser": [
@@ -4368,11 +4885,6 @@
    "cli": "argparse",
    "complete": true,
    "paid_deeper": [
-    "Enformion",
-    "Firecrawl",
-    "OpenRouter",
-    "Serper",
-    "Tracerfy",
     "Trestle"
    ],
    "summary": "Knox + Blount TN (47093, 47009): the top 15,000 records by Doors per Deal, into prod-account.",
@@ -4586,13 +5098,6 @@
    "class": "runnable",
    "cli": "argparse",
    "complete": true,
-   "paid_deeper": [
-    "Enformion",
-    "Firecrawl",
-    "OpenRouter",
-    "Serper",
-    "Tracerfy"
-   ],
    "summary": "Keep DataSift's lien numbers true after a lien is RELEASED (Ty, 2026-11-11).",
    "write_flags": [
     "--commit",
@@ -4800,18 +5305,23 @@
    "class": "wired",
    "cli": "argparse",
    "complete": true,
-   "paid_deeper": [
-    "Enformion",
-    "Firecrawl",
-    "OpenRouter",
-    "Serper",
-    "Tracerfy"
-   ],
    "summary": "Knoxville region land market: how much land there is, which of it is real, who buys it, how to market it.",
    "why": "runs inside land_desk (Atlas)",
    "workflows": [
     "land_desk"
    ],
+   "writes": ""
+  },
+  "legacy_obituary_scraper": {
+   "args": [],
+   "browser": [
+    "playwright"
+   ],
+   "class": "browser",
+   "cli": "none",
+   "complete": true,
+   "summary": "Legacy.com obituary scraper , Tulsa World syndicated obituaries.",
+   "why": "drives a browser (playwright), and the brain has none",
    "writes": ""
   },
   "lender_docs": {
@@ -4886,13 +5396,6 @@
    "class": "runnable",
    "cli": "argparse",
    "complete": true,
-   "paid_deeper": [
-    "Enformion",
-    "Firecrawl",
-    "OpenRouter",
-    "Serper",
-    "Tracerfy"
-   ],
    "summary": "Inventory the Ty+2 DataSift lists against the County List Playbook framework.",
    "writes": ""
   },
@@ -4926,6 +5429,9 @@
       "phone-validate",
       "manage-sold",
       "manage-presets",
+      "manage-list",
+      "daily-obits",
+      "skip-trace",
       "comp",
       "rehab",
       "analyze-deal",
@@ -4970,6 +5476,13 @@
      ],
      "help": "Override date cutoff (YYYY-MM-DD). Overrides daily/historical mode logic.",
      "kind": "value"
+    },
+    {
+     "flags": [
+      "--force-tax-refresh"
+     ],
+     "help": "Ignore cached tax-delinquent scan and do a full re-scan from oktaxrolls.com",
+     "kind": "switch"
     },
     {
      "default": 0,
@@ -5090,6 +5603,69 @@
     },
     {
      "flags": [
+      "--street"
+     ],
+     "help": "skip-trace: property street for a single record (alternative to --csv-path)",
+     "kind": "value"
+    },
+    {
+     "flags": [
+      "--first"
+     ],
+     "help": "skip-trace: owner first name (optional; falls back to the CRM record)",
+     "kind": "value"
+    },
+    {
+     "flags": [
+      "--last"
+     ],
+     "help": "skip-trace: owner last name (optional; falls back to the CRM record)",
+     "kind": "value"
+    },
+    {
+     "flags": [
+      "--commit"
+     ],
+     "help": "skip-trace: actually run it. WITHOUT this the run is a DRY RUN and bills nothing. Spends real money: Tracerfy ~$0.02/record, DataSift ~$0.12",
+     "kind": "switch"
+    },
+    {
+     "flags": [
+      "--allow-retrace"
+     ],
+     "help": "skip-trace: trace a record even though it has ALREADY been traced (tag 'Tracerfy Skipped' or DataSift skiptraced). Off by default: a repeat ",
+     "kind": "switch"
+    },
+    {
+     "flags": [
+      "--spread-answers"
+     ],
+     "help": "skip-trace --create --commit, foreclosure: your answers to the numbered value-spread list, e.g. \"keep 1,3,4 drop 2,5\". keep = traced with th",
+     "kind": "value"
+    },
+    {
+     "flags": [
+      "--backfill"
+     ],
+     "help": "skip-trace --create, foreclosure: this batch is a BACKFILL of old filings. Adds the Tulsa Assessor ownership check before anything is create",
+     "kind": "switch"
+    },
+    {
+     "flags": [
+      "--recreate"
+     ],
+     "help": "skip-trace --create: create every row again even if an earlier --create already made it (re-posts its notes and Message Board). Off by defau",
+     "kind": "switch"
+    },
+    {
+     "flags": [
+      "--create"
+     ],
+     "help": "skip-trace: build the CRM records from --csv-path first (raw property template .xlsx/.csv), then trace and score them. Creation, petition no",
+     "kind": "switch"
+    },
+    {
+     "flags": [
       "--csv-county"
      ],
      "help": "County name for CSV import, e.g. \"Knox\" (sets county for records missing it)",
@@ -5182,6 +5758,34 @@
      "kind": "switch"
     },
     {
+     "flags": [
+      "--headed"
+     ],
+     "help": "Run browsers in headed (visible) mode , lets you watch every click",
+     "kind": "switch"
+    },
+    {
+     "flags": [
+      "--rescrape"
+     ],
+     "help": "daily-obits: clear today's seen-file entries and re-process all obituaries from today",
+     "kind": "switch"
+    },
+    {
+     "flags": [
+      "--skip-acclaim"
+     ],
+     "help": "Skip Acclaim (Tulsa County Clerk) scraper , use for daily OSCN-only runs",
+     "kind": "switch"
+    },
+    {
+     "flags": [
+      "--acclaim-only"
+     ],
+     "help": "Run Acclaim scraper only , skips OSCN, Tulsa World, and tax scraper",
+     "kind": "switch"
+    },
+    {
      "choices": [
       "anthropic",
       "ollama",
@@ -5227,6 +5831,20 @@
      ],
      "help": "Upload results to DataSift.ai via Playwright (requires DATASIFT_EMAIL/PASSWORD)",
      "kind": "switch"
+    },
+    {
+     "flags": [
+      "--csv-only"
+     ],
+     "help": "With --upload-datasift: generate the DataSift-ready CSV(s) but skip the automated Playwright upload step. Use while doing manual uploads.",
+     "kind": "switch"
+    },
+    {
+     "flags": [
+      "--datasift-update-list"
+     ],
+     "help": "Use DataSift 'Update Data' mode to update an existing list rather than creating a new one. Provide the exact list name, e.g. 'SiftStack 2026",
+     "kind": "value"
     },
     {
      "flags": [
@@ -5278,6 +5896,35 @@
      "kind": "switch"
     },
     {
+     "default": "foreclosure",
+     "flags": [
+      "--notice-type"
+     ],
+     "help": "Notice type for the batch, e.g. foreclosure, probate (skip-trace --create, default: foreclosure)",
+     "kind": "value"
+    },
+    {
+     "flags": [
+      "--county"
+     ],
+     "help": "County to tag/set on the batch (skip-trace --create)",
+     "kind": "value"
+    },
+    {
+     "flags": [
+      "--trial-tag"
+     ],
+     "help": "Tag/note marking this as a test batch, e.g. \"Pipeline_Trial_2026-08-14\" (skip-trace --create). Omit for real production runs.",
+     "kind": "value"
+    },
+    {
+     "flags": [
+      "--yes"
+     ],
+     "help": "Accepted for backwards compatibility; no longer gates anything. The >12-phones-per-record confirmation it used to bypass is now a logged OUT",
+     "kind": "switch"
+    },
+    {
      "flags": [
       "--estimate"
      ],
@@ -5311,8 +5958,49 @@
      "flags": [
       "--add-litigator"
      ],
-     "help": "Include litigator risk check in phone validation (phone-validate mode)",
+     "help": "Include litigator risk check in phone validation (phone-validate mode, default: on)",
      "kind": "switch"
+    },
+    {
+     "flags": [
+      "--no-litigator"
+     ],
+     "help": "Skip the litigator risk check (phone-validate mode)",
+     "kind": "switch"
+    },
+    {
+     "flags": [
+      "--run-csv"
+     ],
+     "help": "Path to current run's output CSV , filters phone tags to only this run's records (phone-validate mode)",
+     "kind": "value"
+    },
+    {
+     "default": 3,
+     "flags": [
+      "--obit-pages"
+     ],
+     "help": "Max Echovita listing pages to scrape (20 obits/page, default: 3)",
+     "kind": "value",
+     "type": "int"
+    },
+    {
+     "default": 7,
+     "flags": [
+      "--obit-days"
+     ],
+     "help": "Only include obituaries with DOD within this many days (default: 7)",
+     "kind": "value",
+     "type": "int"
+    },
+    {
+     "default": 0,
+     "flags": [
+      "--obit-min-days"
+     ],
+     "help": "Skip obituaries newer than this many days (default: 0 = no minimum). Use 7 to skip fresh stubs and target 7-14 day window with better heir d",
+     "kind": "value",
+     "type": "int"
     },
     {
      "default": 1,
@@ -5667,17 +6355,17 @@
    ],
    "paid": [
     "2Captcha",
+    "Claude",
     "OpenRouter",
+    "Serper",
     "Tracerfy",
     "Trestle",
     "Zillow (OpenWeb Ninja)"
    ],
    "paid_deeper": [
-    "Claude",
     "Enformion",
     "Firecrawl",
     "OpenAI",
-    "Serper",
     "Smarty"
    ],
    "summary": "Entry point for SiftStack , full-stack REI operations platform.",
@@ -5685,9 +6373,12 @@
    "write_flags": [
     "--add-litigator",
     "--add-sold-exclusion",
+    "--commit",
+    "--create",
     "--create-sold-sequence",
     "--notify-slack",
-    "--upload-datasift"
+    "--upload-datasift",
+    "--yes"
    ],
    "writes": "commit"
   },
@@ -5869,6 +6560,46 @@
     "--lock"
    ],
    "writes": "commit"
+  },
+  "merge_petition_rows": {
+   "args": [
+    {
+     "flags": [
+      "--out"
+     ],
+     "kind": "value"
+    },
+    {
+     "flags": [
+      "--only"
+     ],
+     "help": "comma-separated stems to include",
+     "kind": "value"
+    },
+    {
+     "flags": [
+      "--compare"
+     ],
+     "help": "verified .xlsx to diff against (fields + Message Board)",
+     "kind": "value"
+    }
+   ],
+   "browser": [
+    "playwright"
+   ],
+   "class": "browser",
+   "cli": "argparse",
+   "complete": true,
+   "paid_deeper": [
+    "Enformion",
+    "Firecrawl",
+    "OpenRouter",
+    "Serper",
+    "Tracerfy"
+   ],
+   "summary": "Merge petition-extractor JSON rows into the batch spreadsheet.",
+   "why": "drives a browser (playwright), and the brain has none",
+   "writes": ""
   },
   "mls_offers": {
    "args": [
@@ -6256,6 +6987,195 @@
    "summary": "Consolidate the obituary run into one mail campaign: who we mail, and why.",
    "writes": ""
   },
+  "obituary_check": {
+   "args": [
+    {
+     "flags": [
+      "--name"
+     ],
+     "kind": "value",
+     "required": true
+    },
+    {
+     "flags": [
+      "--city"
+     ],
+     "kind": "value"
+    },
+    {
+     "default": "OK",
+     "flags": [
+      "--state"
+     ],
+     "kind": "value"
+    },
+    {
+     "flags": [
+      "--street"
+     ],
+     "kind": "value"
+    },
+    {
+     "flags": [
+      "--spouse"
+     ],
+     "kind": "value"
+    },
+    {
+     "flags": [
+      "--known"
+     ],
+     "help": "a relative already known (heir, PR, child); repeat",
+     "kind": "value"
+    },
+    {
+     "flags": [
+      "--out"
+     ],
+     "help": "write the full JSON here",
+     "kind": "value"
+    }
+   ],
+   "browser": [
+    "playwright"
+   ],
+   "class": "browser",
+   "cli": "argparse",
+   "complete": true,
+   "paid": [
+    "Firecrawl",
+    "OpenRouter",
+    "Serper",
+    "Tracerfy"
+   ],
+   "paid_deeper": [
+    "Claude",
+    "Enformion",
+    "OpenAI"
+   ],
+   "summary": "Quick obituary check for one person: free, read-only, built for deep prospecting.",
+   "why": "drives a browser (playwright), and the brain has none",
+   "writes": ""
+  },
+  "obituary_crm_plan": {
+   "args": [
+    {
+     "flags": [
+      "--cache"
+     ],
+     "kind": "value"
+    },
+    {
+     "default": "output/dp/ranked_records.json",
+     "flags": [
+      "--ranked"
+     ],
+     "kind": "value"
+    },
+    {
+     "default": "output/dp/stage_c_research.json",
+     "flags": [
+      "--research"
+     ],
+     "kind": "value"
+    },
+    {
+     "default": 60,
+     "flags": [
+      "--top"
+     ],
+     "kind": "value",
+     "type": "int"
+    },
+    {
+     "choices": [
+      "Adriana",
+      "Tinaa"
+     ],
+     "default": "Adriana",
+     "flags": [
+      "--sender"
+     ],
+     "kind": "value"
+    },
+    {
+     "default": "output/dp",
+     "flags": [
+      "--outdir"
+     ],
+     "kind": "value"
+    }
+   ],
+   "class": "runnable",
+   "cli": "argparse",
+   "complete": true,
+   "paid_deeper": [
+    "Smarty"
+   ],
+   "summary": "Plan every CRM write for the obituary deep-prospecting cohort. Reads only.",
+   "writes": ""
+  },
+  "obituary_crm_push": {
+   "args": [
+    {
+     "choices": [
+      "preflight",
+      "csv",
+      "assign",
+      "tags",
+      "fields",
+      "notes",
+      "cards",
+      "audit",
+      "all"
+     ],
+     "default": "csv",
+     "flags": [
+      "--phase"
+     ],
+     "kind": "value"
+    },
+    {
+     "flags": [
+      "--plan"
+     ],
+     "kind": "value"
+    },
+    {
+     "default": 0,
+     "flags": [
+      "--limit"
+     ],
+     "kind": "value",
+     "type": "int"
+    },
+    {
+     "flags": [
+      "--commit"
+     ],
+     "kind": "switch"
+    },
+    {
+     "default": 0.5,
+     "flags": [
+      "--sleep"
+     ],
+     "kind": "value",
+     "type": "float"
+    }
+   ],
+   "class": "runnable",
+   "cli": "argparse",
+   "complete": true,
+   "paid_deeper": [
+    "Smarty"
+   ],
+   "summary": "Stage and push the obituary deep-prospecting cohort into ty+2.",
+   "write_flags": [
+    "--commit"
+   ],
+   "writes": "commit"
+  },
   "obituary_dp_input": {
    "args": [
     {
@@ -6468,6 +7388,36 @@
    "replacement": "",
    "summary": "Autoresearch-style experiment harness for obituary enrichment quality.",
    "why": "an experiment harness from April 2026",
+   "writes": ""
+  },
+  "obituary_mail_clean": {
+   "args": [
+    {
+     "default": "output/Obituary_Mail_Campaign.csv",
+     "flags": [
+      "--src"
+     ],
+     "kind": "value"
+    },
+    {
+     "default": "output/Obituary_Heirs_Mail_List.csv",
+     "flags": [
+      "--out"
+     ],
+     "kind": "value"
+    },
+    {
+     "flags": [
+      "--heirs-only"
+     ],
+     "help": "drop the living-owner rows, mail only relatives",
+     "kind": "switch"
+    }
+   ],
+   "class": "runnable",
+   "cli": "argparse",
+   "complete": true,
+   "summary": "Clean SmartSkip Campaign-format mail file for the obituary heirs.",
    "writes": ""
   },
   "obituary_mail_export": {
@@ -6722,6 +7672,33 @@
    ],
    "writes": "commit"
   },
+  "obituary_presets": {
+   "args": [
+    {
+     "flags": [
+      "--commit"
+     ],
+     "kind": "switch"
+    },
+    {
+     "flags": [
+      "--dry"
+     ],
+     "kind": "switch"
+    }
+   ],
+   "class": "runnable",
+   "cli": "argparse",
+   "complete": true,
+   "dry_flags": [
+    "--dry"
+   ],
+   "summary": "Add the staged Obituary call and mail presets to folder 11 on ty+2.",
+   "write_flags": [
+    "--commit"
+   ],
+   "writes": "commit"
+  },
   "offer_sheet": {
    "args": [
     {
@@ -6893,6 +7870,53 @@
    ],
    "writes": ""
   },
+  "opportunity_score": {
+   "args": [
+    {
+     "flags": [
+      "--batch"
+     ],
+     "help": "batch sheet path or glob (repeatable)",
+     "kind": "value"
+    },
+    {
+     "choices": [
+      "probate",
+      "foreclosure"
+     ],
+     "default": "probate",
+     "flags": [
+      "--type"
+     ],
+     "kind": "value"
+    },
+    {
+     "flags": [
+      "--from-json"
+     ],
+     "help": "re-score a saved gather (no network)",
+     "kind": "value"
+    }
+   ],
+   "browser": [
+    "playwright"
+   ],
+   "class": "browser",
+   "cli": "argparse",
+   "complete": true,
+   "paid": [
+    "Serper"
+   ],
+   "paid_deeper": [
+    "Enformion",
+    "Firecrawl",
+    "OpenRouter",
+    "Tracerfy"
+   ],
+   "summary": "Rank a batch's new records as buying opportunities (Jeff, 2026-10-09).",
+   "why": "drives a browser (playwright), and the brain has none",
+   "writes": ""
+  },
   "phone_tiers": {
    "args": [
     {
@@ -6940,14 +7964,39 @@
    "paid": [
     "Trestle"
    ],
-   "paid_deeper": [
-    "Enformion",
-    "Firecrawl",
-    "OpenRouter",
-    "Serper",
-    "Tracerfy"
-   ],
    "summary": "Trestle-score the numbers on a set of DataSift records and write one dial tier on each phone, on the account's own Open API key.",
+   "write_flags": [
+    "--commit"
+   ],
+   "writes": "commit"
+  },
+  "portfolio_owners": {
+   "args": [
+    {
+     "flags": [
+      "--cohort"
+     ],
+     "help": "JSON list of property records (uuid, owner.uuid)",
+     "kind": "value"
+    },
+    {
+     "flags": [
+      "--presets"
+     ],
+     "help": "exclude the tag from P1 02-06",
+     "kind": "switch"
+    },
+    {
+     "flags": [
+      "--commit"
+     ],
+     "kind": "switch"
+    }
+   ],
+   "class": "runnable",
+   "cli": "argparse",
+   "complete": true,
+   "summary": "One call per owner who has several houses (Jeff, 2026-12-01, option 2).",
    "write_flags": [
     "--commit"
    ],
@@ -7259,13 +8308,6 @@
    "class": "retired",
    "cli": "argparse",
    "complete": true,
-   "paid_deeper": [
-    "Enformion",
-    "Firecrawl",
-    "OpenRouter",
-    "Serper",
-    "Tracerfy"
-   ],
    "replacement": "",
    "summary": "Audit every backfilled record, restore PR contacts, and score the buy box.",
    "why": "a one-off audit and repair of the August probate backfill",
@@ -7326,18 +8368,27 @@
    "class": "runnable",
    "cli": "argparse",
    "complete": true,
-   "paid_deeper": [
-    "Enformion",
-    "Firecrawl",
-    "OpenRouter",
-    "Serper",
-    "Tracerfy"
-   ],
    "summary": "Post a pinned message-board note on probate records that name a PR.",
    "write_flags": [
     "--commit"
    ],
    "writes": "commit"
+  },
+  "processed_cases": {
+   "args": [
+    {
+     "flags": [
+      "argv"
+     ],
+     "kind": "positional",
+     "nargs": "?"
+    }
+   ],
+   "class": "runnable",
+   "cli": "argv",
+   "complete": false,
+   "summary": "Have we already processed this probate case?",
+   "writes": ""
   },
   "proxy_resolver": {
    "args": [],
@@ -7474,13 +8525,6 @@
    "paid": [
     "Trestle"
    ],
-   "paid_deeper": [
-    "Enformion",
-    "Firecrawl",
-    "OpenRouter",
-    "Serper",
-    "Tracerfy"
-   ],
    "summary": "Pull property ids into a DataSift account so its own unlimited skip trace runs, then read the phones back.",
    "why": "runs inside list_pull (Atlas)",
    "workflows": [
@@ -7490,6 +8534,27 @@
     "--commit"
    ],
    "writes": "commit"
+  },
+  "recheck_obits_for_datasift": {
+   "args": [],
+   "browser": [
+    "playwright"
+   ],
+   "class": "browser",
+   "cli": "none",
+   "complete": true,
+   "paid": [
+    "Serper"
+   ],
+   "paid_deeper": [
+    "Enformion",
+    "Firecrawl",
+    "OpenRouter",
+    "Tracerfy"
+   ],
+   "summary": "Re-verify Echovita CSV addresses + combine with funeral_direct for DataSift upload.",
+   "why": "drives a browser (playwright), and the brain has none",
+   "writes": ""
   },
   "repair_pr_owners": {
    "args": [
@@ -7534,16 +8599,120 @@
    "dry_flags": [
     "--dry-run"
    ],
+   "replacement": "",
+   "summary": "Repair the owner on records where it is not the personal representative.",
+   "why": "a one-off repair of the owner on the August probate backfill",
+   "write_flags": [
+    "--commit"
+   ],
+   "writes": "commit"
+  },
+  "repair_siftmap_links": {
+   "args": [
+    {
+     "flags": [
+      "--commit"
+     ],
+     "help": "actually patch and enrich",
+     "kind": "switch"
+    },
+    {
+     "flags": [
+      "--undo"
+     ],
+     "help": "restore streets from a backup file",
+     "kind": "value"
+    }
+   ],
+   "class": "runnable",
+   "cli": "argparse",
+   "complete": true,
+   "summary": "Re-link CRM records that have no SiftMap parcel (no \"Open in SiftMap\" link).",
+   "write_flags": [
+    "--commit"
+   ],
+   "writes": "commit"
+  },
+  "rerun_20260701_preprobate": {
+   "args": [],
+   "browser": [
+    "playwright",
+    "scraper"
+   ],
+   "class": "browser",
+   "cli": "none",
+   "complete": true,
+   "paid": [
+    "2Captcha",
+    "Tracerfy"
+   ],
    "paid_deeper": [
+    "Claude",
     "Enformion",
     "Firecrawl",
     "OpenRouter",
     "Serper",
-    "Tracerfy"
+    "Smarty",
+    "Trestle",
+    "Zillow (OpenWeb Ninja)"
    ],
-   "replacement": "",
-   "summary": "Repair the owner on records where it is not the personal representative.",
-   "why": "a one-off repair of the owner on the August probate backfill",
+   "summary": "One-off rerun of datasift_ready_preprobate_obituary_2026-07-01_084300.csv.",
+   "why": "drives a browser (playwright, scraper), and the brain has none",
+   "writes": ""
+  },
+  "rescrape_acclaim_20260701_flagged": {
+   "args": [],
+   "browser": [
+    "playwright"
+   ],
+   "class": "browser",
+   "cli": "none",
+   "complete": true,
+   "paid": [
+    "Serper"
+   ],
+   "paid_deeper": [
+    "Claude",
+    "Enformion",
+    "Firecrawl",
+    "OpenRouter",
+    "Smarty",
+    "Tracerfy",
+    "Zillow (OpenWeb Ninja)"
+   ],
+   "summary": "One-off rescrape of the 6 NEEDS_RESCRAPE_OCR_FIX records in output/datasift_ready_acclaim_2026-07-01_DMs.csv.",
+   "why": "drives a browser (playwright), and the brain has none",
+   "writes": ""
+  },
+  "restore_priority1": {
+   "args": [
+    {
+     "flags": [
+      "--commit"
+     ],
+     "kind": "switch"
+    },
+    {
+     "flags": [
+      "--dry"
+     ],
+     "kind": "switch"
+    },
+    {
+     "default": "datasift-apikey",
+     "flags": [
+      "--account"
+     ],
+     "kind": "value"
+    }
+   ],
+   "class": "runnable",
+   "cli": "argparse",
+   "complete": true,
+   "dry_flags": [
+    "--dry"
+   ],
+   "summary": "Restore the 'Priority 1' tag after it was stripped account-wide.",
    "write_flags": [
     "--commit"
    ],
@@ -7619,6 +8788,188 @@
    ],
    "writes": "always"
   },
+  "run_brice_full_workflow": {
+   "args": [],
+   "class": "runnable",
+   "cli": "none",
+   "complete": true,
+   "paid": [
+    "Enformion",
+    "Tracerfy",
+    "Trestle"
+   ],
+   "summary": "Full end-to-end deep-prospecting workflow -- 2106 Brice St / Willis estate.",
+   "writes": ""
+  },
+  "run_brice_heirs_enformion": {
+   "args": [],
+   "class": "runnable",
+   "cli": "none",
+   "complete": true,
+   "paid": [
+    "Tracerfy",
+    "Trestle"
+   ],
+   "summary": "Deep prospecting -- 2106 Brice St / Willis estate, heirs from ENFORMION.",
+   "writes": ""
+  },
+  "run_brice_st_skiptrace": {
+   "args": [],
+   "class": "runnable",
+   "cli": "none",
+   "complete": true,
+   "paid": [
+    "Tracerfy",
+    "Trestle"
+   ],
+   "summary": "One-off deep skip trace for 2106 Brice St, Knoxville, TN 37917-4022.",
+   "writes": ""
+  },
+  "run_datasift_export_trace": {
+   "args": [
+    {
+     "flags": [
+      "--csv"
+     ],
+     "help": "Path to DataSift export CSV (default: output/Obituary Data07012026.csv)",
+     "kind": "value"
+    },
+    {
+     "flags": [
+      "--skip-tracerfy"
+     ],
+     "help": "Skip Tracerfy, run Trestle only",
+     "kind": "switch"
+    },
+    {
+     "default": 3,
+     "flags": [
+      "--batch-size"
+     ],
+     "help": "Trestle concurrent requests (default 3)",
+     "kind": "value",
+     "type": "int"
+    }
+   ],
+   "browser": [
+    "playwright"
+   ],
+   "class": "browser",
+   "cli": "argparse",
+   "complete": true,
+   "paid": [
+    "Tracerfy",
+    "Trestle"
+   ],
+   "paid_deeper": [
+    "Enformion",
+    "Firecrawl",
+    "OpenRouter",
+    "Serper"
+   ],
+   "summary": "Run Tracerfy + Trestle on a DataSift export CSV, then write an updated CSV.",
+   "why": "drives a browser (playwright), and the brain has none",
+   "writes": ""
+  },
+  "run_deep_prospect": {
+   "args": [
+    {
+     "flags": [
+      "--first"
+     ],
+     "help": "Deceased owner first name",
+     "kind": "value",
+     "required": true
+    },
+    {
+     "flags": [
+      "--last"
+     ],
+     "help": "Deceased owner last name",
+     "kind": "value",
+     "required": true
+    },
+    {
+     "flags": [
+      "--street"
+     ],
+     "help": "Property street address",
+     "kind": "value",
+     "required": true
+    },
+    {
+     "default": "Knoxville",
+     "flags": [
+      "--city"
+     ],
+     "kind": "value"
+    },
+    {
+     "default": "TN",
+     "flags": [
+      "--state"
+     ],
+     "kind": "value"
+    },
+    {
+     "flags": [
+      "--zip"
+     ],
+     "kind": "value"
+    },
+    {
+     "flags": [
+      "--mail-street"
+     ],
+     "help": "Optional 2nd known address (tax mailing)",
+     "kind": "value"
+    },
+    {
+     "flags": [
+      "--mail-city"
+     ],
+     "kind": "value"
+    },
+    {
+     "flags": [
+      "--mail-zip"
+     ],
+     "kind": "value"
+    },
+    {
+     "default": 8,
+     "flags": [
+      "--max-signers"
+     ],
+     "help": "Cap paid per-signer searches",
+     "kind": "value",
+     "type": "int"
+    },
+    {
+     "flags": [
+      "--fallback-urls"
+     ],
+     "help": "Comma-separated county/genealogy URLs to fetch via Scrapfly ASP (deed, obituary, court record) when the API path leaves gaps",
+     "kind": "value"
+    }
+   ],
+   "class": "runnable",
+   "cli": "argparse",
+   "complete": true,
+   "paid": [
+    "Enformion",
+    "Tracerfy",
+    "Trestle"
+   ],
+   "paid_deeper": [
+    "Firecrawl",
+    "OpenRouter",
+    "Scrapfly",
+    "Serper"
+   ],
+   "summary": "Deep prospecting , full API-first heir waterfall for ONE deceased-owner record.",
+   "writes": ""
+  },
   "run_enrich_lists": {
    "args": [
     {
@@ -7646,10 +8997,39 @@
    "cli": "argparse",
    "complete": true,
    "paid_deeper": [
+    "Enformion",
+    "Firecrawl",
+    "OpenRouter",
+    "Serper",
+    "Tracerfy",
     "Trestle"
    ],
    "summary": "Run DataSift's property enrichment over one or more lists.",
    "why": "drives a browser (datasift_core, datasift_uploader, playwright), and the brain has none",
+   "writes": ""
+  },
+  "run_jarboe_linda_rd_skiptrace": {
+   "args": [],
+   "class": "runnable",
+   "cli": "none",
+   "complete": true,
+   "paid": [
+    "Tracerfy",
+    "Trestle"
+   ],
+   "summary": "One-off deep skip trace for the 8207 Linda Rd / Jarboe estate deal.",
+   "writes": ""
+  },
+  "run_laurans_brown_skiptrace": {
+   "args": [],
+   "class": "runnable",
+   "cli": "none",
+   "complete": true,
+   "paid": [
+    "Tracerfy",
+    "Trestle"
+   ],
+   "summary": "DISCOVERY pass -- deep prospect 1833 Laurans Ave, Knoxville TN 37915-2620.",
    "writes": ""
   },
   "run_phone_tag_upload": {
@@ -7760,6 +9140,49 @@
    ],
    "summary": "Deep-prospecting skip-trace + scoring for a single return-mailer lead.",
    "why": "drives a browser (playwright), and the brain has none",
+   "writes": ""
+  },
+  "score_overton": {
+   "args": [],
+   "class": "runnable",
+   "cli": "none",
+   "complete": true,
+   "paid": [
+    "Trestle"
+   ],
+   "summary": "Trestle-score the deduped phones for 1437 Overton Ln (forward flow Step E).",
+   "writes": ""
+  },
+  "scout_overton": {
+   "args": [],
+   "browser": [
+    "playwright"
+   ],
+   "class": "browser",
+   "cli": "none",
+   "complete": true,
+   "paid": [
+    "Tracerfy",
+    "Trestle",
+    "Zillow (OpenWeb Ninja)"
+   ],
+   "paid_deeper": [
+    "OpenRouter"
+   ],
+   "summary": "Phase-0 scout for deep prospecting 1437 Overton Ln, Knoxville, TN 37923.",
+   "why": "drives a browser (playwright), and the brain has none",
+   "writes": ""
+  },
+  "scout_overton2": {
+   "args": [],
+   "class": "runnable",
+   "cli": "none",
+   "complete": true,
+   "paid": [
+    "Tracerfy",
+    "Trestle"
+   ],
+   "summary": "Phase-0b: richer Tracerfy named lookup on the owner of record.",
    "writes": ""
   },
   "scrapfly_browser": {
@@ -7953,13 +9376,6 @@
    "class": "runnable",
    "cli": "argparse",
    "complete": true,
-   "paid_deeper": [
-    "Enformion",
-    "Firecrawl",
-    "OpenRouter",
-    "Serper",
-    "Tracerfy"
-   ],
    "summary": "Size and bulk-pull County List Playbook segments into the DataSift account.",
    "write_calls": [
     "/properties/add-properties-by-query/"
@@ -8185,12 +9601,7 @@
     "Trestle"
    ],
    "paid_deeper": [
-    "Claude",
-    "Enformion",
-    "Firecrawl",
-    "OpenRouter",
-    "Serper",
-    "Tracerfy"
+    "Claude"
    ],
    "summary": "Land contacts in Smarter Contact: put the real parcel on every contact DataSift pushed, then split the group.",
    "why": "drives a browser (playwright), and the brain has none",
@@ -8506,6 +9917,105 @@
    ],
    "writes": "commit"
   },
+  "smartskip_parse": {
+   "args": [
+    {
+     "flags": [
+      "argv"
+     ],
+     "kind": "positional",
+     "nargs": "?"
+    }
+   ],
+   "class": "runnable",
+   "cli": "argv",
+   "complete": false,
+   "summary": "Stage 0 - SmartSkip parser. Reads EITHER SmartSkip export format and normalizes to one internal record structure so everything downstream is format-blind.",
+   "writes": ""
+  },
+  "smartskip_trace": {
+   "args": [
+    {
+     "choices": [
+      "submit",
+      "pay",
+      "status",
+      "download",
+      "run",
+      "balance"
+     ],
+     "flags": [
+      "cmd"
+     ],
+     "kind": "positional"
+    },
+    {
+     "flags": [
+      "--csv"
+     ],
+     "kind": "value"
+    },
+    {
+     "flags": [
+      "--id"
+     ],
+     "kind": "value"
+    },
+    {
+     "flags": [
+      "--out"
+     ],
+     "kind": "value"
+    },
+    {
+     "choices": [
+      "vertical",
+      "horizontal"
+     ],
+     "default": "vertical",
+     "flags": [
+      "--format"
+     ],
+     "help": "vertical=Campaign (parse_smartskip fmt 1), horizontal=CRM/wide (fmt 2)",
+     "kind": "value"
+    },
+    {
+     "flags": [
+      "--map"
+     ],
+     "help": "override mapping: \"apiField=CSV Header\"",
+     "kind": "value"
+    },
+    {
+     "flags": [
+      "--pm"
+     ],
+     "help": "Stripe paymentMethodId (default: account default card)",
+     "kind": "value"
+    },
+    {
+     "flags": [
+      "--pay"
+     ],
+     "help": "run only: proceed to payment after calculate",
+     "kind": "switch"
+    },
+    {
+     "default": 900,
+     "flags": [
+      "--wait"
+     ],
+     "help": "run/download: max seconds to poll for completion",
+     "kind": "value",
+     "type": "int"
+    }
+   ],
+   "class": "runnable",
+   "cli": "argparse",
+   "complete": true,
+   "summary": "Step 0: Run a SmartSkip bulk skip trace through the app.smartskip.io API.",
+   "writes": ""
+  },
   "soi_county_pull": {
    "args": [
     {
@@ -8727,13 +10237,6 @@
    "class": "runnable",
    "cli": "argparse",
    "complete": true,
-   "paid_deeper": [
-    "Enformion",
-    "Firecrawl",
-    "OpenRouter",
-    "Serper",
-    "Tracerfy"
-   ],
    "siftmap_reads": [
     "get_detail"
    ],
@@ -9206,6 +10709,39 @@
    ],
    "writes": "commit"
   },
+  "staging_build_39049": {
+   "args": [
+    {
+     "choices": "dynamic",
+     "flags": [
+      "--phase"
+     ],
+     "kind": "value",
+     "required": true
+    },
+    {
+     "flags": [
+      "--commit"
+     ],
+     "kind": "switch"
+    },
+    {
+     "flags": [
+      "--only"
+     ],
+     "help": "restrict pull to one rank, e.g. P1-03",
+     "kind": "value"
+    }
+   ],
+   "class": "runnable",
+   "cli": "argparse",
+   "complete": true,
+   "summary": "One-shot build-out of the ty+1 staging account for Franklin County OH.",
+   "write_flags": [
+    "--commit"
+   ],
+   "writes": "commit"
+  },
   "strip_bulk_lists": {
    "args": [
     {
@@ -9257,18 +10793,76 @@
    "dry_flags": [
     "--dry-run"
    ],
-   "paid_deeper": [
-    "Enformion",
-    "Firecrawl",
-    "OpenRouter",
-    "Serper",
-    "Tracerfy"
-   ],
    "summary": "Remove the DataFlik bulk lists from our first-to-market records.",
    "write_flags": [
     "--commit"
    ],
    "writes": "commit"
+  },
+  "tinstar_sale_check": {
+   "args": [],
+   "class": "runnable",
+   "cli": "argparse",
+   "complete": true,
+   "dry_flags": [
+    "--dry"
+   ],
+   "subcommand_required": true,
+   "subcommands": {
+    "dismiss": {
+     "args": [
+      {
+       "flags": [
+        "findings"
+       ],
+       "help": "finding numbers Jeff said to skip, e.g. \"54\"",
+       "kind": "positional"
+      }
+     ]
+    },
+    "notify-test": {
+     "args": [
+      {
+       "default": "Test notification. Click to dismiss.",
+       "flags": [
+        "--body"
+       ],
+       "kind": "value"
+      }
+     ]
+    },
+    "post": {
+     "args": [
+      {
+       "flags": [
+        "--confirm"
+       ],
+       "help": "finding numbers, e.g. \"4,7\" or \"4:<uuid>\"",
+       "kind": "value",
+       "required": true
+      }
+     ]
+    },
+    "run": {
+     "args": [
+      {
+       "flags": [
+        "--dry"
+       ],
+       "help": "fetch + match only, write nothing",
+       "kind": "switch"
+      }
+     ]
+    },
+    "scheduled": {
+     "args": []
+    },
+    "summary": {
+     "args": []
+    }
+   },
+   "summary": "Weekly Tulsa County sheriff-sale check against the CRM (Jeff, 2026-10-21).",
+   "writes": "default"
   },
   "tn_market_analysis": {
    "args": [
@@ -9444,13 +11038,6 @@
    "class": "runnable",
    "cli": "argparse",
    "complete": true,
-   "paid_deeper": [
-    "Enformion",
-    "Firecrawl",
-    "OpenRouter",
-    "Serper",
-    "Tracerfy"
-   ],
    "siftmap_reads": [
     "get_detail"
    ],
@@ -9544,6 +11131,161 @@
    ],
    "writes": "commit"
   },
+  "tulsa_obituary_scraper": {
+   "args": [],
+   "class": "runnable",
+   "cli": "none",
+   "complete": true,
+   "summary": "Tulsa County obituary scraper , Echovita.com.",
+   "writes": ""
+  },
+  "tulsa_people_search": {
+   "args": [
+    {
+     "flags": [
+      "--first"
+     ],
+     "kind": "value",
+     "required": true
+    },
+    {
+     "flags": [
+      "--last"
+     ],
+     "kind": "value",
+     "required": true
+    },
+    {
+     "default": "Tulsa",
+     "flags": [
+      "--city"
+     ],
+     "kind": "value"
+    },
+    {
+     "default": "OK",
+     "flags": [
+      "--state"
+     ],
+     "kind": "value"
+    },
+    {
+     "flags": [
+      "--known-address"
+     ],
+     "help": "A known address to corroborate against (repeatable). E.g. the PR's mailing address from the filing.",
+     "kind": "value"
+    },
+    {
+     "default": 5,
+     "flags": [
+      "--max-candidates"
+     ],
+     "kind": "value",
+     "type": "int"
+    },
+    {
+     "flags": [
+      "--decedent-name"
+     ],
+     "help": "Full decedent name for the Assessor surname rule. Defaults to --first --last; set it when searching a PR/heir.",
+     "kind": "value"
+    },
+    {
+     "flags": [
+      "--age"
+     ],
+     "help": "Decedent's age from the filing. Skips candidates clearly off by age BEFORE opening their pages (saves captcha solves). A cost saver only - n",
+     "kind": "value",
+     "type": "int"
+    },
+    {
+     "default": 5,
+     "flags": [
+      "--age-tolerance"
+     ],
+     "kind": "value",
+     "type": "int"
+    },
+    {
+     "flags": [
+      "--related-name"
+     ],
+     "help": "A named PR/heir (repeatable) - a full-name match on title also counts.",
+     "kind": "value"
+    },
+    {
+     "flags": [
+      "-v",
+      "--verbose"
+     ],
+     "kind": "switch"
+    }
+   ],
+   "browser": [
+    "playwright"
+   ],
+   "class": "browser",
+   "cli": "argparse",
+   "complete": true,
+   "paid": [
+    "2Captcha",
+    "Serper"
+   ],
+   "paid_deeper": [
+    "Enformion",
+    "Firecrawl",
+    "OpenRouter",
+    "Tracerfy"
+   ],
+   "summary": "Tulsa probate - Tier 3 people-search fallback (TruePeopleSearch).",
+   "why": "drives a browser (playwright), and the brain has none",
+   "writes": ""
+  },
+  "ty2_reactivation_rebuild": {
+   "args": [
+    {
+     "flags": [
+      "--commit"
+     ],
+     "kind": "switch"
+    },
+    {
+     "flags": [
+      "--dry"
+     ],
+     "kind": "switch"
+    },
+    {
+     "choices": [
+      "backup",
+      "reactivation",
+      "tier2",
+      "bulk",
+      "legacy",
+      "hygiene",
+      "qa",
+      "all"
+     ],
+     "default": "all",
+     "flags": [
+      "--phase"
+     ],
+     "kind": "value"
+    }
+   ],
+   "class": "runnable",
+   "cli": "argparse",
+   "complete": true,
+   "dry_flags": [
+    "--dry"
+   ],
+   "summary": "Rebuild ty+2's Not Interested campaigns + retire Tier 2 (Doors per Deal, 2026-08-25).",
+   "write_flags": [
+    "--commit"
+   ],
+   "writes": "commit"
+  },
   "upload_rei_skills_drive": {
    "args": [],
    "class": "retired",
@@ -9553,6 +11295,74 @@
    "summary": "Upload the 13 current REI skill files to a Google Drive folder and make them viewable by anyone with the link. Prints the folder link + one share link per file.",
    "why": "the old Google Drive upload of the skill files",
    "writes": ""
+  },
+  "upload_ty2_foreclosures": {
+   "args": [
+    {
+     "flags": [
+      "--csv"
+     ],
+     "help": "foreclosure_master_active_*.csv path",
+     "kind": "value",
+     "required": true
+    },
+    {
+     "flags": [
+      "--county"
+     ],
+     "help": "Only this county (e.g. Knox)",
+     "kind": "value"
+    },
+    {
+     "default": "Foreclosure",
+     "flags": [
+      "--list"
+     ],
+     "help": "existing key list to add records to",
+     "kind": "value"
+    },
+    {
+     "flags": [
+      "--finish"
+     ],
+     "help": "Click Finish Upload (commit). Default: stop at Review.",
+     "kind": "switch"
+    },
+    {
+     "flags": [
+      "--headed"
+     ],
+     "help": "Run browser headed (default headless)",
+     "kind": "switch"
+    },
+    {
+     "flags": [
+      "--include-today"
+     ],
+     "help": "keep auctions dated exactly today",
+     "kind": "switch"
+    }
+   ],
+   "browser": [
+    "playwright",
+    "sift_upload_wizard"
+   ],
+   "class": "browser",
+   "cli": "argparse",
+   "complete": true,
+   "paid_deeper": [
+    "Enformion",
+    "Firecrawl",
+    "OpenRouter",
+    "Serper",
+    "Tracerfy"
+   ],
+   "summary": "Upload active future-auction foreclosures into ty+2 (the FTM stream), per county.",
+   "why": "drives a browser (playwright, sift_upload_wizard), and the brain has none",
+   "write_flags": [
+    "--finish"
+   ],
+   "writes": "commit"
   },
   "vacant_land": {
    "args": [
@@ -9666,13 +11476,6 @@
    "class": "wired",
    "cli": "argparse",
    "complete": true,
-   "paid_deeper": [
-    "Enformion",
-    "Firecrawl",
-    "OpenRouter",
-    "Serper",
-    "Tracerfy"
-   ],
    "siftmap_reads": [
     "get_detail"
    ],

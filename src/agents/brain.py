@@ -441,6 +441,10 @@ def files(task_id: int, sig: str, name: str):
         run_dir = json.loads(run_dir).get("run_dir", "")
     except ValueError:
         run_dir = ""
+    # A workflow whose result carries no run_dir (buyer_search) still keeps its files in the standard
+    # folder files_dir() makes: every Buyers.xlsx link 404'd without this (Stonebridge, 2026-12-04).
+    if not run_dir and t and t.get("workflow"):
+        run_dir = str(Path(config.RUNS_DIR) / ("%s-%d" % (t["workflow"], task_id)))
     # A deep prospect keeps its file under packs/; any other workflow keeps what it made under files/.
     path = next((q for q in (Path(run_dir) / "packs" / name, Path(run_dir) / "files" / name) if q.is_file()),
                 None) if run_dir else None

@@ -99,35 +99,65 @@ def _num(v, key):
     return (v.get(key) if isinstance(v, dict) else v) or ""
 
 
-def calls_since(day_from: str, page_size: int = 200) -> list[dict]:
-    """All calls from day_from (YYYY-MM-DD, Central) to now, newest first, normalized."""
+SEGMENTS_PATH = "/api/v1/logs/segments"
+SEGMENT_PAGE = 100   # the new feed caps pageSize at 100
+
+
+def segments(cookie: str, segment_type: str, page: int) -> tuple[list[dict], int]:
+    """One page of smrtPhone's logs feed, newest first: (rows, last page number).
+    smrtPhone retired POST /logs/calls/filtered and /logs/sms/filtered around 2026-12-01 (JSON 404);
+    this GET is what its rebuilt logs page reads, on the same cookie session."""
+    q = urllib.parse.urlencode({"page": page, "pageSize": SEGMENT_PAGE, "order": "desc",
+                                "segment_type": segment_type})
+    req = urllib.request.Request(BASE + SEGMENTS_PATH + "?" + q,
+                                 headers={"cookie": cookie, "user-agent": UA, "accept": "application/json",
+                                          "referer": BASE + "/logs"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        body = r.read().decode("utf-8", "replace")
+    if not body.lstrip().startswith("{"):
+        raise SessionExpired("smrtPhone login expired - run smrtphone_login.bat")
+    data = json.loads(body).get("data") or {}
+    return data.get("items") or [], int(data.get("maxPage") or 0)
+
+
+def seg_local(iso: str) -> datetime.datetime | None:
+    """A segment's interaction_at (ISO with offset, UTC) in Central time."""
+    try:
+        return datetime.datetime.fromisoformat(str(iso).replace("Z", "+00:00")).astimezone(TZ)
+    except Exception:
+        return None
+
+
+def calls_since(day_from: str, page_size: int = SEGMENT_PAGE) -> list[dict]:
+    """All calls from day_from (YYYY-MM-DD, Central) to now, newest first, normalized.
+    Reads the new logs feed; the row shape returned is unchanged, so every counting rule is too."""
     cookie = _cookie_header()
-    out, start = [], 0
+    out, page = [], 1
     while True:
-        data = _page(cookie, start, page_size)
-        rows = data.get("data") or []
+        rows, last = segments(cookie, "inbound_call,outbound_call", page)
         stop = False
         for r in rows:
-            dt = _local(r)
+            dt = seg_local(r.get("interaction_at") or r.get("created_at"))
             if not dt:
                 continue
             if dt.date().isoformat() < day_from:
                 stop = True
                 break
+            contact = r.get("contact") or {}
             out.append({
                 "id": r.get("id"), "sid": r.get("sid") or "", "when": dt, "day": dt.date().isoformat(),
-                "user": _name(r.get("user")) or _name(r.get("user_id")) or "Unassigned",
-                "direction": r.get("direction") or "", "status": r.get("status") or "",
-                "disposition": r.get("disposition") or "", "duration": int(r.get("duration") or 0),
-                "contact": _num(r.get("to_num") if r.get("direction") == "outbound" else r.get("from_num"), "contactName"),
-                "number": _num(r.get("to_num"), "toNum") if r.get("direction") == "outbound" else _num(r.get("from_num"), "fromNum"),
-                "crm_link": r.get("podio_id") or "",
+                "user": r.get("user_name") or "Unassigned",
+                "direction": (r.get("call_direction") or "").lower(),
+                "status": r.get("call_status") or r.get("system_outcome") or "",
+                "disposition": r.get("disposition_code") or "", "duration": int(r.get("duration") or 0),
+                "contact": contact.get("contactName") or r.get("contact_name") or "",
+                "number": r.get("phone_number") or "",
+                "crm_link": contact.get("contactLink") or "",
             })
-        start += page_size
-        if stop or not rows or start >= int(data.get("recordsFiltered") or 0):
+        page += 1
+        if stop or not rows or (last and page > last):
             break
     return out
-
 
 DISPO_COLS = [  # (column in the SmrtDialer tab, test on the lower-cased disposition)
     ("DNC Correct", lambda d: "dnc" in d and "correct" in d),

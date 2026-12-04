@@ -106,29 +106,29 @@ def _fmt(sec) -> str:
 
 
 def smrtphone_day(day: str) -> list[dict]:
-    """Inbound calls answered that day with a recording, from the smrtPhone log."""
+    """Inbound calls that day with a recording, from smrtPhone's logs feed (/api/v1/logs/segments).
+    The old POST /logs/calls/filtered was retired around 2026-12-01 (JSON 404)."""
     cookie = S._cookie_header()
-    out, start = [], 0
-    while start < 5000:
-        data = S._page(cookie, start, 200)
-        rows = data.get("data") or []
+    out, page = [], 1
+    while page <= 50:
+        rows, last = S.segments(cookie, "inbound_call", page)
         stop = False
         for r in rows:
-            dt = S._local(r)
+            dt = S.seg_local(r.get("interaction_at") or r.get("created_at"))
             if not dt:
                 continue
             if dt.date().isoformat() < day:
                 stop = True
                 break
-            if dt.date().isoformat() != day or r.get("direction") != "inbound":
+            if dt.date().isoformat() != day:
                 continue
-            rec = r.get("recording_sid")
-            rec = rec.get("hasRec") if isinstance(rec, dict) else None
-            num = re.sub(r"\D", "", str(S._num(r.get("from_num"), "fromNum")))[-10:]
+            urls = r.get("recording_urls") or []
+            rec = r.get("recording_url") or (urls[0] if urls else None)
+            num = re.sub(r"\D", "", str(r.get("phone_number") or ""))[-10:]
             out.append({"when": dt, "number": num, "duration": int(r.get("duration") or 0),
-                        "user": S._name(r.get("user")), "rec": rec})
-        start += 200
-        if stop or not rows:
+                        "user": r.get("user_name") or "", "rec": rec})
+        page += 1
+        if stop or not rows or (last and page > last):
             break
     return out
 

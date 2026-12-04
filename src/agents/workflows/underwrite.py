@@ -203,8 +203,12 @@ def render(task: dict, r: dict) -> str:
             lines.append("No value: %s" % ((r.get("comps") or {}).get("why") or "not enough comps"))
         if r.get("offer"):
             o = r["offer"]
-            lines.append("Offer to seller *%s* (the buyer's most %s, less the %s fee)" % (
-                usd(o["offer"]), usd(o["buyer_max"]), usd(o["fee"])))
+            if not o.get("fee"):
+                lines.append("Cash Offer *%s* (%d%% of ARV minus repairs)" % (
+                    usd(o["offer"]), round(float(o.get("rule") or 0.70) * 100)))
+            else:
+                lines.append("Offer to seller *%s* (the buyer's most %s, less the %s fee)" % (
+                    usd(o["offer"]), usd(o["buyer_max"]), usd(o["fee"])))
         else:
             lines.append("No offer sheet: give the walkthrough for a real offer; these are pre-walk numbers")
         if r.get("suggested"):

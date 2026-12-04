@@ -51,6 +51,9 @@ logger = logging.getLogger(__name__)
 # Defaults are the operator's, not the model's. Every one is a blue cell.
 DEFAULT_RULE = 0.70          # the classic maximum-allowable-offer haircut
 DEFAULT_FEE = 15_000         # Ty runs a flat $10-15K assignment fee
+# Stonebridge buys, it does not wholesale: OFFER_FEE=0 on its box. Unset = Ty's fee.
+import os as _os
+DEFAULT_FEE = float(_os.environ.get("OFFER_FEE", DEFAULT_FEE))
 DEFAULT_HOLD = 6             # months, for the buy-it-ourselves block only
 DEFAULT_INSURANCE = 225      # vacant dwelling, monthly
 DEFAULT_UTILITIES = 200      # monthly while held

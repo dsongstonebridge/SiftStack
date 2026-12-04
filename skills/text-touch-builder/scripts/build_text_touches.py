@@ -42,7 +42,6 @@ TOUCH1 = [
     "Hi {first}! I hope your week is going great. My name is {sender}, I was looking at {addr} and was wondering if it's yours? Thanks so much!",
     "Hi {first}, I pray all is well your way! I'm {sender}, and I know this is random, but does {addr} happen to be yours? Do I have the right person?",
     "Hey {first}, I hope you are doing great! I'm not even sure I have the right number, but is {addr} yours? Thank you! {sender}",
-    "Hi there! I hope things are going well for you. This is {sender}, hoping to speak with {first} about {addr}. Do I have the right number?",
     "Hi {first}! My name is {sender}. I've been looking at {addr} in {city} and was wondering, does it belong to you by any chance? Have a great day!",
 ]
 TOUCH1_NONAME = [
@@ -53,7 +52,7 @@ TOUCH2 = [
     "Hi {first}, I reached out the other day and wasn't sure my text went through. Is {addr} your place? {sender} here.",
     "Hey, sorry to bother you! Did you get my message about {addr}? Just want to make sure I have the right contact. I'm {sender}.",
     "Hi {first}! {sender} again. Sometimes my texts don't go through, so I wanted to try once more. Is {addr} yours?",
-    "Hey {first}, just floating my last text back up in case it got buried. Is {addr} your property? Thanks! {sender}",
+    "Hey {first}, bumping my last message in case it got lost. Is {addr} yours by chance? Thanks! {sender}",
 ]
 TOUCH2_NONAME = [
     "Hi, {sender} here again. I texted the other day about {addr} and wasn't sure it went through. Is this the right contact for that property?",
@@ -61,7 +60,9 @@ TOUCH2_NONAME = [
 ]
 TOUCH3 = [
     "Hi {first}, {sender} again about {addr}. If it's yours, have you ever thought about selling it? No pressure at all, just curious!",
-    "Hey {first}! I hope I'm not being a bother. I'm interested in {addr} and would love to ask you a couple quick questions. Would a short call work?",
+    # RETIRED FOR GOOD 2026-10-12 (Jeff: "stop using it"): "I hope I'm not being a bother ... Would a
+    # short call work?" Blocked as spam (30007) 16 of 19 times without a sender name, and 2 of 2 on
+    # 10/12 WITH "This is {sender}." added. Do not bring it back in any form.
     "Hi {first}, this is {sender}. I work with homeowners in {city} and I'd love to chat about {addr} for a minute or two. Would you be open to that?",
     "Hey {first}, me again! If you've ever considered an offer on {addr}, I'd love to be the one you talk to first. Can I give you a quick call?",
 ]

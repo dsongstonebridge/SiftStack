@@ -16,7 +16,7 @@
 # See every plan:   python src/agents/cli.py autopilot plan
 
 business:
-  tz: America/New_York
+  tz: America/Chicago       # Stonebridge, Tulsa (Ty ships America/New_York)
   hours: "09:00-18:00"      # outreach never goes out outside these hours
   days: [Mon, Tue, Wed, Thu, Fri]
 
@@ -937,8 +937,8 @@ stages:
     # belongs to the texting stage.
     assignee_minutes: 5
     owner_minutes: 15
-    lead_manager: "Emerson"     # decision D13 (2026-11-20): the 5-minute line goes to the lead manager
-    owner_label: Owner          # how the 15-minute line addresses the owner (a name, or a Slack mention)
+    lead_manager: "Diego"       # Stonebridge (Ty ships Emerson): the 5-minute line goes to the lead manager
+    owner_label: Jeff           # how the 15-minute line addresses the owner (a name, or a Slack mention)
     people: {}                  # user id to first name, for an assignee the call log has never named
     window_hours: 24
     max_reads: 20

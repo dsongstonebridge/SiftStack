@@ -182,10 +182,17 @@ def next_slots(spec: Spec, now: datetime, n: int = 5) -> list[datetime]:
 
 def schedules(roster) -> list[tuple]:
     """(workflow, owner, spec) for every live workflow with a schedule trigger. A bad schedule is
-    logged and skipped: one typo must not stop the clock for every other workflow."""
+    logged and skipped: one typo must not stop the clock for every other workflow.
+
+    AGENTS_SCHEDULE_ONLY (comma separated workflow names): when set, the clock fires only those. An
+    install bringing jobs on one at a time (Stonebridge, 2026-12-04) would otherwise start every live
+    schedule at once the moment it leaves demo mode. Unset = every live schedule, as before."""
+    only = {n.strip() for n in os.environ.get("AGENTS_SCHEDULE_ONLY", "").split(",") if n.strip()}
     out = []
     for wf in roster.workflows.values():
         if not wf.live:
+            continue
+        if only and wf.name not in only:
             continue
         for val in wf.trigger_values("schedule"):
             try:

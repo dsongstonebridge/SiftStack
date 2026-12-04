@@ -84,10 +84,21 @@ def skills_dir() -> Path:
     return Path(os.environ.get("AGENTS_SKILLS_DIR") or ROOT / "skills")
 
 
+def team_rubrics_dir() -> Path:
+    """The operation's own rubrics (team/rubrics/<pipeline>.md, shipped to the box with team/).
+    Stonebridge grades on its own script (the Stonebridge cold-call script, UMBC for lead managers),
+    so these win over the community coach skills' rubrics whenever the file exists."""
+    return Path(os.environ.get("AGENTS_RUBRICS_DIR") or ROOT / "team" / "rubrics")
+
+
 def rubric_path(pipeline: str, base: Path | None = None) -> Path:
     skill = PIPELINES.get(pipeline)
     if not skill:
         raise KeyError("no rubric for pipeline %r (rubrics: %s)" % (pipeline, ", ".join(PIPELINES)))
+    if base is None:
+        own = team_rubrics_dir() / ("%s.md" % pipeline)
+        if own.exists():
+            return own
     return Path(base or skills_dir()) / skill / "references" / "rubric.md"
 
 
@@ -95,7 +106,7 @@ def rubric(pipeline: str, base: Path | None = None) -> str:
     return rubric_path(pipeline, base).read_text(encoding="utf-8")
 
 
-_CAT = re.compile(r"^#{2,4}\s*Category\s+(\d+)\s*:\s*(.+?)\s*\((\d+(?:\.\d+)?)%\)\s*$", re.M)
+_CAT = re.compile(r"^#{2,4}\s*Category\s+(\d+)\s*:\s*(.+?)\s*\((\d+(?:\.\d+)?)%\)[^\n]*$", re.M)  # "(20%), script section 1"
 _CRIT = re.compile(r"^\|\s*(\d+\.\d+)\s+([^|]+?)\s*\|", re.M)
 
 

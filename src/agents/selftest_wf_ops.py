@@ -238,7 +238,17 @@ def run(check, tmp: Path) -> None:
     try:
         _transcribe_checks(check, transcribe)
         _grade_checks(check, grade)
-        _coaching_checks(check, tmp, store, call_coaching, grade)
+        # The coaching section's fake reports are the community rubric's worked examples, so it runs
+        # on that rubric; the team's own rubrics are checked in _grade_checks.
+        saved_rubrics = os.environ.get("AGENTS_RUBRICS_DIR")
+        os.environ["AGENTS_RUBRICS_DIR"] = str(tmp / "no_team_rubrics")
+        try:
+            _coaching_checks(check, tmp, store, call_coaching, grade)
+        finally:
+            if saved_rubrics is None:
+                os.environ.pop("AGENTS_RUBRICS_DIR", None)
+            else:
+                os.environ["AGENTS_RUBRICS_DIR"] = saved_rubrics
         kpi.override(None)
         _kpi_checks(check, tmp, store, kpi_report, kpi)
         _qa_checks(check, tmp, store, qa_batch)
@@ -316,22 +326,29 @@ def _transcribe_checks(check, transcribe) -> None:
 # ---------------------------------------------------------------------- grading
 def _grade_checks(check, grade) -> None:
     print("  grading against the rubric")
+    TY = grade.skills_dir()   # the community rubrics, which these worked examples are written for
     for p in grade.PIPELINES:
-        w = grade.weights(grade.rubric(p))
+        own = grade.team_rubrics_dir() / ("%s.md" % p)
+        if own.exists():
+            w = grade.weights(grade.rubric(p))
+            check(grade.rubric_path(p) == own and w and abs(sum(w.values()) - 100.0) < 0.01,
+                  "the team's own %s rubric wins over the skill's, and its weights are read and sum to 100" % p)
+    for p in grade.PIPELINES:
+        w = grade.weights(grade.rubric(p, TY))
         check(w and abs(sum(w.values()) - 100.0) < 0.01, "the %s rubric's own category weights are read and sum to 100" % p)
-    w = grade.weights(grade.rubric("cold_call"))
+    w = grade.weights(grade.rubric("cold_call", TY))
     check(grade.recompute({"1": 3.0, "2": 2.2, "3": 4.0, "4": 2.0, "5": 1.6}, w) == 50.6,
           "the total is recomputed the rubric's way (its own worked example gives 50.6)")
     check(grade.recompute({"1": 5.0, "2": None, "3": 5.0, "4": 5.0, "5": 5.0}, w) == 100.0,
           "an N/A category's weight is spread over the scored ones")
     check(grade.band(92) == "Elite" and grade.band(75) == "Strong" and grade.band(59.9) == "Needs Work" and grade.band(10) == "Retrain",
           "bands follow the rubric: 90 Elite, 75 Strong, 60 Developing, 40 Needs Work, under 40 Retrain")
-    names = grade.criterion_names(grade.rubric("cold_call"))
+    names = grade.criterion_names(grade.rubric("cold_call", TY))
     check(names.get("2.4", "").startswith("Price last"), "criterion names are read from the rubric for the notes")
 
     fc = FakeClaude(REPORT)
     g = grade.grade(TRANSCRIPT, {"caller": "Ada", "kind": "worst", "why": "the owner said no", "when": "Thu Nov 12"},
-                    "cold_call", client=fc)
+                    "cold_call", base=TY, client=fc)
     kw = fc.calls[-1]
     sc = g["scores"]
     check(sc and sc["total"] == 50.6 and sc["band"] == "Needs Work" and any("did not foot" in p for p in g["problems"]),
@@ -352,19 +369,19 @@ def _grade_checks(check, grade) -> None:
           "the cost is read from the reply's own token counts")
 
     bad = REPORT.replace("So what would you take for it\". Use", "I will pay cash today, how about that\". Use")
-    g = grade.grade(TRANSCRIPT, {"kind": "worst"}, "cold_call", client=FakeClaude(bad))
+    g = grade.grade(TRANSCRIPT, {"kind": "worst"}, "cold_call", base=TY, client=FakeClaude(bad))
     check(g["unverified"] and any("not in the transcript" in p for p in g["problems"]),
           "a quote the call never held is flagged for the owner (the skill's verify pass)")
-    g = grade.grade(TRANSCRIPT, {"kind": "best"}, "cold_call", client=FakeClaude("A fine call, no numbers."))
+    g = grade.grade(TRANSCRIPT, {"kind": "best"}, "cold_call", base=TY, client=FakeClaude("A fine call, no numbers."))
     check(g["scores"] is None and any("without its SCORES JSON" in p for p in g["problems"]),
           "no SCORES JSON, no grade: nothing is recorded as a score")
-    g = grade.grade(TRANSCRIPT, {"kind": "best"}, "cold_call", client=FakeClaude(("", "refusal")))
+    g = grade.grade(TRANSCRIPT, {"kind": "best"}, "cold_call", base=TY, client=FakeClaude(("", "refusal")))
     check(g["scores"] is None and "declined" in g["problems"][0], "a refusal is no grade, said plainly")
-    g = grade.grade(TRANSCRIPT, {"kind": "best"}, "cold_call", client=FakeClaude(NOT_SCORED))
+    g = grade.grade(TRANSCRIPT, {"kind": "best"}, "cold_call", base=TY, client=FakeClaude(NOT_SCORED))
     check(g["scores"]["call_type"] == "not_scored" and g["scores"]["total"] is None,
           "a call the rubric's gate does not score is kept as not scored, with no number")
     dashed = REPORT.replace("confirmed the owner first", "confirmed the owner first %s good" % EM).replace("4.0", "4.0")
-    g = grade.grade(TRANSCRIPT, {"kind": "best"}, "cold_call", client=FakeClaude(dashed))
+    g = grade.grade(TRANSCRIPT, {"kind": "best"}, "cold_call", base=TY, client=FakeClaude(dashed))
     check(_no_dashes(g["report"]), "no long dash or en dash survives into the report a person reads")
 
 

@@ -47,7 +47,7 @@ class _Resp:
 
 
 class FakeSlack:
-    names = {"CROMA": "roma-sales", "CTEAM": "ai-team", "CDIGGS": "diggs-research"}
+    names = {"CROMA": "russell-sales", "CTEAM": "ai-team", "CDIGGS": "diggs-research"}
     history: dict = {}          # channel -> messages, newest first, as conversations.history returns them
 
     def __init__(self):
@@ -168,7 +168,7 @@ def run(check, tmp: Path) -> None:
         print("team: roster")
         roster = team.load()
         check(roster.order() == ["analysis", "research", "sales", "ops"], "four employees, in hello order")
-        check([e.display_name for e in roster.employees.values()] == ["Atlas", "Diggs", "Roma", "Quinn"],
+        check([e.display_name for e in roster.employees.values()] == ["Atlas", "Diggs", "Russell", "Quinn"],
               "Tyler's persona names are the display names")
         check(len(roster.workflows) >= 25 and not roster.warnings, "the catalog loads with no missing skills")
         check(all(worker.handler_for(w.name) for w in roster.workflows.values() if w.live),
@@ -231,7 +231,7 @@ def run(check, tmp: Path) -> None:
 
         print("team: routing")
         R = lambda ch, t: team.route_message(roster, ch, t)  # noqa: E731
-        check(R("ai-team", "Roma, quick screen 123 Main St") == {"kind": "ask", "agent": "sales",
+        check(R("ai-team", "Russell, quick screen 123 Main St") == {"kind": "ask", "agent": "sales",
                                                               "text": "quick screen 123 Main St"}, "a name at the start picks the employee")
         check(R("ai-team", "good morning Diggs: deep prospect 123 Main St")["agent"] == "research",
               "a greeting before the name still routes to the name")
@@ -240,8 +240,8 @@ def run(check, tmp: Path) -> None:
             check(R("ai-team", g) == {"kind": "hello"}, "%r starts meet-the-team" % g)
         check(R("ai-team", "good morning, can you look at 12 Oak?") == {"kind": "which"},
               "a greeting with a request in it is not the hello chain")
-        check(R("roma-sales", "what about 12 Oak St?")["agent"] == "sales", "an employee's channel picks the employee")
-        check(R("ai-team", "this reminds me of roma") == {"kind": "which"}, "a name mid-sentence does not steal the message")
+        check(R("russell-sales", "what about 12 Oak St?")["agent"] == "sales", "an employee's channel picks the employee")
+        check(R("ai-team", "this reminds me of russell") == {"kind": "which"}, "a name mid-sentence does not steal the message")
 
         print("team: store migration")
         old = tmp / "old.db"
@@ -271,7 +271,7 @@ def run(check, tmp: Path) -> None:
               and th["slack_thread"] == "1700.1" and th["source"] == "agent:sales",
               "a handoff keeps the thread and the Slack thread and counts a hop")
         check(store.payload_of(th)["known"] == "Owner Pat Example", "what the sender knows travels with the work")
-        for args, why in ((("Roma", "x"), "an employee cannot hand work to itself"),
+        for args, why in ((("Russell", "x"), "an employee cannot hand work to itself"),
                           (("Nobody", "x"), "an unknown teammate is refused"), (("Diggs", "  "), "an empty ask is refused")):
             try:
                 bus.handoff(ta, roster, *args)
@@ -299,7 +299,7 @@ def run(check, tmp: Path) -> None:
         config.SLACK_BOT_TOKEN = "xoxb-test"
         ts = slack_app.post("CROMA", "hi", thread_ts="1700.1", employee=roster.employees["sales"])
         p = fake_slack.posts()[-1]
-        check(ts and p["thread_ts"] == "1700.1" and p["username"] == "Roma" and (p.get("icon_url") or p.get("icon_emoji")),
+        check(ts and p["thread_ts"] == "1700.1" and p["username"] == "Russell" and (p.get("icon_url") or p.get("icon_emoji")),
               "a bot post goes in the thread under the employee's own name and icon (portrait, else emoji)")
         real = team.load()
         saved_url = config.PUBLIC_URL
@@ -307,7 +307,7 @@ def run(check, tmp: Path) -> None:
         try:
             slack_app.post("CROMA", "hi again", employee=real.employees["sales"])
             p = fake_slack.posts()[-1]
-            check(p["username"] == "Roma" and p.get("icon_url", "").startswith("https://team.example.com/assets/roma.png?v=")
+            check(p["username"] == "Russell" and p.get("icon_url", "").startswith("https://team.example.com/assets/russell.png?v=")
                   and "icon_emoji" not in p, "with a public address a post carries the employee's portrait, not the emoji")
             slack_app.post("CROMA", "the morning relay")
             p = fake_slack.posts()[-1]
@@ -319,7 +319,7 @@ def run(check, tmp: Path) -> None:
               and slack_app.icon_url("") == "", "only a .png directly under team/assets/ becomes an icon")
         check(not real.warnings and all(e.icon for e in real.employees.values()) and real.app_icon,
               "every employee and the app have a picture, and each one is a served file")
-        check(slack_app.channel_name("CROMA") == "roma-sales" and slack_app.channel_name("D123") == "",
+        check(slack_app.channel_name("CROMA") == "russell-sales" and slack_app.channel_name("D123") == "",
               "channel ids resolve to names; a DM has none")
 
         print("team: hello chain")
@@ -337,7 +337,7 @@ def run(check, tmp: Path) -> None:
               "everyone introduces themselves in order, one hop each")
         check(len({s[2] for s in seen}) == 1 and all(x.get("thread_ts") == "1700.9" for x in posts),
               "the whole chain is one job thread and one Slack thread")
-        check([x.get("username") for x in posts[1:]] == ["Atlas", "Diggs", "Roma", "Quinn"], "each speaks as itself")
+        check([x.get("username") for x in posts[1:]] == ["Atlas", "Diggs", "Russell", "Quinn"], "each speaks as itself")
         check("Meet the team: complete" in posts[-1]["text"], "the last employee closes the chain")
 
         print("team: tools")
@@ -395,7 +395,7 @@ def run(check, tmp: Path) -> None:
 
         print("team: runner")
         ws = team.materialize(roster, "sales")
-        check((ws / "EMPLOYEE.md").read_text(encoding="utf-8").startswith("# Roma") and not (ws / "CLAUDE.md").exists(),
+        check((ws / "EMPLOYEE.md").read_text(encoding="utf-8").startswith("# Russell") and not (ws / "CLAUDE.md").exists(),
               "the workspace carries the brief as EMPLOYEE.md, never a second CLAUDE.md")
         check((ws / ".claude" / "skills" / "real-estate-comping" / "SKILL.md").is_file(), "the employee's skills are in its workspace")
         check(not default_ws.resolve().is_relative_to(config.ROOT.resolve()), "workspaces live outside the repo by default")
@@ -409,39 +409,39 @@ def run(check, tmp: Path) -> None:
                                                   "known": "Owner of record Pat Example"})],
                            "text": "Pulled 123 Main St. Diggs is checking who signs."}]
         s1, _ = store.enqueue("sales", "ask", "", subject="quick screen 123 Main St",
-                              payload={"text": "quick screen 123 Main St", "channel_name": "roma-sales"}, mode="agent",
+                              payload={"text": "quick screen 123 Main St", "channel_name": "russell-sales"}, mode="agent",
                               source="slack", slack_channel="CROMA", slack_thread="1700.20")
         res = run_id(s1)
         o = FakeSDK.options[-1]
         check(o.tools == ["Read", "Glob", "Grep", "Skill"] and set(runner.NEVER) <= set(o.disallowed_tools),
-              "Roma has no shell, no file writes, no edits")
+              "Russell has no shell, no file writes, no edits")
         check(o.permission_mode == "dontAsk" and o.strict_mcp_config and o.setting_sources == ["project"],
               "anything not pre-approved is denied and only the workspace's own settings load")
         check("mcp__team__quick_screen" in o.allowed_tools and "mcp__team__deep_prospect" not in o.allowed_tools,
-              "Roma's approvals cover her tools, not Diggs'")
+              "Russell's approvals cover her tools, not Diggs'")
         check(o.cwd == str(ws) and o.model == config.MODEL and 0 < o.max_budget_usd <= config.AGENT_BUDGET_USD,
               "runs in her workspace, on her model, under the turn budget")
         check(FakeSDK.denied == ["deep_prospect"], "the guard blocks a teammate's workflow even if the model asks for it")
-        check(res and res["handoffs"] and res["handoffs"][0]["to"] == "Diggs", "Roma's handoff to Diggs is recorded")
+        check(res and res["handoffs"] and res["handoffs"][0]["to"] == "Diggs", "Russell's handoff to Diggs is recorded")
         kid = res["handoffs"][0]["task"]
         check(store.task(kid)["agent"] == "research" and store.task(kid)["hop"] == 1, "Diggs has the work on the same thread")
-        check(fake_slack.posts()[-1]["thread_ts"] == "1700.20" and fake_slack.posts()[-1]["username"] == "Roma",
-              "Roma answers in the operator's thread")
+        check(fake_slack.posts()[-1]["thread_ts"] == "1700.20" and fake_slack.posts()[-1]["username"] == "Russell",
+              "Russell answers in the operator's thread")
         check(abs(store.spent(task_id=s1) - 0.11) < 1e-9, "the turn's Claude cost lands in the spend ledger")
-        check("The operator wrote in #roma-sales" in FakeSDK.prompts[-1] and "Mode: dry" in FakeSDK.prompts[-1],
+        check("The operator wrote in #russell-sales" in FakeSDK.prompts[-1] and "Mode: dry" in FakeSDK.prompts[-1],
               "the prompt carries the ask, the thread and the live mode")
         check("Just before that message" not in FakeSDK.prompts[-1], "an ask with no top-level mark reads no channel history")
         fake_slack.history = {"CROMA": [
-            {"ts": "1700.29", "username": "Roma", "bot_id": "B1", "text": "Call back first: 2 owners\n- 1 Sample St, Knoxville: missed call"},
+            {"ts": "1700.29", "username": "Russell", "bot_id": "B1", "text": "Call back first: 2 owners\n- 1 Sample St, Knoxville: missed call"},
             {"ts": "1700.28", "subtype": "channel_join", "user": "U2", "text": "joined"},
             {"ts": "1700.27", "user": "U1", "text": "earlier chatter"}]}
         s_top, _ = store.enqueue("sales", "ask", "", subject="links to these",
-                                 payload={"text": "give me the links to these", "channel_name": "roma-sales", "top_level": True},
+                                 payload={"text": "give me the links to these", "channel_name": "russell-sales", "top_level": True},
                                  mode="agent", source="slack", slack_channel="CROMA", slack_thread="1700.30")
         FakeSDK.script.insert(0, {"text": "Here are the links."})
         run_id(s_top)
         pr = FakeSDK.prompts[-1]
-        check("Just before that message" in pr and "- Roma: Call back first" in pr and "1 Sample St" in pr
+        check("Just before that message" in pr and "- Russell: Call back first" in pr and "1 Sample St" in pr
               and "joined" not in pr and pr.index("earlier chatter") < pr.index("1 Sample St"),
               "an ask written at the top of the channel carries the posts just above it, oldest first, joins left out")
         fake_slack.history = {}
@@ -517,7 +517,7 @@ def run(check, tmp: Path) -> None:
         check(send({"type": "event_callback"}, secret="wrong").status_code == 401, "an unsigned event is refused")
         check(send({"type": "url_verification", "challenge": "abc"}).json() == {"challenge": "abc"},
               "Slack's URL check is answered")
-        ev = {"type": "message", "channel": "CTEAM", "ts": "1700.60", "text": "Roma, quick screen 123 Main St",
+        ev = {"type": "message", "channel": "CTEAM", "ts": "1700.60", "text": "Russell, quick screen 123 Main St",
               "user": "U1", "channel_type": "channel"}
         r1 = send({"type": "event_callback", "event_id": "Ev1", "event": ev}).json()
         r2 = send({"type": "event_callback", "event_id": "Ev1", "event": ev}).json()
@@ -542,7 +542,7 @@ def run(check, tmp: Path) -> None:
         check(c.post("/team/hello/wrong").status_code == 404 and c.post("/team/hello/test-secret").json()["ok"],
               "the deploy's hello needs the brain secret")
         hl = c.get("/health").json()
-        check(hl["slack"] == "bot" and hl["team"]["sales"] == "Roma" and "deep_prospect" in hl["live_workflows"],
+        check(hl["slack"] == "bot" and hl["team"]["sales"] == "Russell" and "deep_prospect" in hl["live_workflows"],
               "health reports Slack mode, the team and what is live")
         config.SLACK_SIGNING_SECRET = ""
         check(send({"type": "event_callback"}).status_code == 404, "with no signing secret the Slack door is closed")
@@ -627,7 +627,7 @@ def run(check, tmp: Path) -> None:
         acks = []
         order = []
         ask = {"type": "event_callback", "event_id": "EvS1",
-               "event": {"type": "message", "channel": "CONE", "ts": "1800.10", "text": "Roma, quick screen 9 Elm St",
+               "event": {"type": "message", "channel": "CONE", "ts": "1800.10", "text": "Russell, quick screen 9 Elm St",
                          "user": "U1", "channel_type": "group"}}
         frame = _json.dumps({"envelope_id": "env-1", "type": "events_api", "payload": ask, "retry_attempt": 0})
         what = slack_socket.handle_frame(frame, lambda t: (acks.append(t), order.append("ack")),

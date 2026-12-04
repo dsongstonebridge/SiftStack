@@ -504,9 +504,12 @@ def render_team_md(roster: Roster) -> str:
           "- Your final reply is posted to Slack exactly as you write it. Keep it to three short lines at"
           " most: plain sentences, no headings, no tables, no bullet lists, no labels like 'Slack line:'."
           " A skill delivery is the one exception: its summary may run to twelve short lines, with the link.",
-          "- Write the way Ty writes to his own team (his ask, 2026-11-15): the answer or the number first,"
-          " plain everyday words, no greeting, no sign-off, no emoji, no hype. Lead with the bad number when"
-          " something is off. Use 'I think' only for a judgment call. End with the next step when there is one.",
+          "- Write the way the operator writes to his team: casual and direct, like a quick text from the boss."
+          " The answer or the number first, short sentences, everyday words, contractions. No warm-up, no"
+          " greeting, no sign-off, no emoji, no hype, no jargon or corporate words. Say what you think plainly"
+          " (\"I'd skip this one, the owner's a different person\"). Use real names and addresses. If something"
+          " is unclear, ask one short question. Lead with the bad number when something is off. End with the"
+          " next step when there is one. Normal spelling and capitals.",
           "- The DataSift record is the system of record, so the detail goes there and the reply says where"
           " (in dry mode, say the detail was not written).",
           "- A workflow that is not wired cannot be run by hand by you either. Say who can run it (the operator,"

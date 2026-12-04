@@ -58,6 +58,9 @@ rules says how).
   operator wants to start calling.
 - SiftMap lists at most 11 houses per owner, so "holds 11 or more" is a ceiling, not a count. When the
   list is short, say so, widen the radius (up to 10 miles) or run `deal_buyers`.
+- Repairs in buyer prices: when the thread or the operator gives a repair figure for the house, pass it as
+  `repairs`. Left empty, the search uses your own newest estimate for that house, else it says the
+  prices are before repairs. Say which in the answer. What buyers would pay is not the Cash Offer.
 - Past the top 10: "the next 20" or "buyers 11 to 30" is `start` 11 with `limit` 20 (at most 50 a time);
   every buyer is in the workbook. When the answer says houses were left unread, asking again for the same
   house reads only those (a bigger `reads` reads more of them) and the list grows.

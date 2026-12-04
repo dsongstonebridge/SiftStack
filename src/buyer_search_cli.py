@@ -76,6 +76,9 @@ def table(result: dict, show: int) -> str:
                          format(pr["usual_price"], ","), pr.get("priced_purchases"), pr.get("holder_share", "-"),
                          format(int(pr.get("value") or 0), ","), pr.get("flip_share", "-"),
                          ("your ARV, $%s" % format(int(pr["arv"]), ",")) if pr.get("arv") else "the estimate"))
+        lines.append(("Holders priced against the house as it stands: $%s ($%s repairs off the estimate)" % (
+            format(int(pr["as_is"]), ","), format(int(pr["repairs"]), ","))) if pr.get("repairs") and pr.get("as_is")
+            else "Before repairs: pass --repairs to price the house as it stands")
     lines.append("")
     for b in (result.get("buyers") or [])[:show or None]:
         tag = "  [%s]" % b["not_a_target"] if b.get("not_a_target") else ""
@@ -99,6 +102,8 @@ def main(argv=None) -> int:
     ap.add_argument("--reads", type=int, help="deed reads at most (siftmap 150)")
     ap.add_argument("--arv", type=float, help="siftmap: price each buyer's guess against this ARV instead of the "
                                               "house's estimated value")
+    ap.add_argument("--repairs", type=float, help="siftmap: what the house needs; the holders' deals price against "
+                                                  "the estimate less this (empty: before repairs)")
     ap.add_argument("--limit", type=int, help="buyers returned (100)")
     ap.add_argument("--min-score", type=float, help="lowest score returned (10)")
     ap.add_argument("--work", help="siftmap work folder (default output/buyer_search/<address>)")
@@ -125,7 +130,7 @@ def main(argv=None) -> int:
                 return 3
             work = Path(a.work) if a.work else ROOT / "output" / "buyer_search" / _slug(a.address)
             result = client.search_open(address=a.address, work=work, radius_mi=a.radius, months=a.months,
-                                        read_cap=a.reads, params=params, arv=a.arv)
+                                        read_cap=a.reads, params=params, arv=a.arv, repairs=a.repairs)
         else:
             if not (a.dataflik_id or (a.address and a.zip)):
                 ap.error("the cluster takes --dataflik-id, or --address with --zip")

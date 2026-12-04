@@ -121,12 +121,13 @@ def annotate(result: dict) -> dict:
 
 def search_open(*, subject: dict | None = None, address: str = "", client=None, work: Path,
                 radius_mi: float | None = None, months: int | None = None, read_cap: int | None = None,
-                params: dict | None = None, geocode=None, arv=None) -> dict:
+                params: dict | None = None, geocode=None, arv=None, repairs=None) -> dict:
     """One search on the caller's own key. `subject` is a house already known (open_api.subject_from_record);
     otherwise `address` is placed with the Census geocoder and found in SiftMap. `client` is a SiftMap client
     (siftmap_standalone.SiftMapClient reads REISIFT_API_KEY). Raises SearchFailed when there is no house.
     Each buyer carries a guess at what they would pay (open_api.price_guesses), priced against `arv` when
-    given, else the house's estimated value."""
+    given, else the house's estimated value. `repairs` (optional) prices the holders' deals against the house as
+    it stands, the estimate less the repairs; empty keeps the model as it was."""
     from . import engine, open_api
     if client is None:
         from siftmap_standalone import SiftMapClient
@@ -142,7 +143,7 @@ def search_open(*, subject: dict | None = None, address: str = "", client=None, 
             raise SearchFailed(404, why)
     kw = {k: v for k, v in (("radius_mi", radius_mi), ("months", months), ("read_cap", read_cap)) if v is not None}
     return open_api.price_guesses(annotate(open_api.find_buyers(subject, client=client, work=Path(work), params=p,
-                                                                 **kw)), arv)
+                                                                 **kw)), arv, repairs)
 
 
 # ------------------------------------------------------------- the data team's model (staff)

@@ -371,6 +371,7 @@ workflows:
       start: "The first buyer to list, to go past the top ones (11 lists from the 11th); empty for 1"
       reads: "Deed reads for this ask; empty for 150, at most 300 and what is left of today's budget. Asking again for the same house reads only what the last ask left unread"
       arv: "What the house is worth fixed up; the flippers' deals in each price guess are priced against it (empty for its estimated value)"
+      repairs: "What the house needs in repairs, in dollars; the holders' deals are priced against the house as it stands (the estimate less this). Empty uses Russell's own newest estimate for the house, else the prices are said to be before repairs"
     manual: python src/buyer_search_cli.py --address "123 Example St, Knoxville, TN 37920" --show 0 (REISIFT_API_KEY in .env; --show 0 prints every buyer).
     sources: [agents.workflows.buyer_search, buyer_search_cli, buyer_search]
     covers: [dealmatch]

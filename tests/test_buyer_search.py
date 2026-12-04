@@ -499,3 +499,71 @@ def test_no_backspace_or_dash_in_the_package():
                                                          root / "agents" / "workflows" / "buyer_search.py"]:
         text = p.read_text(encoding="utf-8")
         assert "\x08" not in text and chr(0x2014) not in text and chr(0x2013) not in text, p
+
+
+# ---------------------------------------------------------------- repairs (Stonebridge, 2026-12-04)
+def _one(bases, shares=(0.5,)):
+    return {"subject": {"value": 200000}, "buyers": [
+        {"buyer_full_name": "A", "paid_shares": list(shares), "paid_bases": list(bases)}]}
+
+
+def test_repairs_price_the_holders_as_the_house_stands():
+    r = open_api.price_guesses(_one(["value"]), None, 50000)
+    assert r["buyers"][0]["likely_price"] == 75000                 # 50% of (200,000 - 50,000)
+    assert r["pricing"]["repairs"] == 50000 and r["pricing"]["as_is"] == 150000
+
+
+def test_repairs_leave_the_flips_alone():
+    r = open_api.price_guesses(_one(["resale"], (0.4,)), 300000, 50000)
+    assert r["buyers"][0]["likely_price"] == 120000                # 40% of the ARV, the flip's share paid for its work
+
+
+def test_no_repairs_is_the_model_unchanged():
+    base = open_api.price_guesses(_one(["value", "resale"], (0.6, 0.4)), 300000)
+    for none in (None, 0, ""):
+        r = open_api.price_guesses(_one(["value", "resale"], (0.6, 0.4)), 300000, none)
+        assert [b["likely_price"] for b in r["buyers"]] == [b["likely_price"] for b in base["buyers"]]
+        assert r["pricing"]["usual_price"] == base["pricing"]["usual_price"] and r["pricing"]["as_is"] is None
+
+
+def test_repairs_over_the_value_never_price_at_zero():
+    r = open_api.price_guesses(_one(["value"]), None, 500000)
+    assert r["pricing"]["as_is"] == 40000 and r["buyers"][0]["likely_price"] == 20000   # floor: 20% of the estimate
+
+
+def test_saved_estimate_reads_russells_newest_pack(tmp_path, monkeypatch):
+    import os
+    import time
+    from agents import config
+    from agents.workflows import buyer_search as bs
+    monkeypatch.setattr(config, "RUNS_DIR", tmp_path)
+    assert bs.saved_estimate("302 S Sycamore Pl") == {}
+    pack = {"rehab": {"scenarios": [{"key": "light", "grand": 30000, "label": "Light"},
+                                    {"key": "mid", "grand": 76808, "label": "Mid Reno (3/2)"}]},
+            "arv": {"base": {"arv": 282000, "n": 4}, "tight": {"arv": 282000, "n": 4}}}
+    old = tmp_path / "underwrite-20" / "files"
+    new = tmp_path / "underwrite-34" / "files"
+    for d, grand in ((old, 99999), (new, 76808)):
+        d.mkdir(parents=True)
+        p = dict(pack, rehab={"scenarios": [dict(pack["rehab"]["scenarios"][1], grand=grand)]})
+        (d / "302_S_Sycamore_Pl_pack.json").write_text(json.dumps(p), encoding="utf-8")
+    os.utime(old / "302_S_Sycamore_Pl_pack.json", (time.time() - 3600, time.time() - 3600))
+    got = bs.saved_estimate("302 S Sycamore Pl")
+    assert got == {"repairs": 76808, "arv": 282000, "label": "Mid Reno (3/2)", "task": "34"}
+    (new / "302_S_Sycamore_Pl_walk.json").write_text(json.dumps({"single_scenario": {"key": "light"}}), encoding="utf-8")
+    (new / "302_S_Sycamore_Pl_pack.json").write_text(json.dumps(pack), encoding="utf-8")
+    assert bs.saved_estimate("302 S Sycamore Pl")["repairs"] == 30000                  # the walk's own scenario
+    stale = time.time() - 61 * 86400
+    for d in (old, new):
+        os.utime(d / "302_S_Sycamore_Pl_pack.json", (stale, stale))
+    assert bs.saved_estimate("302 S Sycamore Pl") == {}                                 # older than 60 days
+
+
+def test_pricing_line_says_before_repairs_or_as_it_stands():
+    from agents.workflows import buyer_search as bs
+    r = open_api.price_guesses(_one(["value"]), None)
+    assert "before repairs" in bs._pricing_line(r["pricing"])
+    r = open_api.price_guesses(_one(["value"]), None, 50000)
+    r["pricing"]["repairs_from"] = "your figure"
+    line = bs._pricing_line(r["pricing"])
+    assert "as it stands, $150,000 ($200,000 less $50,000 repairs, your figure)" in line and "before repairs" not in line

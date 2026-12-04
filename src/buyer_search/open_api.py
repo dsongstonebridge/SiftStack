@@ -260,6 +260,7 @@ def _month(d: str) -> tuple | None:
 SHARE_RANGE = (0.2, 2.0)    # under a fifth of the worth is a paper deed, twice it carried other parcels
 PRIOR_SALE_DAYS = 3 * 365   # the house's own sale this long before the purchase still says what it was worth
 AREA_WEIGHT = 1.0           # the area's typical counts as one more deed in every buyer's guess
+AS_IS_FLOOR = 0.2           # with repairs given, the as-is value never prices below this share of the estimate
 
 
 def _days_between(a: str, b: str) -> int:
@@ -329,7 +330,7 @@ def _deals(b: dict) -> list[tuple[float, str]]:
     return [(min(s, 1.0), bases[i] if i < len(bases) else "value") for i, s in enumerate(shares) if s]
 
 
-def price_guesses(result: dict, arv=None) -> dict:
+def price_guesses(result: dict, arv=None, repairs=None) -> dict:
     """Each buyer's guess at what they would pay for this house (`likely_price`, and `likely_share` of its value).
 
     Every deed of theirs in this search becomes a price for THIS house on its own terms (priced_deed, each counted
@@ -342,14 +343,22 @@ def price_guesses(result: dict, arv=None) -> dict:
 
     The houses they hold are left out on purpose: SiftMap gives no sale dates for them, so a purchase from 2012
     would read as a deep discount. result["pricing"] says what the guesses were priced against and what the
-    buyers we would call paid together. Run after client.annotate, so the set-aside buyers stay out of the pool."""
+    buyers we would call paid together. Run after client.annotate, so the set-aside buyers stay out of the pool.
+
+    `repairs` (Stonebridge, 2026-12-04; empty keeps the model exactly as it was): what this house needs. A holder
+    paid their share of a house as it stood, which the estimate prices as if it needed nothing, so a holder's deal
+    is priced against this house as it stands: the estimate less the repairs (never under AS_IS_FLOOR of it). A
+    flip's share of its resale already paid for that house's work, so the flips stay priced against the ARV."""
     value = _num((result.get("subject") or {}).get("value"))
     fixed = _num(arv) or value
+    fix = max(_num(repairs) or 0.0, 0.0)
+    held_base = value or fixed          # what a holder's share is applied to (Ty's rule, unchanged when no repairs)
+    as_is = max(held_base - fix, AS_IS_FLOOR * held_base) if fix and held_base else None
 
     def implied(deals):
         out = []
         for share, basis in deals:
-            target = fixed if basis == "resale" else (value or fixed)
+            target = fixed if basis == "resale" else (as_is or held_base)
             if target:
                 out.append(share * target)
         return out
@@ -372,7 +381,7 @@ def price_guesses(result: dict, arv=None) -> dict:
     held = [s for b in targets for s, basis in _deals(b) if basis != "resale"]
     flips = [s for b in targets for s, basis in _deals(b) if basis == "resale"]
     result["pricing"] = {
-        "value": value, "arv": _num(arv),
+        "value": value, "arv": _num(arv), "repairs": fix or None, "as_is": as_is,
         "usual_price": _round_k(area) if area else None,
         "holder_share": round(100.0 * median(held), 1) if held else None, "holder_deals": len(held),
         "flip_share": round(100.0 * median(flips), 1) if flips else None, "flip_deals": len(flips),

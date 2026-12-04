@@ -102,6 +102,46 @@ def subject(task: dict, inputs: dict, sm) -> tuple[dict | None, str]:
     return open_api.subject_from_siftmap(sm, ref)
 
 
+SAVED_DAYS = 60     # Russell's own repair estimate for the house is used this long after he made it
+
+
+def saved_estimate(street: str, days: int = SAVED_DAYS) -> dict:
+    """Stonebridge (2026-12-04): Russell's newest priced pack for this house (an underwrite or a walkthrough
+    video), so "who buys this" prices the buyers against the house as it stands without being told the repairs.
+    {"repairs", "arv", "label", "task"} or {} when there is none in the last `days` days."""
+    import json
+    import time
+    from pathlib import Path
+    from .offer_sheet import safe_name
+    from .quick_screen import arv_of, rehab_pick
+    if not street:
+        return {}
+    name = safe_name(street, "") + "_pack.json"
+    newest = None
+    for f in Path(config.RUNS_DIR).glob("*/files/" + name):
+        try:
+            age = time.time() - f.stat().st_mtime
+        except OSError:
+            continue
+        if age <= days * 86400 and (newest is None or f.stat().st_mtime > newest.stat().st_mtime):
+            newest = f
+    if newest is None:
+        return {}
+    try:
+        pack = json.loads(newest.read_text(encoding="utf-8"))
+        walk_f = newest.with_name(name.replace("_pack.json", "_walk.json"))
+        walk = json.loads(walk_f.read_text(encoding="utf-8")) if walk_f.is_file() else {}
+    except (OSError, ValueError):
+        return {}
+    key = (walk.get("single_scenario") or {}).get("key") or "mid"
+    repairs, label = rehab_pick(pack, key)
+    if not repairs:
+        return {}
+    arv, _, _ = arv_of(pack)
+    return {"repairs": repairs, "arv": arv or None, "label": label,
+            "task": newest.parent.parent.name.rsplit("-", 1)[-1]}
+
+
 def lot_from_map(sm, s: dict) -> dict:
     """A record carries no lot size, so its own SiftMap row (one map search around its point, matched on the
     dataflik_id) supplies it: a record and a typed address then apply the same lot band. Unchanged when the
@@ -234,10 +274,22 @@ def run(task: dict) -> dict:
     radius = _num(inputs.get("radius"))
     months = _num(inputs.get("months"))
     folder = files_dir(task, NAME)
+    # Repairs (Stonebridge, 2026-12-04): the ask's figure, else Russell's own newest estimate for this house, else
+    # none, and then every price is said to be before repairs.
+    arv, repairs, fix_from, arv_from = _num(inputs.get("arv")), _num(inputs.get("repairs")), "", ""
+    if repairs:
+        fix_from = "your figure"
+    else:
+        saved = saved_estimate(subj.get("address") or "")
+        if saved:
+            repairs = saved["repairs"]
+            fix_from = "Russell's estimate, %s, task %s" % (saved["label"] or "rehab", saved["task"])
+            if not arv and saved.get("arv"):
+                arv, arv_from = saved["arv"], "Russell's"
     try:
         result = client.search_open(subject=subj, client=sm, work=work, radius_mi=radius or None,
                                     months=int(months) if months else None, read_cap=cap,
-                                    params={"limit": ALL_BUYERS}, arv=_num(inputs.get("arv")))
+                                    params={"limit": ALL_BUYERS}, arv=arv, repairs=repairs or None)
     except client.SearchFailed as exc:
         count_reads(sm.details)
         out["why"] = str(exc)
@@ -246,6 +298,8 @@ def run(task: dict) -> dict:
     if result.get("status") != 200:
         out["why"] = result.get("error") or "the search failed"
         return out
+    if result.get("pricing"):
+        result["pricing"].update(repairs_from=fix_from, arv_from=arv_from)
     out["files"] = write_files(folder, result)
     want = max(1, min(int(_num(inputs.get("limit")) or SHOW), MAX_SHOW))
     start = max(1, int(_num(inputs.get("start")) or 1))
@@ -297,6 +351,15 @@ def _guess(b: dict) -> str:
     return "would pay about %s (%s)" % (_money(b["likely_price"]), ev)
 
 
+def _as_is_words(pr: dict) -> str:
+    """What a holder's share was applied to: the house as it stands when repairs are known."""
+    base = pr.get("value") or pr.get("arv")
+    if pr.get("repairs") and pr.get("as_is"):
+        return "this house as it stands, %s (%s less %s repairs, %s)" % (
+            _money(pr["as_is"]), _money(base), _money(pr["repairs"]), pr.get("repairs_from") or "given")
+    return None
+
+
 def _pricing_line(pr: dict) -> str:
     """What the buyers to call would pay, and what each kind of deal was priced against."""
     if not pr:
@@ -310,16 +373,18 @@ def _pricing_line(pr: dict) -> str:
     if pr.get("holder_share") is not None:
         parts.append("holders paid a median %s%% of a house's value as it stood, applied to %s" % (
             _n(round(float(pr["holder_share"]))),
-            ("this house's %s estimate" % _money(value)) if value else ("the ARV, %s, since it has no estimate"
-                                                                         % _money(arv))))
+            _as_is_words(pr) or (("this house's %s estimate" % _money(value)) if value
+                                 else ("the ARV, %s, since it has no estimate" % _money(arv)))))
     if pr.get("flip_share") is not None:
         parts.append("flippers bought at a median %s%% of their resale, applied to %s" % (
             _n(round(float(pr["flip_share"]))),
-            ("your ARV, %s" % _money(arv)) if arv else ("the same %s, since no ARV was given" % _money(value))))
+            ("%s ARV, %s" % (pr.get("arv_from") or "your", _money(arv))) if arv else ("the same %s, since no ARV was given" % _money(value))))
     spread = (" Buyer by buyer, %s to %s." % (_money(pr["low"]), _money(pr["high"]))
               if pr.get("low") and pr.get("high") and pr["low"] != pr["high"] else "")
     ask = (" Ask with an ARV so the flippers' deals price against it." if not arv and pr.get("flip_share") is not None
            else "")
+    if not pr.get("repairs"):
+        ask += " These are before repairs: ask with the repair figure to price the house as it stands." 
     return ("What they would pay, a guess: about %s here, the median of %s deals by the buyers to call, each priced "
             "for this house (%s). Each buyer's guess counts that median as one more deal beside their own.%s%s" % (
                 _money(pr["usual_price"]), _n(pr.get("priced_purchases")), "; ".join(parts), spread, ask))

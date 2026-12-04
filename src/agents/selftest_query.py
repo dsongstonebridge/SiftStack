@@ -926,7 +926,7 @@ def _team(check, query, store) -> None:
     check(r["failed"][0]["task"] == t_bad and r["failed"][0]["who"] == "Atlas" and len(r["failed"][0]["error"]) <= 160,
           "a failed task is named with its owner and the first words of its error")
     r = query.answer("team_query", {"about": "tasks", "status": "queued"})
-    check([x["task"] for x in r["listed"]] == [t_wait] and r["listed"][0]["who"] == "Roma",
+    check([x["task"] for x in r["listed"]] == [t_wait] and r["listed"][0]["who"] == "Russell",
           "tasks in one status are listed with their subject")
     check("8650000401" not in json.dumps(r), "a task's payload never leaves the tool")
     check("is queued, running" in _refused(query, "team_query", {"about": "tasks", "status": "lost"}),

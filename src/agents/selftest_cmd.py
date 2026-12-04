@@ -231,7 +231,7 @@ def _fake_roster():
     from . import team
     emps = {eid: {"display_name": n, "role": r, "slack_channel": c, "model": "m", "job": "j", "introduction": "i"}
             for eid, n, r, c in (("analysis", "Atlas", "Analysis", "a"), ("research", "Diggs", "Research", "b"),
-                                 ("sales", "Roma", "Sales", "c"), ("ops", "Quinn", "Operations", "d"))}
+                                 ("sales", "Russell", "Sales", "c"), ("ops", "Quinn", "Operations", "d"))}
     wfs = {"cmdt_live": {"owner": "analysis", "summary": "s", "status": "live", "spend": "free", "triggers": ["slack"],
                          "sources": ["cmdt_wired", "agents.workflows.cmdt_live"]},
            "cmdt_plan": {"owner": "analysis", "summary": "s", "status": "planned", "spend": "free", "sources": ["cmdt_planned"]},
@@ -623,7 +623,7 @@ def _tools(check, commands, store) -> None:
     check(not out.get("is_error") and "Queued `python src/cmdt_report.py --county Knox` as task %d" % tid in _text_of(out)
           and t.get("workflow") == "run_script" and t.get("mode") == "direct" and t.get("agent") == "ops"
           and t.get("thread_id") == parent["thread_id"] and t.get("slack_thread") == "1900.1"
-          and p == {"requested_by": "Roma", "script": "cmdt_report", "args": ["--county", "Knox"], "action": "run",
+          and p == {"requested_by": "Russell", "script": "cmdt_report", "args": ["--county", "Knox"], "action": "run",
                     "details": "for the call"},
           "a runnable ask queues one direct run_script task on the same thread, under Quinn, with the exact command")
     out = asyncio.run(by["run_script"].handler({"script": "cmdt_report", "args": []}))
@@ -641,7 +641,7 @@ def _tools(check, commands, store) -> None:
 # ------------------------------------------------------------------------------------ the worker's half
 
 def _ask(store, script: str, args: list, action: str = "run", thread: str = "1900.2") -> dict:
-    tid, _ = store.enqueue("ops", "run_script", "", subject=script, payload={"requested_by": "Roma", "script": script,
+    tid, _ = store.enqueue("ops", "run_script", "", subject=script, payload={"requested_by": "Russell", "script": script,
                                                                              "args": args, "action": action},
                            mode="direct", source="agent:sales", slack_channel="CTEAM", slack_thread=thread)
     return store.task(tid)

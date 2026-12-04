@@ -90,7 +90,7 @@ def run(check, tmp) -> None:
               "the Slack app manifest asks for files:read, so an employee can open what is dropped in a thread")
 
         # ------------------------------------------------------------ intake: a burst becomes one turn
-        r = say("Roma, rehab breakdown from these", "1900.1", files=[_file("F1", "kitchen.jpg"), _file("F2", "roof.jpg")],
+        r = say("Russell, rehab breakdown from these", "1900.1", files=[_file("F1", "kitchen.jpg"), _file("F2", "roof.jpg")],
                 subtype="file_share")
         tid = r.get("queued") or 0
         task = store.task(tid) or {}
@@ -115,7 +115,7 @@ def run(check, tmp) -> None:
         got = store.claim_next() or {}
         check(got.get("id") == tid, "once the wait has passed the worker takes the turn")
         store.finish(tid, "done", {"text": "ok"})
-        r4 = say("Roma, and the garage?", "1900.6", thread="1900.1")
+        r4 = say("Russell, and the garage?", "1900.6", thread="1900.1")
         check(r4.get("queued") and r4.get("queued") != tid, "after the turn has run, a new ask on the thread is a new turn")
         store.finish(r4["queued"], "done", {"text": "ok"})
 
@@ -123,7 +123,7 @@ def run(check, tmp) -> None:
         r = say("", "1901.1", files=[_file("F10", "front.jpg")], subtype="file_share")
         check(r.get("held") == 1 and not store.on_slack_thread("CFILES", "1901.1"),
               "photos posted with no ask are held for that person, and no employee is started")
-        r = say("Roma, what would this rehab run?", "1901.2")
+        r = say("Russell, what would this rehab run?", "1901.2")
         check(r.get("queued") and [f["id"] for f in attachments.on_thread("CFILES", "1901.2")] == ["F10"]
               and not attachments.claim("CFILES", "UBOSS"),
               "that person's next ask in the channel takes the held photos, and they are not taken twice")
@@ -179,7 +179,7 @@ def run(check, tmp) -> None:
         fake.info["F24"] = _file("F24", "stub.jpg")
         fake.files["https://files.example.test/F24/thumb_1024.jpg"] = _Resp(content=JPEG, ctype="image/jpeg")
         config.MAX_FILE_MB = 2.0
-        r = say("Roma, boundary and a few photos", "1902.1", files=files, subtype="file_share")
+        r = say("Russell, boundary and a few photos", "1902.1", files=files, subtype="file_share")
         rows = attachments.fetch_for_turn(store.task(r["queued"]), ws)
         by = {row["name"]: row for row in rows}
         check(by["lot.kmz"]["path"].endswith(".kml") and "coordinates" in (ws / by["lot.kmz"]["path"]).read_text(),
@@ -198,7 +198,7 @@ def run(check, tmp) -> None:
         fake.scopes = "chat:write,reactions:write"
         slack_app.forget_scopes()
         n = len(fake.posts)
-        r = say("Roma, rehab from these", "1903.1", files=[_file("F30", "deck.jpg")], subtype="file_share")
+        r = say("Russell, rehab from these", "1903.1", files=[_file("F30", "deck.jpg")], subtype="file_share")
         say("", "1903.2", thread="1903.1", files=[_file("F31", "porch.jpg")], subtype="file_share")
         said = [p["text"] for p in fake.posts[n:]]
         check(len(said) == 1 and "files:read" in said[0] and "Reinstall" in said[0],
@@ -212,7 +212,7 @@ def run(check, tmp) -> None:
         slack_app.forget_scopes()
         fake.files["https://files.example.test/F40/thumb_1024.jpg"] = _Resp(content=b"<html>sign in</html>",
                                                                           ctype="text/html; charset=utf-8")
-        r = say("Roma, one more", "1904.1", files=[_file("F40", "yard.jpg")], subtype="file_share")
+        r = say("Russell, one more", "1904.1", files=[_file("F40", "yard.jpg")], subtype="file_share")
         rows = attachments.fetch_for_turn(store.task(r["queued"]), ws)
         check(rows[0]["path"] == "" and "files:read" in rows[0]["why"]
               and not list((ws / "inbox").rglob("01-yard.jpg")),
@@ -220,7 +220,7 @@ def run(check, tmp) -> None:
         store.finish(r["queued"], "done", {"text": "ok"})
 
         # ------------------------------------------------------------- an ask-back answered with photos
-        r = say("Roma, rehab for the house on the corner", "1905.1")
+        r = say("Russell, rehab for the house on the corner", "1905.1")
         store.wait_for_operator(r["queued"], "Can you send the walkthrough photos?", "sess-1")
         r = say("", "1905.2", thread="1905.1", files=[_file("F50", "hall.jpg")], subtype="file_share")
         resumed = store.task(r.get("task") or 0) or {}

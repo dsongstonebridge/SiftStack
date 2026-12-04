@@ -242,7 +242,7 @@ def _intake(check, net, attachments, slack_app) -> None:
     check(len(folders) == 2 and all(f["folder"] and not f["fetch"] for f in folders),
           "a shared folder is recorded as a folder with nothing to fetch")
 
-    r = say("Roma, rehab from this walkthrough", "1801.1", files=[_vfile("V1", "walk1.mov")], subtype="file_share")
+    r = say("Russell, rehab from this walkthrough", "1801.1", files=[_vfile("V1", "walk1.mov")], subtype="file_share")
     tid = r.get("queued") or 0
     task = store.task(tid) or {}
     check(r.get("agent") == "sales" and task.get("not_before", "") > store.now()
@@ -253,7 +253,7 @@ def _intake(check, net, attachments, slack_app) -> None:
           "a share link posted on the same thread joins the waiting turn as another part of the walk")
 
     n = len(net.posts)
-    say("Roma, here is the walk", "1802.1", files=[_vfile("V9", "huge.mov", size=900 * MB)], subtype="file_share")
+    say("Russell, here is the walk", "1802.1", files=[_vfile("V9", "huge.mov", size=900 * MB)], subtype="file_share")
     said = [p for p in net.posts[n:]]
     check(len(said) == 1 and "huge.mov" in said[0]["text"] and "Google Drive or Dropbox" in said[0]["text"]
           and said[0].get("thread_ts") == "1802.1",
@@ -263,14 +263,14 @@ def _intake(check, net, attachments, slack_app) -> None:
     check(all(chr(0x2014) not in p.get("text", "") and chr(0x2013) not in p.get("text", "") for p in said),
           "what intake says about a video carries no long dash")
     n = len(net.posts)
-    say("Roma, walk video <https://drive.google.com/file/d/1BigFileLinkId99/view>", "1803.1",
+    say("Russell, walk video <https://drive.google.com/file/d/1BigFileLinkId99/view>", "1803.1",
         files=[_vfile("V11", "big2.mov", size=900 * MB)], subtype="file_share")
     check(len(net.posts) == n, "a too-large video posted with a share link is not called a problem: the link is read instead")
 
     net.scopes = "chat:write"
     slack_app.forget_scopes()
     n = len(net.posts)
-    say("Roma, the walk <https://drive.google.com/file/d/1OnlyLinkThread77/view>", "1804.1")
+    say("Russell, the walk <https://drive.google.com/file/d/1OnlyLinkThread77/view>", "1804.1")
     check(not any("files:read" in p.get("text", "") for p in net.posts[n:]),
           "a thread holding only a share link is never told the app lacks files:read: a link needs no Slack permission")
     net.scopes = "chat:write,files:read"

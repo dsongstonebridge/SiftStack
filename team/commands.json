@@ -832,7 +832,7 @@
     "Zillow (OpenWeb Ninja)"
    ],
    "summary": "The buyers most likely to buy one house, from the command line.",
-   "why": "runs inside buyer_search (Roma)",
+   "why": "runs inside buyer_search (Russell)",
    "workflows": [
     "buyer_search"
    ],
@@ -1266,7 +1266,7 @@
     "get_detail"
    ],
    "summary": "One-command comp package builder (the \"158 Example State\" document, generalized).",
-   "why": "runs inside quick_screen (Roma), underwrite (Roma)",
+   "why": "runs inside quick_screen (Russell), underwrite (Russell)",
    "workflows": [
     "quick_screen",
     "underwrite"
@@ -2160,7 +2160,7 @@
     "Zillow (OpenWeb Ninja)"
    ],
    "summary": "Deep prospect the top buyers for one deal: who signs, and which number reaches them.",
-   "why": "runs inside deal_buyers (Roma)",
+   "why": "runs inside deal_buyers (Russell)",
    "workflows": [
     "deal_buyers"
    ],
@@ -2386,7 +2386,7 @@
     "Zillow (OpenWeb Ninja)"
    ],
    "summary": "Top buyers for ONE deal: who actually buys near this house, at this price.",
-   "why": "runs inside deal_buyers (Roma)",
+   "why": "runs inside deal_buyers (Russell)",
    "workflows": [
     "deal_buyers"
    ],
@@ -5344,7 +5344,7 @@
    "cli": "argparse",
    "complete": true,
    "summary": "The lender document set (build 1.0.42, 2026-08).",
-   "why": "runs inside lender_package (Roma)",
+   "why": "runs inside lender_package (Russell)",
    "workflows": [
     "lender_package"
    ],
@@ -5369,7 +5369,7 @@
    "cli": "argparse",
    "complete": true,
    "summary": "The Private Lender Package (build 1.0.43, 2026-08).",
-   "why": "runs inside lender_package (Roma)",
+   "why": "runs inside lender_package (Russell)",
    "workflows": [
     "lender_package"
    ],
@@ -6770,7 +6770,7 @@
     "Zillow (OpenWeb Ninja)"
    ],
    "summary": "MLS offer engine: every active listing in a county, a cash offer and a creative offer on each.",
-   "why": "runs inside mls_offers (Roma)",
+   "why": "runs inside mls_offers (Russell)",
    "workflows": [
     "mls_offers"
    ],
@@ -6927,7 +6927,7 @@
    "cli": "argparse",
    "complete": true,
    "summary": "Model a seller's mortgage from when it was made: the rate, the monthly payment and what is left on it today.",
-   "why": "runs inside mls_offers (Roma)",
+   "why": "runs inside mls_offers (Russell)",
    "workflows": [
     "mls_offers"
    ],
@@ -7863,7 +7863,7 @@
     "Zillow (OpenWeb Ninja)"
    ],
    "summary": "One-page wholesale offer sheet, laid out like the Fortune Builders analyzer.",
-   "why": "runs inside offer_sheet (Roma), underwrite (Roma)",
+   "why": "runs inside offer_sheet (Russell), underwrite (Russell)",
    "workflows": [
     "offer_sheet",
     "underwrite"
@@ -8216,7 +8216,7 @@
     "get_detail"
    ],
    "summary": "Post-walkthrough deal package: the one workbook you build the hour after you walk a house.",
-   "why": "runs inside quick_screen (Roma), underwrite (Roma), walkthrough_video (Roma)",
+   "why": "runs inside quick_screen (Russell), underwrite (Russell), walkthrough_video (Russell)",
    "workflows": [
     "quick_screen",
     "underwrite",
@@ -9401,7 +9401,7 @@
     "search-autocomplete"
    ],
    "summary": "Self-contained SiftMap client, so the county pull can run in the cloud.",
-   "why": "runs inside quick_screen (Roma)",
+   "why": "runs inside quick_screen (Russell)",
    "workflows": [
     "quick_screen"
    ],

@@ -35,6 +35,11 @@ RELIGIOUS_PHRASES = ("ASSEMBLY OF GOD", "CHURCH OF", "BAPTIST", "METHODIST", "PR
                      "PENTECOSTAL", "DIOCESE", "PARISH", "CONGREGATION", "MINISTRY", "TABERNACLE", "SYNAGOGUE",
                      "MOSQUE")
 _CHURCH_NAME = re.compile(r"\bCHURCH( INC)?$")
+# Rental funds title houses in numbered holding companies whose names say nothing about the fund:
+# "SFR OWNER I LLC", "IL PROPERTY OWNER I LLC", "TH PROPERTY OWNER I LLC" (three Portsmouth NH vehicles
+# ranked among the buyers to call on 302 S Sycamore Pl, Broken Arrow, 2026-12-04). The same shapes the
+# enterprise taxonomy files as SFR funds: OWNER + a roman numeral, the word SFR, BORROWER ... LP.
+_FUND_SHAPES = (re.compile(r"\bOWNER [IVX]+\b"), re.compile(r"\bSFR\b"), re.compile(r"\bBORROWER\b.*\bLP\b"))
 # What a record shows when it has no buyer's name: "Record Owner" stood in a buyer list as a buyer to call
 # (3014 Sampleville, 2026-11-23). Whole names only.
 PLACEHOLDER_NAMES = {"RECORD OWNER", "CURRENT OWNER", "OWNER", "OWNER OF RECORD", "UNKNOWN", "UNKNOWN OWNER",
@@ -77,6 +82,9 @@ def not_a_target(name: str) -> str:
     hit = next((n for n in named if n in up), "")
     if hit:
         return "builder, iBuyer or fund (%s)" % hit.strip()
+    shape = next((m.group(0) for m in (p.search(_words(name)) for p in _FUND_SHAPES) if m), "")
+    if shape:
+        return "builder, iBuyer or fund (%s)" % shape.strip()
     hit = next((n for n in not_buyers if n in up), "")
     if hit:
         return "not a buyer (%s)" % hit.strip()

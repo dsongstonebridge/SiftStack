@@ -204,6 +204,8 @@ def test_annotate_marks_and_never_drops():
     ("SAMPLE BANKS FAMILY TRUST", ""), ("COUNTY LINE HOMES LLC", ""), ("DEMO ACQUISITIONS LLC", ""),
     ("SAMPLE ASSEMBLY OF GOD INC", "church"), ("FIRST BAPTIST CHURCH OF SAMPLETON", "church"),
     ("SAMPLE COMMUNITY CHURCH", "church"), ("CHURCH STREET HOLDINGS LLC", ""), ("TEMPLETON HOMES LLC", ""),
+    ("IL PROPERTY OWNER I LLC", "builder"), ("SFR OWNER I LLC", "builder"), ("TH PROPERTY OWNER I LLC", "builder"),
+    ("SAMPLE HOMES BORROWER 1 LP", "builder"), ("OWNER IVY HOLDINGS LLC", ""), ("HOMEOWNER INVESTMENTS LLC", ""),
 ])
 def test_not_a_target(name, kind):
     got = client.not_a_target(name)

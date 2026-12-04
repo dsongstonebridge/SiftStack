@@ -71,7 +71,7 @@ Every agent on docs/agents.json (the public org chart), the team workflow that r
 | phone_cleanup | autopilot stage | none: not on the org chart yet |
 | complete_records | autopilot stage | none: not on the org chart yet |
 
-## Roma (Sales Assistant)
+## Russell (Sales Assistant)
 
 | Workflow | Status | Org-chart agents it runs |
 |---|---|---|

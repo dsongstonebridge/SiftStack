@@ -124,6 +124,12 @@ class Roster:
         for e in self.employees.values():
             if w in (e.id.lower(), e.display_name.lower()):
                 return e
+        # A one-letter typo of a name ("Russel", "Rusell") still counts (Stonebridge, 2026-12-04):
+        # a misspelled name used to drop the ask in silence.
+        if len(w) >= 4:
+            for e in self.employees.values():
+                if _one_edit(w, e.display_name.lower()):
+                    return e
         return None
 
     def by_channel(self, channel_name: str) -> Employee | None:
@@ -387,6 +393,18 @@ _FILLER = {"hey", "hi", "hello", "yo", "ok", "okay", "good", "morning", "afterno
 
 def clean(text: str) -> str:
     return " ".join(_MENTION.sub(" ", text or "").split())
+
+
+def _one_edit(a: str, b: str) -> bool:
+    """True when a and b differ by exactly one inserted, deleted or changed letter."""
+    if a == b or abs(len(a) - len(b)) > 1 or len(b) < 5:
+        return False
+    if len(a) > len(b):
+        a, b = b, a
+    i = 0
+    while i < len(a) and a[i] == b[i]:
+        i += 1
+    return a[i:] == b[i + 1:] if len(a) < len(b) else a[i + 1:] == b[i + 1:]
 
 
 def _split_address(roster: Roster, text: str) -> tuple[Employee | None, str]:

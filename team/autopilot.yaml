@@ -59,7 +59,7 @@ gate:
   # own account runs false (Ty, 2026-11-17: "we don't need it for our case"), where a flagged number is
   # texted and called like any other. Opt-outs are not this switch and always hold: the DNC list,
   # Do Not Market, a phone a person marked DNC.
-  registry_flag: true
+  registry_flag: false     # Stonebridge (Jeff 2026-10-05): the registry flag is ignored; Ty ships true
 
 # Lanes (src/agents/autopilot/lanes.py). An owner sits in ONE lane across all of their records:
 # lead > heirs > hot_auction > ftm > obituary > top1000 > agency. The highest wins and the owner's
@@ -1058,9 +1058,19 @@ stages:
     comps_agent: sales
     outcome_grace_hours: 24
     give_up_days: 14
-    check_column: true          # once a day, count cards in Appointment Booked that have no appointment
-    lead_manager_id: "00000000-0000-0000-0000-000000000000"   # Emerson makes the confirm calls (D13)
-    column_ids: {}
+    check_column: false         # Stonebridge: Appointment / Make Offer holds offers too, so a card with no appointment is normal there (Ty ships true)
+    lead_manager_id: "49dc300f-a1e1-422d-a7f6-c78991a40905"   # Diego makes the confirm calls (Ty ships Emerson, D13)
+    columns: {appointment: "Appointment / Make Offer"}        # Stonebridge's name for Ty's Appointment Booked
+    column_ids:                 # read live from the Acquisitions board 2026-12-04
+      Acquisitions:
+        "Appointment / Make Offer": d0f672ae-4ee8-43c0-a9fa-229931ac3b38
+        "Offer Follow-Up": f7f78215-9b56-4e12-b6a9-f166f3375ee7
+        "Offer Rejected": cf808abd-d600-43fa-b274-85b1da60c544
+        "Offer Accepted": a0f088a7-3223-4388-b0a4-df0711995f9a
+        "Under Contract": b65ce089-8331-47af-a30a-88db748403f4
+        "Referred Lead": 8a9f3366-7b9e-4806-b2de-53b396d09cee
+        "Lost Deal": 927e4523-7a29-4788-ae6f-a88e557451dc
+        "Send Back to Lead Management": 1c91553a-6d91-434f-afc7-883e0f254213
     seed_columns: {}
     max_reads: 40
 

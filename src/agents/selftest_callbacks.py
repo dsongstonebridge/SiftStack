@@ -42,6 +42,7 @@ def run(check, tmp: Path) -> None:
     store.init()
     try:
         _checks(check)
+        _stonebridge_checks(check)
     finally:
         config.DATA_DIR, config.DB_PATH = keep
 
@@ -77,3 +78,69 @@ def _checks(check) -> None:
     quiet = sweep.run("cb", crm=FakeCRM(), now=datetime(2026, 11, 10, 13, 15, tzinfo=timezone.utc), pol=policy.parse(pb, EMPLOYEES))
     check(sweep.posts({"id": 2, "workflow": "cb", "source": "schedule"}, quiet.as_dict()) == [],
           "a quiet morning posts nothing")
+
+
+def _sb_ev(i, ts, kind, owner, call="", direction="inbound", number="8650000001"):
+    e = _ev(i, ts, kind, owner, direction=direction)
+    key = "sms" if kind.startswith("owner.sms.") else "call"
+    e["payload"][key]["uuid"] = call
+    e["payload"][key]["origin_number"] = number
+    return e
+
+
+class RecordLogCRM(FakeCRM):
+    """Each record's own log (newest first), as GET /property/<uuid>/logs/ returns it."""
+    LOGS = {
+        "r-own-g": [{"timestamp": "2026-11-16 12:40:00", "event_type": "owner.call.made", "author": "system",
+                     "payload": {"call": {"direction": "outbound"}}}],
+        "r-own-h": [{"timestamp": "2026-11-16 12:41:00", "event_type": "owner.sms.sent", "author": "system",
+                     "payload": {"sms": {"direction": "outbound", "user": None}}},
+                    {"timestamp": "2026-11-16 12:42:00", "event_type": "property.message.added", "author": "a@b.com",
+                     "payload": {"message": "SMS reply from 8650000002: \"ok\""}}],
+        "r-own-i": [{"timestamp": "2026-11-16 12:43:00", "event_type": "property.message.added", "author": "a@b.com",
+                     "payload": {"message": "Spoke with him, wants a call Tuesday"}}],
+        "r-own-j": [{"timestamp": "2026-11-16 12:44:00", "event_type": "owner.sms.sent", "author": "system",
+                     "payload": {"sms": {"direction": "outbound", "user": {"first_name": "Diego"}}}}],
+    }
+
+    def record_logs(self, uuid, event_types=None, limit=100, pages=10):
+        return self.LOGS.get(uuid, [])
+
+
+def _stonebridge_checks(check) -> None:
+    """Jeff 2026-12-07: answered inbound calls, the SMS agent's texts and notes, and each record's own log."""
+    from .autopilot import activity, callbacks, policy, sweep
+    from . import store
+    with store._LOCK, store._db() as c:
+        c.execute("DELETE FROM ap_log")
+    activity._store([
+        _sb_ev(11, "2026-11-16 00:57:13", "owner.call.received", "own-p", call="c1"),     # picked up
+        _sb_ev(12, "2026-11-16 00:57:31", "owner.call.answered", "own-p", call="c1"),
+        _sb_ev(13, "2026-11-16 00:58:13", "owner.call.received", "own-m", call="c2"),     # missed: one call, not two
+        _sb_ev(14, "2026-11-16 00:58:17", "owner.call.missed", "own-m", call="c2"),
+        _sb_ev(15, "2026-11-16 01:00:00", "owner.call.received", "own-x1", call="c3", number="8650000003"),
+        _sb_ev(16, "2026-11-16 01:00:00", "owner.call.received", "own-x2", call="c3", number="8650000003"),
+        _sb_ev(17, "2026-11-16 12:05:00", "owner.sms.received", "own-t", call="s1"),      # a text: the SMS agent's
+        _sb_ev(18, "2026-11-16 02:00:00", "owner.call.missed", "own-g", call="c4"),       # called back (record log)
+        _sb_ev(19, "2026-11-16 02:01:00", "owner.call.missed", "own-h", call="c5"),       # only the agent touched it
+        _sb_ev(20, "2026-11-16 02:02:00", "owner.call.missed", "own-i", call="c6"),       # a person's note
+        _sb_ev(21, "2026-11-16 02:03:00", "owner.call.missed", "own-j", call="c7"),       # Diego texted by hand
+    ])
+    start = callbacks.window_start(NOW, "America/New_York", (540, 1080), {0, 1, 2, 3, 4})
+    w = callbacks.waiting(start, NOW, answered_check=True, texts=False, replies=False)
+    check("own-p" not in w, "an inbound call with an answered event on the same call is not a missed call")
+    check(len(w.get("own-m", [])) == 1, "received + missed on one call counts once")
+    check(("own-x1" in w) != ("own-x2" in w), "one call filed under two owners is listed once")
+    check("own-t" not in w, "inbound texts are left to the SMS agent")
+    check("own-p" in callbacks.waiting(start, NOW), "Ty's reading is unchanged with the options off")
+    pb = {"business": {"tz": "America/New_York", "hours": "09:00-18:00", "days": ["Mon", "Tue", "Wed", "Thu", "Fri"]},
+          "caps": {"daily_usd": 25, "record_usd": 1.0}, "people": {"callers": ["Emerson"]},
+          "stages": {"cb": {"kind": "callbacks", "owner": "sales", "mode": "plan", "schedule": ["08:15 Mon-Fri"],
+                            "sync": False, "answered_check": True, "texts": False, "record_check": True}}}
+    out = sweep.run("cb", crm=RecordLogCRM(), now=NOW, pol=policy.parse(pb, EMPLOYEES))
+    text = "\n".join([out.head] + out.lines)
+    check("1g Example" not in text, "an owner a person called back (read off the record's own log) is left off")
+    check("1h Example" in text, "the SMS agent's touch text and its own reply note are not a callback")
+    check("1i Example" not in text, "a person's note after the call is left off")
+    check("1j Example" not in text, "a text a person sent by hand is a callback")
+    check("1m Example St, Knoxville: missed call" in text, "a call nobody answered stays, as one missed call")

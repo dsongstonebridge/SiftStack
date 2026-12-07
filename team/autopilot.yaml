@@ -1758,6 +1758,10 @@ stages:
     # and text message in the dialer inboxes is called back and processed before any task preset."
     max_owners: 25
     sync_calls: 60                # log pages read to bring the calls and texts copy up to date first
+    # Stonebridge (Jeff 2026-12-07): the list showed owners already handled. See callbacks.py.
+    answered_check: true          # an inbound call someone picked up is not a missed call
+    texts: false                  # inbound texts: the SMS agent already posts each reply to #SMS
+    record_check: true            # read each waiting owner's record log: a person's call, text or note clears it
 
   lead_notes:
     kind: leadnotes

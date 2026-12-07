@@ -25,6 +25,21 @@ from . import activity
 INBOUND = ("owner.call.missed", "owner.call.received", "owner.sms.received")
 REPLIES = ("owner.call.made", "owner.sms.sent")
 
+# STONEBRIDGE (Jeff, 2026-12-07: "they don't check each record's activity log for the ones we actually
+# have called back"). Three stage options, all off by default so Ty's account reads exactly as before:
+#   answered_check  an inbound call smrtPhone logs as `owner.call.received` (duration always empty) and,
+#                   when someone picks up, a second `owner.call.answered` with the SAME call uuid. Without
+#                   this, every answered inbound call read as missed (16505 W 19th Pl S, Fri: 8 minute talk).
+#                   One call is also counted once (received + missed was "2 missed calls"; a number on three
+#                   owners was three lines).
+#   texts: false    inbound texts are left off: the SMS agent already posts every reply to #SMS for Diego/Eric.
+#   record_check    each owner still on the list has its record's OWN log read live. It is dropped when, after
+#                   the last inbound, a person called out, a person texted (the SMS agent's sends carry no
+#                   user and do not count), or a person wrote a note (the SMS agent's own notes do not count).
+#                   The account copy alone missed notes entirely and counted the agent's touch texts as a reply.
+MACHINE_NOTES = ("sms reply from", "positive sms reply", "sms sensitive reply", "sms: ", "sms opt-out",
+                 "texts to ", "sms agent", "sheriff sale")
+
 
 def window_start(now: datetime, tz: str, hours: tuple, days) -> datetime:
     """The end of the last business day's hours before `now`."""
@@ -37,22 +52,71 @@ def window_start(now: datetime, tz: str, hours: tuple, days) -> datetime:
     return now - timedelta(days=1)
 
 
-def waiting(since: datetime, now: datetime) -> dict:
+def waiting(since: datetime, now: datetime, answered_check: bool = False, texts: bool = True,
+            replies: bool = True) -> dict:
     """owner uuid -> the inbound calls and texts nobody has answered since, oldest first."""
+    types = INBOUND if texts else tuple(t for t in INBOUND if t != "owner.sms.received")
+    picked_up, seen = set(), set()
+    if answered_check:
+        for e in activity.events(("owner.call.answered",), since=since, until=now):
+            d = e.get("data") or {}
+            if d.get("direction") == "inbound" and d.get("call"):
+                picked_up.add(d["call"])
     out: dict[str, list] = {}
-    for e in activity.events(INBOUND, since=since, until=now):
+    for e in activity.events(types, since=since, until=now):
         d = e.get("data") or {}
         if d.get("direction") == "outbound":
             continue
         if e["event_type"] == "owner.call.received" and int(d.get("duration") or 0) > 0:
             continue                          # an inbound call somebody picked up
+        if answered_check:
+            if d.get("call") and d["call"] in picked_up:
+                continue                      # picked up: the answer is its own event on the same call
+            key = d.get("call") or (e["event_type"], d.get("number"), e.get("at"))
+            if key in seen:
+                continue                      # one call: received + missed, or filed under several owners
+            seen.add(key)
         out.setdefault(e["resource"], []).append(e)
+    if not replies:
+        return out
     for owner, evs in list(out.items()):
         last_in = max(x["when"] for x in evs)
         back = activity.events(REPLIES, resource=owner, since=last_in, until=now)
         if any((x.get("data") or {}).get("direction") != "inbound" for x in back):
             del out[owner]                    # somebody already called or texted back
     return out
+
+
+def _note_text(e: dict) -> str:
+    p = e.get("payload") or {}
+    m = p.get("message") if "message" in p else p.get("note", "")
+    if isinstance(m, dict):
+        m = m.get("text") or m.get("message") or m.get("body") or ""
+    return str(m or "")
+
+
+def handled_on_record(crm, prop_uuid: str, last_in: datetime) -> str:
+    """Why a waiting owner is not waiting, read off the record's own log; "" when nobody has followed up."""
+    for e in crm.record_logs(prop_uuid, pages=2):
+        at = activity.parse_ts(e.get("timestamp") or "")
+        if not at or at < last_in:
+            continue
+        et = e.get("event_type") or ""
+        p = e.get("payload") or {}
+        if et.startswith("owner.call."):
+            c = p.get("call") or {}
+            inbound = (c.get("direction") or "").lower().startswith("in")
+            if et == "owner.call.made" and not inbound:
+                return "called back"
+            if et == "owner.call.answered" and inbound:
+                return "picked up"
+        elif et == "owner.sms.sent":
+            if (p.get("sms") or {}).get("user"):
+                return "texted back"          # sent by a person; the SMS agent's sends carry no user
+        elif et in ("property.message.added", "owner.message.added"):
+            if "@" in str(e.get("author") or "") and not _note_text(e).strip().lower().startswith(MACHINE_NOTES):
+                return "note"
+    return ""
 
 
 def describe(evs: list, tz: str) -> str:
@@ -87,7 +151,30 @@ def run_callbacks(ctx) -> None:
                 ctx.out.problem("could not refresh the %s log before the callback list (%s)" % (group, str(exc)[:80]))
     tz = ctx.policy.tz
     since = window_start(ctx.now, tz, ctx.policy.hours, ctx.policy.days)
-    todo = waiting(since, ctx.now)
+    record_check = bool(st.get("record_check", False))
+    todo = waiting(since, ctx.now, answered_check=bool(st.get("answered_check", False)),
+                   texts=bool(st.get("texts", True)), replies=not record_check)
+    houses: dict[str, dict] = {}
+    if record_check:
+        unread = {}
+        for owner, evs in sorted(todo.items(), key=lambda kv: min(x["when"] for x in kv[1]))[:int(st.get("check_owners", 60))]:
+            try:
+                rows = ctx.crm.owner_records(owner, cap=5)
+                rec = ctx.crm.record(rows[0]["uuid"]) if rows else {}
+                houses[owner] = rec
+                if rec and handled_on_record(ctx.crm, rec.get("uuid") or rows[0]["uuid"], max(x["when"] for x in evs)):
+                    del todo[owner]
+                elif not rec:
+                    unread[owner] = evs
+            except Exception as exc:  # noqa: BLE001
+                ctx.out.problem("could not read a waiting owner's record log (%s)" % str(exc)[:80])
+                unread[owner] = evs
+        if unread:                            # no record to read: the account copy decides, as before
+            still = waiting(since, ctx.now, answered_check=bool(st.get("answered_check", False)),
+                            texts=bool(st.get("texts", True)))
+            for owner in unread:
+                if owner not in still:
+                    todo.pop(owner, None)
     ctx.out.found = len(todo)
     if not todo:
         return                                # a quiet morning: no head, so nothing posts
@@ -100,9 +187,12 @@ def run_callbacks(ctx) -> None:
     for owner, evs in order[:int(st.get("max_owners", 25))]:
         where, who = "an owner with no house on file", ""
         try:
-            rows = ctx.crm.owner_records(owner, cap=5)
-            if rows:
-                rec = ctx.crm.record(rows[0]["uuid"])
+            if owner in houses:
+                rec = houses[owner]
+            else:
+                rows = ctx.crm.owner_records(owner, cap=5)
+                rec = ctx.crm.record(rows[0]["uuid"]) if rows else {}
+            if rec:
                 a = rec.get("address") or {}
                 where = ", ".join(p for p in (a.get("street"), a.get("city")) if p) or where
                 who = names.get(rec.get("assigned_to") or "", "")

@@ -440,7 +440,7 @@ HANDOFF_SLACK_ID = _env("SMS_AGENT_HANDOFF_SLACK_ID", "")  # needs a bot token t
 
 def handoff_mention() -> str:
     """Slack tags for a reply alert. SMS_AGENT_HANDOFF_SLACK_ID may list several
-    ids, comma-separated (Jeff, 2026-11-18: tag Diego and Eric on every reply)."""
+    ids, comma-separated (Jeff, 2026-11-18: tag the lead manager AND the cold caller on every reply)."""
     ids = [i.strip() for i in HANDOFF_SLACK_ID.split(",") if i.strip()]
     return "".join(f"<@{i}> " for i in ids)
 HANDOFF_ASSIGNEE_UUID = _env("SMS_AGENT_HANDOFF_ASSIGNEE", "")
@@ -455,7 +455,7 @@ ESCALATE_INTENTS = [
 def senders(today: Optional[str] = None) -> dict:
     """assigned_to uuid -> first name. Also accepts an email or a full name key.
 
-    A value can also be {"name": "Eric", "from": "YYYY-MM-DD"} (Jeff,
+    A value can also be {"name": "<First>", "from": "YYYY-MM-DD"} (Jeff,
     2026-11-16: a new caller's records are signed by the lead manager during
     onboarding week and by the caller from that date on). Before the date the
     key maps to "" so it stays unresolved: the fallback sender signs, and the

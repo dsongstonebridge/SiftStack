@@ -1,14 +1,14 @@
-"""call_review.py - nightly call-review PDF of Eric's live calls, posted to the KPI channel.
+"""call_review.py - nightly call-review PDF of the cold caller's live calls, posted to the KPI channel.
 
-Jeff, 2026-11-25. Every weekday at 8 AM, for the previous weekday: pick Eric's calls where he reached a person
+Jeff, 2026-11-25. Every weekday at 8 AM, for the previous weekday: pick the cold caller's calls where they reached a person
 (no voicemails), build a 2-page-max phone PDF (tap the name to play the recording, a
 notes box under each), and upload it to the KPI Slack channel with the kpi_bot token.
 
 Which calls (read-only on DataSift):
-  * a record counts when Eric wrote a board post that day that is a real talk note
-    (not a voicemail note), or he set a lead / not-interested status on it that day;
+  * a record counts when the caller wrote a board post that day that is a real talk note
+    (not a voicemail note), or they set a lead / not-interested status on it that day;
   * the call is the one the note names (a phone number in the note), else the number he
-    dispositioned within 30 min before the post, else his longest answered call then;
+    dispositioned within 30 min before the post, else their longest answered call then;
   * inbound callbacks on that record get their own link (recording from the smrtPhone log);
   * more than MAX_CALLS: leads first, then not interested, callbacks, the rest; longest first.
 
@@ -17,7 +17,10 @@ Usage:
   python call_review.py --date 2026-11-24 --dry-run   # build the PDF only, no post
   python call_review.py --date 2026-11-24 --force     # post even if already posted
 Settings (environment, then kpi-engine/.env, then the SiftStack .env one folder up and
-C:/Users/dsong/OneDrive/Desktop/SiftStack/.env): SLACK_BOT_TOKEN, SLACK_KPI_CHANNEL_ID.
+C:/Users/dsong/OneDrive/Desktop/SiftStack/.env): SLACK_BOT_TOKEN, SLACK_KPI_CHANNEL_ID,
+COLD_CALLER_UUID (their DataSift user uuid) and COLD_CALLER_NAME (their full name exactly as
+DataSift shows it as an author). Jeff 2026-12-08: the caller is a setting, not code. With no
+COLD_CALLER_UUID / COLD_CALLER_NAME the role is vacant: the script logs that and posts nothing.
 """
 from __future__ import annotations
 import argparse, datetime, os, re, sys
@@ -36,8 +39,6 @@ import pull_kpis as P            # noqa: E402
 import smrtphone_calls as S      # noqa: E402
 
 TZ = ZoneInfo("America/Chicago")
-ERIC_UUID = "b3923cfc-44ac-4094-8ef4-cf9c751d5529"
-ERIC_NAME = "Eric Legaspi"
 MAX_CALLS = 10
 POST_AFTER = datetime.time(8, 0)  # Jeff 11-25: post the next weekday morning at 8 AM
 STATE = HERE / "reports" / "call_review_last.txt"
@@ -58,6 +59,12 @@ def setting(name: str) -> str:
                 if line.startswith(name + "="):
                     return line.split("=", 1)[1].strip().strip('"').strip("'")
     return ""
+
+
+# Jeff 2026-12-08 (cold caller left): who is reviewed comes from .env, so a new hire is a settings change.
+CALLER_UUID = setting("COLD_CALLER_UUID")
+CALLER_NAME = setting("COLD_CALLER_NAME")
+CALLER_FIRST = CALLER_NAME.split()[0] if CALLER_NAME else "Cold caller"
 
 
 # ---------------------------------------------------------------- picking calls
@@ -135,7 +142,7 @@ def smrtphone_day(day: str) -> list[dict]:
 
 def pick_calls(day: str) -> list[dict]:
     tok = P.get_token()
-    # "updated" holds the LAST change, so a record Eric worked that day and someone touched
+    # "updated" holds the LAST change, so a record the caller worked that day and someone touched
     # again later only shows up if the window runs to now.
     nxt = (datetime.datetime.now(TZ).date() + datetime.timedelta(days=1)).isoformat()
     cands = P.search_updated(tok, day, nxt)
@@ -158,9 +165,9 @@ def pick_calls(day: str) -> list[dict]:
                 day_evs.append((d, e))
         day_evs.sort(key=lambda x: x[0])
         posts = [(d, P._message_text(e)) for d, e in day_evs
-                 if str(e.get("event_type", "")).startswith("property.message") and P.author_of(e)[1] == ERIC_NAME]
+                 if str(e.get("event_type", "")).startswith("property.message") and P.author_of(e)[1] == CALLER_NAME]
         statuses = [_status_of(e.get("payload") or {}) for d, e in day_evs
-                    if e.get("event_type") == "property.status.updated" and P.author_of(e)[1] == ERIC_NAME]
+                    if e.get("event_type") == "property.status.updated" and P.author_of(e)[1] == CALLER_NAME]
         set_lead = any(any(k in s for k in LEAD_STATUSES) for s in statuses)
         set_ni = any("not_interested" in s or "not interested" in s for s in statuses)
         talk = [(d, t) for d, t in posts if _talk_post(t)]
@@ -174,11 +181,11 @@ def pick_calls(day: str) -> list[dict]:
             pl = e.get("payload") or {}
             if e.get("event_type") == "owner.call.answered":
                 c = pl.get("call") or {}
-                if c.get("direction") == "outbound" and (c.get("user") or {}).get("uuid") != ERIC_UUID:
+                if c.get("direction") == "outbound" and (c.get("user") or {}).get("uuid") != CALLER_UUID:
                     continue
                 calls.append({"when": d, "dir": c.get("direction"), "number": P._digits10(c.get("phone") or P.call_number(c)),
                               "duration": c.get("duration"), "rec": c.get("recording")})
-            elif e.get("event_type") == "owner.phone.status.updated" and P.author_of(e)[1] == ERIC_NAME:
+            elif e.get("event_type") == "owner.phone.status.updated" and P.author_of(e)[1] == CALLER_NAME:
                 o = pl.get("owner") or {}
                 st = o.get("status")
                 st = st[-1] if isinstance(st, list) and st else st
@@ -231,11 +238,11 @@ def build_pdf(day: str, picks: list[dict], path: Path, title: str = "", height: 
     NAVY, LINK = colors.HexColor("#1F3A5F"), colors.HexColor("#1A5FB4")
     label = title or datetime.date.fromisoformat(day).strftime("%a %m-%d")
     c = canvas.Canvas(str(path), pagesize=(W, H))
-    c.setTitle(f"Eric call review {day}")
+    c.setTitle(f"{CALLER_FIRST} call review {day}")
     def header():
         y = H - M - 14
         c.setFillColor(NAVY); c.setFont("Helvetica-Bold", 15)
-        c.drawString(M, y, f"Eric call review - {label}")
+        c.drawString(M, y, f"{CALLER_FIRST} call review - {label}")
         c.setFont("Helvetica", 9); c.setFillColor(colors.grey)
         c.drawString(M, y - 13, "Tap a name to play the call.")
         return y - 30
@@ -243,7 +250,7 @@ def build_pdf(day: str, picks: list[dict], path: Path, title: str = "", height: 
     y = header()
     if not picks:
         c.setFillColor(colors.black); c.setFont("Helvetica", 12)
-        c.drawString(M, y, "No live calls from Eric this day.")
+        c.drawString(M, y, f"No live calls from {CALLER_FIRST} this day.")
     n = 0
     for page in (picks,):
         for p in page:
@@ -281,7 +288,7 @@ _VM_LEAD = re.compile(r"^\s*(no answers?\s*)?(-\s*)?(left (a )?vms?|vms?)?\s*[-,
 
 
 def summary(p: dict) -> str:
-    """What to expect: Eric's own board note, minus the voicemail preamble, plus the outcome."""
+    """What to expect: the caller's own board note, minus the voicemail preamble, plus the outcome."""
     note = re.sub(r"\s+", " ", p.get("note") or "").strip()
     note = _VM_LEAD.sub("", note) if re.match(r"\s*no answer", note, re.I) else note
     note = note[:1].upper() + note[1:].rstrip(" -")
@@ -292,8 +299,8 @@ def summary(p: dict) -> str:
     st = (p.get("status") or "").replace("_", " ").strip()
     outcome = f" Status: {st.title()}." if st and st.lower() != "prospecting" else ""
     if p["main"].get("callback"):
-        outcome = " They called Eric back." + outcome
-    return (note or "No note from Eric.") + outcome
+        outcome = f" They called {CALLER_FIRST} back." + outcome
+    return (note or f"No note from {CALLER_FIRST}.") + outcome
 
 
 # ---------------------------------------------------------------- Slack
@@ -339,6 +346,9 @@ def main() -> None:
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--force", action="store_true")
     a = ap.parse_args()
+    if not (CALLER_UUID and CALLER_NAME):
+        P.log("call review: no COLD_CALLER_UUID / COLD_CALLER_NAME in .env (role vacant); nothing posted")
+        return
     days = [a.date] if a.date else due_days(datetime.datetime.now(TZ))
     if not days:
         return
@@ -347,7 +357,7 @@ def main() -> None:
         if not a.force and not a.dry_run and STATE.exists() and STATE.read_text().strip() >= day:
             continue
         picks = pick_calls(day)
-        path = OUTDIR / f"Eric Call Review {day}.pdf"
+        path = OUTDIR / f"{CALLER_FIRST} Call Review {day}.pdf"
         build_pdf(day, picks, path)
         P.log(f"{day}: {len(picks)} call(s) -> {path}")
         for p in picks:

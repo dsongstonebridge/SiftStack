@@ -1188,8 +1188,8 @@ without posting: `python pull_kpis.py --from D --to D --slack print`,
 **smrtPhone session expires ~Oct 31, 2026:** run `kpi-engine\smrtphone_login.bat`, then paste
 `kpi-engine\reports\SMRTPHONE_STATE_paste_me.txt` into the `SMRTPHONE_STATE` GitHub secret.
 
-**Eric call-review PDF (Jeff, 2026-11-25).** `kpi-engine/call_review.py`, Windows task "Eric call
-review PDF": weekdays from 8 AM (repeats every 30 min to 7 PM, plus at logon; the PC must be awake),
+**Cold caller call-review PDF (Jeff, 2026-11-25; generic since 2026-12-08).** `kpi-engine/call_review.py`,
+Windows task "Cold caller call review PDF" (DISABLED while the role is vacant): weekdays from 8 AM (repeats every 30 min to 7 PM, plus at logon; the PC must be awake),
 it uploads ONE PDF to the KPI channel for the previous weekday (Monday covers Friday) and nothing
 else: no message text. Up to 10 of Eric's live calls, never voicemails: a record counts when his
 board post that day is a talk note (not `_is_vm_note`) or he set a lead / not-interested status.
@@ -1200,6 +1200,13 @@ max. The records search runs from the day to NOW, because `updated` holds a reco
 and a day-only window missed 30 of 101 records. Needs `SLACK_BOT_TOKEN` (kpi_bot, `files:write` +
 `chat:write`) and `SLACK_KPI_CHANNEL_ID` in `.env`; state `kpi-engine/reports/call_review_last.txt`.
 `--date YYYY-MM-DD --dry-run` builds the PDF without posting.
+Built for Eric Legaspi, who left 2026-12-08; "Eric"/"his" above means the cold caller. **Who is
+reviewed is a setting, not code:** `COLD_CALLER_UUID` (DataSift user uuid) and `COLD_CALLER_NAME`
+(full name exactly as DataSift shows it as an author; the PDF uses the first word) in the SiftStack
+`.env`. Unset = role vacant: logs that and posts nothing. **New hire:** set both, delete
+`kpi-engine/reports/call_review_last.txt` (else it catches up the last 3 weekdays, from before they
+started), then `Enable-ScheduledTask "Cold caller call review PDF"`. Check first with
+`--date <a day they called> --dry-run`.
 
 **Never commit:** `.env`, `kpi-bot/.env`, `kpi-bot/service_account.json`,
 `smrtphone_state.json`, `kpi-engine/manual_calls.csv`, `kpi-engine/reports/`.

@@ -602,6 +602,7 @@ check("new phone reuses the number already texting its record", plan[0][1] == "+
 
 # ---- one number per day for new records (Jeff, 2026-10-06)
 config.ONE_NUMBER_PER_DAY, config.NUMBER_HEALTH_CHECK = True, True
+_spread_was, config.SPREAD_NEW_STARTS = config.SPREAD_NEW_STARTS, False  # this block tests one-number-per-day
 importlib.reload(seed.sender_pool)  # the landline test above stubbed available()
 seed.sender_pool.pool = lambda owner="": ["+19180000001", "+19180000002", "+19180000003"]
 seed.sender_pool.within_quiet_hours = lambda phone, when=None: True
@@ -650,6 +651,7 @@ number_health.fetch = lambda: SNAP
 store.set_meta(number_health.CACHE_KEY, "")
 check("no healthy number -> nothing new starts", seed.sender_pool.daily_number(["+19180000003"]) == "")
 config.ONE_NUMBER_PER_DAY, config.NUMBER_HEALTH_CHECK = False, False
+config.SPREAD_NEW_STARTS = _spread_was
 seed.sender_pool.pool, seed.sender_pool.within_quiet_hours = _pool, _quiet
 
 # ---- relationship-tagged number greets the relative (Jeff, 2026-10-05, 8110 S Birch Ave)

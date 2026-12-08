@@ -1152,6 +1152,8 @@ def _record_replied(record_uuid: str) -> bool:
 
 def _resolve_sender(row: dict, record_uuid: str, fallback: str) -> str:
     """Whose name signs this touch: the person assigned to the record."""
+    if getattr(config, "FORCE_SENDER_NAME", ""):
+        return config.FORCE_SENDER_NAME
     assigned = (row.get("assigned") or "").strip()
     if assigned:
         known = config.senders()
@@ -1243,7 +1245,7 @@ def schedule(candidates: list[Candidate]) -> list[tuple[Candidate, str, str]]:
             from_number = existing
         elif rec_number in numbers:
             from_number = rec_number
-        elif cand.dp_new and config.DP_SPREAD_NUMBERS:
+        elif (cand.dp_new and config.DP_SPREAD_NUMBERS) or getattr(config, "SPREAD_NEW_STARTS", False):
             # Jeff, 2026-10-26: DP restarts are split across every healthy,
             # clean number, least loaded first. The record then stays on
             # whichever number it got (by_record / record_from_number).

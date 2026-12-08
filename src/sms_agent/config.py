@@ -268,6 +268,11 @@ TOUCH4_V2 = _env("SMS_AGENT_TOUCH4_V2", "0") in ("1", "true", "True")
 # number the owner already saw. Records already texted stay on their number.
 # That day's number gets DAILY_NUMBER_CAP instead of the per-number cap.
 ONE_NUMBER_PER_DAY = _env("SMS_AGENT_ONE_NUMBER_PER_DAY", "0") in ("1", "true", "True")
+# Jeff, 2026-12-03: "I need more texts to go out". Every NEW record (touch 1)
+# is split across all numbers that pass the health check and
+# NEW_START_MAX_FLAGS, least loaded first, instead of one number per day. Same
+# gates as DP_SPREAD_NUMBERS; takes precedence over ONE_NUMBER_PER_DAY.
+SPREAD_NEW_STARTS = _env("SMS_AGENT_SPREAD_NEW_STARTS", "0") in ("1", "true", "True")
 DAILY_NUMBER_CAP = int(_env("SMS_AGENT_DAILY_NUMBER_CAP", "50"))
 # Jeff, 2026-10-12: touch 1 (a NEW record) only starts on a number with at most
 # this many carrier flags. 0 = only a fully clean number; if none is clean,
@@ -417,6 +422,10 @@ SENSITIVE_SLACK_LEGAL_ONLY = _env("SMS_AGENT_SENSITIVE_SLACK_LEGAL_ONLY", "1") n
 # SENDER_NAME is only the fallback for an unassigned record. If both are empty
 # the agent is told it has no name rather than being left to invent one.
 SENDER_NAME = _env("SMS_AGENT_SENDER_NAME", "")
+# Jeff, 2026-12-03: every text is signed by this one name, whoever the record
+# is assigned to and whichever number sends it ("at least for now"). Empty =
+# normal assignee-based signing.
+FORCE_SENDER_NAME = _env("SMS_AGENT_FORCE_SENDER_NAME", "").strip()
 # uuid -> first name, for resolving `assigned_to`. Config file wins over the
 # API lookup because reisift publishes no documented user endpoint.
 SENDERS_FILE = Path(_env("SMS_AGENT_SENDERS_FILE", str(ROOT / "config" / "sms_senders.json")))

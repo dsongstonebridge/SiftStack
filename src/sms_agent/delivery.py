@@ -98,7 +98,20 @@ def wording_of(body: str) -> str:
     return f"other: \"...{key}...\""
 
 
+# Old DataTables log ids were ~142M on 2026-12-01; new-API segment ids start
+# above 340M. Anything below this was keyed by the retired log.
+OLD_LOG_ID_CEILING = 300_000_000
+
+
 def _fetch(pages: int) -> list[dict]:
+    """Recent SMS rows with delivery status (old row shape; see reconcile)."""
+    from . import reconcile
+
+    return reconcile.fetch_log(pages=pages)
+
+
+def _fetch_datatables(pages: int) -> list[dict]:
+    """The retired DataTables reader, kept for reference only."""
     from . import reconcile
 
     session = reconcile._session()
@@ -140,8 +153,22 @@ def record(rows: list[dict]) -> list[dict]:
             if status not in ("undelivered", "failed"):
                 continue
             body = html.unescape(r.get("content") or "")
+            raw_id = str(r.get("id") or "")
+            if not raw_id.isdigit():
+                # An API send with no message_id (new logs API, 2026-12): key
+                # it on the segment id (344M+, far above the old 142M ids).
+                raw_id = str(r.get("seg_id") or "")
+                # The old log already recorded some of these under an old id.
+                # Same phone + text + code stored under an OLD-space id means
+                # it is that same failure; do not store or post it again.
+                if c.execute(
+                    "SELECT 1 FROM delivery_failures WHERE phone=? AND body=? AND code=?"
+                    " AND log_id < ? LIMIT 1",
+                    (store.clean_phone(r.get("toNum")), body,
+                     str(r.get("delivery_code") or ""), OLD_LOG_ID_CEILING)).fetchone():
+                    continue
             item = {
-                "log_id": int(r.get("id") or 0),
+                "log_id": int(raw_id) if raw_id.isdigit() else 0,
                 "phone": store.clean_phone(r.get("toNum")),
                 "from_number": r.get("fromNum") or "",
                 "status": status,

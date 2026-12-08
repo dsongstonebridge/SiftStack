@@ -243,6 +243,8 @@ def _user_directory() -> dict:
 
 def sender_name_for(assigned_to: str) -> str:
     """The first name that signs this thread. Empty when we genuinely do not know."""
+    if getattr(config, "FORCE_SENDER_NAME", ""):
+        return config.FORCE_SENDER_NAME
     if not assigned_to:
         return config.SENDER_NAME
     name = _user_directory().get(assigned_to, "")

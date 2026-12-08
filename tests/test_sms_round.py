@@ -425,6 +425,7 @@ round2.build = lambda today=None, already=None, **kw: round2.RoundPlan(
 config.ROUND_ON, config.DRY_RUN, config.CAMPAIGN_ENABLED = True, False, True
 # The live .env's number-health switches need NumberVerifier; not tested here.
 config.ONE_NUMBER_PER_DAY = config.DP_SPREAD_NUMBERS = config.NUMBER_HEALTH_CHECK = False
+config.SPREAD_NEW_STARTS = False  # 2026-12-03 switch, also from the live .env
 store.set_meta(round2.STAGED_DAYS_KEY, "[]")
 
 

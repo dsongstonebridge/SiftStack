@@ -824,20 +824,23 @@ stages:
     mode: "plan"     # ships in plan; CLAUDE.md, Demo, plan, live, says how to turn a job on
     schedule: "08:00 Mon-Fri"
     summary: The morning readout of the three pipelines, what the autopilot did, what it cost, what waits on a person.
+    # Stonebridge (Jeff 2026-12-08): his preset titles. Ty's Ready to Text / Estate / Probate mail / Hot
+    # Auction / Agency presets have no match in this account and are left out.
     presets:
-      - FTM - 01 Skipped No Numbers
-      - FTM - 01 Ready to Text
-      - FTM - 02 Ready to Call
-      - FTM - 06 Call Attempt 4
-      - FTM - Weekly 01 Handwritten Letter
-      - Estate - 02 Ready to Call
-      - Probate - Mail 01 Letter
-      - Priority - 01 Ready to Text
-      - Priority - 02 Ready to Call
-      - Priority - Mail 01 Handwritten Letter
-      - FTM - Hot Auction (sale in 45 days)
-      - "03 Exhausted Call -> DP"
-      - Agency - 01 Queue
+      - FTM- 01 Skipped No Num
+      - FTM- 02 Ready to Call
+      - FTM- 06 Call Attempt 4
+      - FTM- 01 Handwritten
+      - P1- 01 Skipped No Num
+      - P1- 02 Ready to Call
+      - P1- 06 Call Attempt 4
+      - Hottest- 01 Handwritten
+      - P2- 02 Ready To Call
+      - 03 Exhausted Call
+      - 09 DP R2C
+      - Tier 2 SMS Prospecting
+    # The task presets (0. Overdue Tasks, 0. Call New Lead Tasks) filter on tasks assigned to "me", which is
+    # Russell's own login, not Diego, so they always read 0 here. Left out.
 
   # ------------------------------------------------------------------ Phase 5: data, lists and hygiene
   # Both stages read and report. Neither changes a record, a list, a preset or a feeder.

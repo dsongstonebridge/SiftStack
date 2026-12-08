@@ -576,6 +576,9 @@ def _run(check, tmp, store, policy, registry) -> None:
                         "schedule": "every 5 min 09:00-18:00 Mon-Fri", "owner_label": "Owner"},
             "l_speed_lm": {"kind": "leadclock", "job": "speed", "owner": "sales", "mode": "live",
                            "schedule": "every 5 min 09:00-18:00 Mon-Fri", "lead_manager": "Morgan"},
+            "l_speed_handoff": {"kind": "leadclock", "job": "speed", "owner": "sales", "mode": "live",
+                                "schedule": "every 5 min 09:00-18:00 Mon-Fri", "start_on": "handoff",
+                                "lead_manager_id": "u-lm", "also_stops": ["u-jeff"], "people": {"u-lm": "Lena"}},
             "l_drips": {"kind": "drips", "owner": "ops", "mode": "live", "schedule": "every 60 min",
                         "gate_allow": ["lead", "not_interested"]},
             "l_drips_hot": {"kind": "drips", "owner": "ops", "mode": "live", "schedule": "every 60 min", "gate_allow": ["lead"],
@@ -1070,6 +1073,72 @@ def _run(check, tmp, store, policy, registry) -> None:
     qlm = go("l_speed_lm", clm, when=born + timedelta(minutes=6))
     check(any(p.startswith("Morgan: 39 Named St") for p in qlm.problems),
           "with the lead manager named on the stage (decision D13), the five-minute line goes to that name")
+
+    # Stonebridge (Jeff 2026-12-08): the clock starts at the hand-off to the lead manager in a lead status
+    def assigned_ev(i, rec, when, old, new):
+        return {"id": "as-%s" % i, "event_type": "property.assigned", "resource": rec, "resource_type": "property",
+                "source": "app", "author": "person@example.com", "timestamp": _ts(when),
+                "payload": {"property": {"assigned_to_uuid": [old, new]}}}
+
+    def dial(i, owner, when, uid, name):
+        e = call_ev(i, owner, when)
+        e["payload"]["call"]["user"] = {"first_name": name, "uuid": uid}
+        return e
+
+    wipe()
+    ch = LeadCRM([lead("h1", "41 Hand St", "new_lead"), lead("h2", "42 Cold St", "Cold Lead"),
+                  lead("h3", "43 Later St", "Warm Lead"), lead("h4", "44 Other St", "new_lead")])
+    ch.log_rows = [
+        dial("h1a", "o-h1", born - timedelta(minutes=3), "u-cold", "Casey"),      # the cold caller's own call
+        status_ev("h1", "h1", born - timedelta(minutes=1), "prospecting", "new_lead"),
+        assigned_ev("h1", "h1", born, "u-cold", "u-lm"),
+        dial("h1b", "o-h1", born + timedelta(minutes=2), "u-cold", "Casey"),      # cold caller again: no stop
+        status_ev("h2", "h2", born - timedelta(minutes=1), "prospecting", "Cold Lead"),
+        assigned_ev("h2", "h2", born, "u-cold", "u-lm"),
+        assigned_ev("h3", "h3", born, "u-cold", "u-lm"),                           # handed first, status after
+        status_ev("h3", "h3", born + timedelta(minutes=4), "prospecting", "Warm Lead"),
+        status_ev("h4", "h4", born - timedelta(minutes=1), "prospecting", "new_lead"),
+        assigned_ev("h4", "h4", born, "u-cold", "u-other"),                        # not the lead manager
+    ]
+    prime(ch, born + timedelta(minutes=5))
+    h6 = go("l_speed_handoff", ch, when=born + timedelta(minutes=6))
+    check(any(p.startswith("Lena: 41 Hand St, Knoxville was handed to you as a lead 6 min") for p in h6.problems),
+          "handoff clock: at 5 minutes the lead manager is told, and the cold caller's own calls do not stop it")
+    check(not any("42 Cold St" in p for p in h6.problems) and h6.tally.get("handed to the lead manager in another status (no clock)") == 1,
+          "a Cold Lead handed to the lead manager starts no clock")
+    check(not any("44 Other St" in p for p in h6.problems), "a lead handed to someone else is not the lead manager's clock")
+    check(not any("43 Later St" in p for p in h6.problems), "a hand-off before the status is timed from the status")
+    h10 = go("l_speed_handoff", ch, when=born + timedelta(minutes=10))
+    check(any(p.startswith("Lena: 43 Later St") for p in h10.problems) and not any("41 Hand St" in p for p in h10.problems),
+          "the later status pings at its own 5 minutes, and the first lead is told once")
+    h16 = go("l_speed_handoff", ch, when=born + timedelta(minutes=16))
+    check(any(p.startswith("Lena: 41 Hand St, Knoxville was handed to you 16 min ago") for p in h16.problems),
+          "at 15 minutes the second ping goes to the lead manager too, not the owner")
+    ch.log_rows.append(dial("h1c", "o-h1", born + timedelta(minutes=18), "u-jeff", "Jeff"))
+    ch.log_rows.append(dial("h3c", "o-h3", born + timedelta(minutes=19), "u-lm", "Lena"))
+    h20 = go("l_speed_handoff", ch, when=born + timedelta(minutes=20))
+    check(not h20.problems and h20.tally.get("speed to lead, median minutes") in (15, 18) and "has been called" in h20.head,
+          "a call by the owner or the lead manager stops the clock and the wait is measured")
+    check(not ch.wrote() and not ch.writes, "the handoff clock writes nothing to the account")
+    wipe()
+    cj = LeadCRM([lead("h5", "45 Own St", "new_lead"), lead("h6", "46 Blank St", "Warm Lead")])
+    cj.log_rows = [
+        status_ev("h5a", "h5", born - timedelta(days=2), None, "prospecting"),
+        assigned_ev("h5", "h5", born, "u-cold", "u-lm"),                           # handed in prospecting
+        dial("h5b", "o-h5", born + timedelta(minutes=3), "u-lm", "Lena"),          # the lead manager calls
+        status_ev("h5c", "h5", born + timedelta(minutes=9), "prospecting", "new_lead"),   # and makes it a lead
+        status_ev("h6a", "h6", born - timedelta(minutes=1), "prospecting", "new_lead"),
+        assigned_ev("h6", "h6", born, "u-cold", "u-lm"),
+        status_ev("h6b", "h6", born + timedelta(minutes=1), "new_lead", ""),        # DataSift's clear ...
+        status_ev("h6c", "h6", born + timedelta(minutes=1), "", "Warm Lead"),       # ... then set
+    ]
+    prime(cj, born + timedelta(minutes=5))
+    j6 = go("l_speed_handoff", cj, when=born + timedelta(minutes=12))
+    check(not any("45 Own St" in p for p in j6.problems)
+          and j6.tally.get("made a lead on the lead manager's own call (no wait)") == 1,
+          "a lead the lead manager made on his own call after the hand-off has no wait and no ping")
+    check(any(p.startswith("Lena: 46 Blank St, Knoxville was handed to you as a lead 12 min") for p in j6.problems),
+          "a status written as clear-then-set does not restart the clock")
     wipe()
     prime(cq, _et(11, 12, 7, 0), old_call_days=0)
     for u in ("s1", "s2"):

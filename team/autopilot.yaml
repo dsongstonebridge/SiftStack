@@ -937,10 +937,17 @@ stages:
     # belongs to the texting stage.
     assignee_minutes: 5
     owner_minutes: 15
-    lead_manager: "Diego"       # Stonebridge (Ty ships Emerson): the 5-minute line goes to the lead manager
-    owner_label: Jeff           # how the 15-minute line addresses the owner (a name, or a Slack mention)
-    people: {}                  # user id to first name, for an assignee the call log has never named
-    window_hours: 24
+    # Stonebridge (Jeff 2026-12-08): the clock starts when the cold caller hands the record to the
+    # lead manager in a lead status, and stops at the lead manager's (or Jeff's) first outbound call.
+    # Both pings go to the lead manager. A new lead manager = change lead_manager_id (and people) only.
+    start_on: handoff
+    lead_manager_id: "49dc300f-a1e1-422d-a7f6-c78991a40905"   # Diego
+    lead_statuses: ["New Lead", "Warm Lead", "Hot Lead"]
+    also_stops: ["a8b50d91-e051-40fa-975d-b92c8e6b0aa4"]      # Jeff: his call counts too
+    lead_manager: "Diego"       # fallback name if the call log has never named the lead manager
+    owner_label: Jeff           # Ty's path only (start_on unset)
+    people: {"49dc300f-a1e1-422d-a7f6-c78991a40905": "Diego"}
+    window_hours: 96            # Stonebridge: a Friday-evening hand-off is still on the clock Monday (Ty ships 24)
     max_reads: 20
 
   lead_clock:

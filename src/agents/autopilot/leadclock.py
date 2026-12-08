@@ -781,9 +781,122 @@ def run_speed(ctx: Ctx) -> None:
             ctx.crm.priority = was
 
 
+def _norm_status(s) -> str:
+    return " ".join(str(s or "").replace("_", " ").lower().split())
+
+
+def _speed_handoff(ctx: Ctx, st) -> None:
+    """Stonebridge (Jeff 2026-12-08), `start_on: handoff`. The cold caller makes the lead on his own
+    call, then hands the record to the lead manager; speed to lead is how fast the LEAD MANAGER calls
+    back. So the clock starts when the record is assigned to the lead manager while it holds a lead
+    status (New, Warm or Hot Lead; a hand-off before the status counts from the status), and only an
+    outbound call by the lead manager or a named stopper (the owner) stops it. Both pings, at 5 and at
+    15 minutes, go to the lead manager. A hand-off of a Cold Lead or any other status starts nothing."""
+    window = timedelta(hours=float(st.get("window_hours", 24)))
+    a_min, o_min = float(st.get("assignee_minutes", 5)), float(st.get("owner_minutes", 15))
+    lm_id = str(st.get("lead_manager_id") or "")
+    if not lm_id:
+        ctx.out.problem("speed_to_lead: start_on handoff needs lead_manager_id (the lead manager's user id).")
+        return
+    leads = {_norm_status(s) for s in (st.get("lead_statuses") or ["New Lead", "Warm Lead", "Hot Lead"])}
+    stoppers = {lm_id} | {str(x) for x in (st.get("also_stops") or [])}
+    names = routes.names_from_log(ctx.now - timedelta(days=60))
+    who = routes.person_name(st, lm_id, names) or str(st.get("lead_manager") or "") or "Lead manager"
+    handed: dict[str, datetime] = {}
+    for e in activity.events("property.assigned", since=ctx.now - window):
+        if e["resource"] and str(e["data"].get("to") or "") == lm_id:
+            handed.setdefault(e["resource"], e["when"])          # the FIRST hand-off in the window
+    reads = {"n": 0, "max": int(st.get("max_reads", 20))}
+    open_now = ctx.policy.in_business_hours(ctx.now)
+    waits, waiting, pings, found = [], 0, 0, 0
+    for u, at in handed.items():
+        # DataSift writes one status change as a clear ("x -> blank") then a set ("blank -> y"); the blank
+        # is not a status, so the sequence is read with the blanks taken out.
+        real, prev = [], ""
+        for x in activity.events("property.status.updated", resource=u):
+            to = _norm_status(x["data"].get("to"))
+            if not to:
+                continue
+            real.append((x["when"], prev, to))
+            prev = to
+        if real:
+            now_status = real[-1][2]
+        else:
+            if reads["n"] >= reads["max"]:
+                ctx.out.tally["hand-offs not read this run (read cap)"] += 1
+                continue
+            reads["n"] += 1
+            now_status = _norm_status(lanes.status_of(ctx.crm.record(u)))
+        if now_status not in leads:
+            ctx.out.tally["handed to the lead manager in another status (no clock)"] += 1
+            continue
+        entered = None                       # when the record last came INTO a lead status
+        for when, frm, to in real:
+            if to in leads and frm not in leads:
+                entered = when
+        start = max(at, entered) if entered else at
+        info = _lead_info(ctx, u, reads)
+        if info is None:
+            ctx.out.tally["hand-offs not read this run (read cap)"] += 1
+            continue
+        if not info.get("owner"):
+            continue
+        found += 1
+        calls = [d for d in activity.events(activity.CALLS, resource=info["owner"], since=at - timedelta(minutes=2))
+                 if d["data"].get("direction") == "outbound" and str(d["data"].get("caller_uuid") or "") in stoppers]
+        if calls and calls[0]["when"] <= start + timedelta(minutes=2):
+            # the lead manager called after the hand-off and made it a lead on that call: no wait
+            ctx.out.tally["made a lead on the lead manager's own call (no wait)"] += 1
+            continue
+        if calls:
+            waits.append(max(0.0, (calls[0]["when"] - business_open(start, ctx.policy)).total_seconds() / 60.0))
+            continue
+        last = activity.events("property.assigned", resource=u)
+        if last and str(last[-1]["data"].get("to") or "") != lm_id:
+            ctx.out.tally["handed to the lead manager, then reassigned (left alone)"] += 1
+            found -= 1
+            continue
+        waiting += 1
+        if not open_now:
+            continue
+        waited = (ctx.now - business_open(start, ctx.policy)).total_seconds() / 60.0
+        said = ledger.fact(u, "speed_pings") or {}
+        if said.get("for") != start.isoformat(timespec="seconds"):
+            said = {"for": start.isoformat(timespec="seconds")}
+        if waited >= o_min and not said.get("owner"):
+            ctx.out.problem("%s: %s was handed to you %s ago and still has no call. Call now." % (
+                who, info["street"], routes.span(waited * 60)))
+            said["owner"] = ctx.now.isoformat(timespec="seconds")
+            said.setdefault("assignee", said["owner"])
+            pings += 1
+        elif a_min <= waited < o_min and not said.get("assignee"):
+            ctx.out.problem("%s: %s was handed to you as a lead %s ago and has not been called. Call now." % (
+                who, info["street"], routes.span(waited * 60)))
+            said["assignee"] = ctx.now.isoformat(timespec="seconds")
+            pings += 1
+        ledger.set_fact(u, "speed_pings", said)
+    ctx.out.found = found
+    ctx.out.acted = pings
+    if waits:
+        waits.sort()
+        ctx.out.tally["speed to lead, median minutes"] = round(waits[len(waits) // 2])
+        ctx.out.line("Called: %d hand-off(s), median %s to %s's first call, slowest %s" % (
+            len(waits), routes.span(waits[len(waits) // 2] * 60), who, routes.span(waits[-1] * 60)))
+    hrs = int(window.total_seconds() // 3600)
+    if waiting:
+        ctx.out.head = "%d lead(s) handed to %s are waiting on a first call." % (waiting, who)
+    elif found:
+        ctx.out.head = "Every lead handed to %s in the last %d hours has been called." % (who, hrs)
+    else:
+        ctx.out.head = "No lead handed to %s in the last %d hours." % (who, hrs)
+
+
 def _speed(ctx: Ctx, st) -> None:
     if not sync_logs(ctx, ("state", "calls")):
         ctx.out.head = "The log is behind, so the speed-to-lead clock was not read this run."
+        return
+    if str(st.get("start_on") or "") == "handoff":
+        _speed_handoff(ctx, st)
         return
     window = timedelta(hours=float(st.get("window_hours", 24)))
     a_min, o_min = float(st.get("assignee_minutes", 5)), float(st.get("owner_minutes", 15))

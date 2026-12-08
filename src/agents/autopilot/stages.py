@@ -2213,9 +2213,15 @@ def run_digest(ctx: Ctx) -> None:
         if by.get(k):
             parts.append("%d %s" % (by[k], label))
     ctx.out.head = "Last 24h: %s, $%.2f." % (", ".join(parts) or "nothing moved", spent)
+    empty = []
     for title, n in counts.items():
         delta = n - prev[title] if title in prev else None
+        if n == 0 and st.get("collapse_zero") and delta in (None, 0):
+            empty.append(title)     # Stonebridge: empty rungs share one line
+            continue
         ctx.out.line("%s: %d%s" % (title, n, "" if delta in (None, 0) else " (%+d)" % delta))
+    if empty:
+        ctx.out.line("Empty: %s" % ", ".join(empty))
     if staged:
         from .. import release as release_mod
         ctx.out.line("Waiting on a person: %s" % ", ".join("batch %d (%d %s, $%.2f)" % (
@@ -2257,6 +2263,9 @@ def digest_extras(ctx: Ctx, counts: dict) -> None:
 
     from . import alarms, heirlane, leadclock, limits, obituary, pacing, researchqueue, scrub
     add("speed", lambda: leadclock.speed_lines(ctx.now, ctx.policy.tz), limit=2)
+    # Stonebridge: overdue tasks per person, read off the task list (digesttasks.py); off unless task_lines is set
+    from . import digesttasks
+    add("tasks", lambda: digesttasks.lines(ctx), limit=4)
     # A line, not a problem: the limits stage posts its own findings to the issues channel, and as a
     # problem each one was posted a second time from here (2026-11-18: three times a day in all).
     add("limits", lambda: limits.recent_lines(ctx.now, ctx.policy.tz), limit=3)

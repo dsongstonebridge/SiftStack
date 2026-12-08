@@ -824,23 +824,48 @@ stages:
     mode: "plan"     # ships in plan; CLAUDE.md, Demo, plan, live, says how to turn a job on
     schedule: "08:00 Mon-Fri"
     summary: The morning readout of the three pipelines, what the autopilot did, what it cost, what waits on a person.
-    # Stonebridge (Jeff 2026-12-08): his preset titles. Ty's Ready to Text / Estate / Probate mail / Hot
-    # Auction / Agency presets have no match in this account and are left out.
+    # Stonebridge (Jeff 2026-12-08): every call rung, the deep prospecting rungs and Tier 2, by his titles. Mail is
+    # left out (not being run). Empty rungs share one line (collapse_zero). The task presets filter on "me"
+    # (Russell's own login) and the search ignores per-person task filters, so overdue tasks are counted per
+    # person off the task list instead (task_lines, digesttasks.py).
+    collapse_zero: true
+    task_lines:
+      - {label: "Overdue tasks"}
+      - {label: "Call New Lead overdue", title: "Call New Lead"}
     presets:
-      - FTM- 01 Skipped No Num
-      - FTM- 02 Ready to Call
-      - FTM- 06 Call Attempt 4
-      - FTM- 01 Handwritten
-      - P1- 01 Skipped No Num
-      - P1- 02 Ready to Call
-      - P1- 06 Call Attempt 4
-      - Hottest- 01 Handwritten
-      - P2- 02 Ready To Call
-      - 03 Exhausted Call
-      - 09 DP R2C
-      - Tier 2 SMS Prospecting
-    # The task presets (0. Overdue Tasks, 0. Call New Lead Tasks) filter on tasks assigned to "me", which is
-    # Russell's own login, not Diego, so they always read 0 here. Left out.
+      - "P1- 00 Needs Skipped"
+      - "P1- 01 Skipped No Num"
+      - "P1- 02 Ready to Call"
+      - "P1- 03 Call Attempt 1"
+      - "P1- 04 Call Attempt 2"
+      - "P1- 05 Call Attempt 3"
+      - "P1- 06 Call Attempt 4"
+      - "P2- 00 Needs Skipped"
+      - "P2- 01 Skipped No Num"
+      - "P2- 02 Ready To Call"
+      - "P2- 03 Call Attempt 1"
+      - "P2- 04 Call Attempt 2"
+      - "P2- 05 Call Attempt 3"
+      - "P2- 06 Call Attempt 4"
+      - "FTM- 00 Needs Skipped"
+      - "FTM- 01 Skipped No Num"
+      - "FTM- 02 Ready to Call"
+      - "FTM- 03 Call Attempt 1"
+      - "FTM- 04 Call Attempt 2"
+      - "FTM- 05 Call Attempt 3"
+      - "FTM- 06 Call Attempt 4"
+      - "01 Bad Phones"
+      - "01.5 No Numbers"
+      - "03 Exhausted Call"
+      - "07 Prep for DP"
+      - "08 Send to DP"
+      - "09 DP R2C"
+      - "10 DP Call Attempt 1"
+      - "11 DP Call Attempt 2"
+      - "12 DP Call Attempt 3"
+      - "13 DP Call Attempt 4"
+      - "Tier 2 SMS Prospecting"
+      - "5+ calls, no new status"
 
   # ------------------------------------------------------------------ Phase 5: data, lists and hygiene
   # Both stages read and report. Neither changes a record, a list, a preset or a feeder.

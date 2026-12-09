@@ -958,7 +958,7 @@ stages:
     kind: leadclock
     job: speed
     owner: sales
-    mode: "plan"     # ships in plan; CLAUDE.md, Demo, plan, live, says how to turn a job on
+    mode: "live"     # Stonebridge (Jeff 2026-12-09): live on an AGENTS_MODE=free box; it writes nothing, every ping posts
     schedule: "every 5 min 09:00-18:00 Mon-Fri"
     summary: Each new lead timed from the status change to the first outbound call; the assignee is told at 5 minutes and the owner at 15.
     # Plan 2.2, the clock half. It reads the shared log copy and writes nothing to DataSift, so

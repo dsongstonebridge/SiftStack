@@ -314,20 +314,80 @@ def title_holder(owner_posts: list[dict]) -> str:
     return ""
 
 
-def _number_text(n: dict, by_number: dict) -> str:
+def _number_text(n: dict, by_number: dict, starred: set[str] | None = None) -> str:
     tier = _tier(n, by_number)
-    return f"{fmt(n['number'])} ({tier})" if tier else fmt(n["number"])
+    num = fmt(n["number"])
+    if starred and n["number"] in starred:
+        num = f"{STAR} {num} {STAR}"
+    return f"{num} ({tier})" if tier else num
 
 
 def _number_rank(n: dict, by_number: dict) -> int:
     return TIER_ORDER.get(_tier(n, by_number), len(TIER_ORDER))
 
 
-def _person_line(p: dict, by_number: dict) -> str:
+def _person_line(p: dict, by_number: dict, starred: set[str] | None = None) -> str:
     who = ", ".join(x for x in (p["name"], p["relationship"], p["extra"]) if x)
     numbers = sorted(p["numbers"], key=lambda n: _number_rank(n, by_number))
-    text = "; ".join(_number_text(n, by_number) for n in numbers) or "no numbers"
+    text = "; ".join(_number_text(n, by_number, starred) for n in numbers) or "no numbers"
     return f"{who}: {text}"
+
+
+#: Marks a number that is on the record (Jeff, 2026-12-09). The board is plain
+#: text: markdown and HTML bold were tested live and print as typed.
+STAR = "★"
+
+
+def starred_numbers(rows: list[dict], on_record: set[str] | None = None) -> set[str]:
+    """Numbers ON the record and tagged Dial First or Dial Second: the ones the
+    post stars, and whose people it writes in capitals (Jeff, 2026-12-09)."""
+    return {r["number"] for r in rows if tier_of(r["tags"]) in KEEP
+            and (on_record is None or r["number"] in on_record)}
+
+
+def _caps_name(lines: list[str], name: str) -> list[str]:
+    """`name` in capitals wherever it appears, as a whole name. "John Smith" is left
+    alone when a capitalized word or a suffix follows ("John Smith Brown",
+    "John Smith Jr"): that is a different person."""
+    rx = re.compile(r"(?<![\w'])" + re.escape(name) + r"(?![\w'])", re.I)
+    other_name = re.compile(r"[A-Z][a-z']+")
+    suffix = re.compile(r",? (?:Jr|Sr|II|III|IV)\b")
+
+    def sub(m: re.Match) -> str:
+        after = m.string[m.end():]
+        nxt = after[1:].split(" ")[0] if after.startswith(" ") else ""
+        if other_name.fullmatch(nxt.rstrip(".,;:")) or suffix.match(after):
+            return m.group(0)
+        return name.upper()
+
+    return [rx.sub(sub, line) for line in lines]
+
+
+def _plain_case(name: str) -> str:
+    """'LORA GIBBS' -> 'Lora Gibbs'. SmartSkip sends relatives in capitals."""
+    return " ".join(w[:1].upper() + w[1:].lower() for w in name.split(" "))
+
+
+def mark_on_record(lines: list[str], people: list[dict], starred: set[str]) -> list[str]:
+    """Every mention of a starred number's owner in capitals, and a "...1234"
+    shared-number reference to a starred number starred too. Capitals have to
+    mean "on the record", so everyone else SmartSkip sent in capitals is written
+    in normal case first, even on a post with nothing starred."""
+    on = [p["name"] for p in people
+          if p.get("name") and any(n["number"] in starred for n in p["numbers"])]
+    on_keys = {n.upper() for n in on}
+    for p in people:
+        name = p.get("name") or ""
+        # Whole names only: a lone "BEAR" would also hit "OWNER OF RECORD: BEAR, BRUCE".
+        if " " in name and name.isupper() and name.upper() not in on_keys:
+            rx = re.compile(r"(?<![\w'])" + re.escape(name) + r"(?![\w'])")
+            lines = [rx.sub(_plain_case(name), line) for line in lines]
+    for name in on:
+        lines = _caps_name(lines, name)
+    for n in starred:
+        rx = re.compile(r"(?<!\d)\.\.\." + re.escape(n[-4:]) + r"(?!\d)")
+        lines = [rx.sub(f"{STAR} ...{n[-4:]} {STAR}", line) for line in lines]
+    return lines
 
 
 def apply_labels(old: dict, labels: dict) -> list[str]:
@@ -359,13 +419,16 @@ def build_post(old: dict, rows: list[dict], plan: dict, *, owner_of_record: str,
     else:
         lines.append("Dial First and Dial Second numbers are on the record. Every other number "
                      "is only here. No tier shown = not scored.")
+    starred = starred_numbers(rows, on_record)
+    if starred:
+        lines.append(f"{STAR} number {STAR} and a name in capitals = on the record.")
     lines.append("Family labels are SmartSkip's guess unless they name the filing, obit or county.")
     first = [p for p in old["people"] if p["section"] == "CALL FIRST"]
     family = [p for p in old["people"] if p["section"] == "FAMILY"]
     if first:
-        lines += ["", "CALL FIRST"] + [_person_line(p, by_number) for p in first]
+        lines += ["", "CALL FIRST"] + [_person_line(p, by_number, starred) for p in first]
     if family:
-        lines += ["", "FAMILY"] + [_person_line(p, by_number) for p in family]
+        lines += ["", "FAMILY"] + [_person_line(p, by_number, starred) for p in family]
 
     if named:
         lines += ["", "NAMED IN THE FILING OR OBIT, NO NUMBERS FROM SMARTSKIP"] + list(named)
@@ -379,7 +442,7 @@ def build_post(old: dict, rows: list[dict], plan: dict, *, owner_of_record: str,
             source = ", ".join(t for t in r["tags"] if t in SOURCES)
             who = ", ".join(labels + ([f"from {source}"] if source else []))
             lines.append(f"{fmt(r['number'])} ({tier_of(r['tags'])})" + (f": {who}" if who else ""))
-    return "\n".join(lines)
+    return "\n".join(mark_on_record(lines, old["people"], starred))
 
 
 def missing_from_post(post: str, numbers: list[str]) -> list[str]:

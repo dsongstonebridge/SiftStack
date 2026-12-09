@@ -225,12 +225,16 @@ check("write: post on the PROPERTY board, owner of record first",
 check("write: research status is on the post", "STATUS: Robert Testman: DEAD, died 08/02/2026 (filing)" in post_lines)
 check("write: post names everyone with a number, scored or not",
       all(dp._fmt(n) in fake.board[0] for n in ALL) and "Kyle Testman" in fake.board[0])
+# Susan's Dial First number is on the record: her name in capitals, the number
+# between stars (Jeff, 2026-12-09).
 check("write: research label replaces SmartSkip's",
-      any(l.startswith("Susan Testman, Daughter, PR (filing): ") for l in post_lines))
+      any(l.startswith("SUSAN TESTMAN, Daughter, PR (filing): ") for l in post_lines))
 check("write: each person named once",
-      sum(l.startswith("Susan Testman,") for l in post_lines) == 1)
+      sum(l.startswith("SUSAN TESTMAN,") for l in post_lines) == 1)
 check("write: post shows each scored number's dial tier",
-      f"{dp._fmt(DAUGHTER)} (Dial First)" in fake.board[0])
+      f"{split.STAR} {dp._fmt(DAUGHTER)} {split.STAR} (Dial First)" in fake.board[0])
+check("write: a board-only number gets no star",
+      not any(dp._fmt(NEPHEW) in l and split.STAR in l for l in post_lines))
 check("write: post leaves an unscored number with no tier",
       any(dp._fmt(NEPHEW) in l and "(" not in l.split(": ", 1)[1] for l in post_lines))
 check("write: post shows a litigator number as DO NOT CALL",

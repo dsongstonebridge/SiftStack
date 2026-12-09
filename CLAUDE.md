@@ -824,6 +824,15 @@ usually settle who holds title and who is alive, so do not ask Jeff what they al
 - **Post and PDF share one layout:** owner of record, alive or dead, who to call, then one
   line per person with numbers separated by semicolons. Earlier scores are kept in
   `state.json` (`tiers`), so re-running finish never pays Trestle twice.
+- **On-record marks, board post only (Jeff, 2026-12-09, eb6ce1f):** a number that is ON the
+  record AND tagged Dial First/Second is written `★ 918-555-0100 ★` every time it appears
+  (also a `...0100` shared-number reference), and its person's name is in CAPITALS everywhere
+  in the post. SmartSkip sends relatives in capitals, so `mark_on_record()` writes every other
+  name in normal case, even on a post with nothing starred: capitals mean only "on the record".
+  A key line explains the marks. The board is PLAIN TEXT: markdown `**` and HTML `<b>` /
+  `<strong>` were tested live (Sold record 14795 S Hickory Pl) and print as typed. The PDF
+  is unchanged. Capitals are safe for texting: `death_check` matches names case-insensitively,
+  and the greeting lookup ignores all-caps names.
 - **Wording trap:** `sms_agent/death_check.py` bans every first name on a line containing
   "obituary", "funeral" or "decedent". Write "obit" on any line naming a living person,
   and keep the living out of a sentence that says someone died.

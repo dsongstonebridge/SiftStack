@@ -778,6 +778,25 @@ def _run(check, tmp, store, activity, attempts, audit, budget, gate, lanecheck, 
           "of three owners dialed today one got a full attempt, one is a number short and one should not have been dialed")
     check(any("151 Try St" in ln and "0102" in ln and "8655550102" not in ln for ln in sf.lines) and not crm_f.writes,
           "the list shows the last four digits of the untried number, and writes nothing")
+    # Stonebridge (Jeff 2026-12-09): only Dial First / Dial Second count, and a Correct + primary record is settled.
+    activity.reset()
+    pol_fs = policy.parse({**copy.deepcopy(PLAYBOOK), "stages": {**copy.deepcopy(PLAYBOOK["stages"]), "k_full": {
+        "kind": "fullattempt", "owner": "sales", "mode": "plan", "schedule": "16:30 Mon-Fri",
+        "tiers_only": True, "skip_correct_primary": True}}}, EMPLOYEES)
+    fs_low = _rec("fs1", "171 Tier St", phones=[dict(MOBILE1), dict(MOBILE2), dict(DROP, status="CORRECT")])
+    fs_prim = _rec("fs2", "172 Prime St", phones=[dict(MOBILE1, status="CORRECT"), dict(MOBILE2)])
+    fs_prim["owner"]["primary_phone"] = "8655550101"
+    fs_notprim = _rec("fs3", "173 Corr St", phones=[dict(MOBILE1, status="CORRECT"), dict(MOBILE2)])
+    crm_fs = FakeCRM([fs_low, fs_prim, fs_notprim])
+    crm_fs.log_rows = [dial("g1", "o-fs1", noon), dial("g2", "o-fs2", noon), dial("g3", "o-fs3", noon)]
+    sfs = sweep.run("k_full", crm=crm_fs, now=T0, pol=pol_fs)
+    low_line = next((ln for ln in sfs.lines if "171 Tier St" in ln), "")
+    check("0102" in low_line and "0109" not in low_line and "1 number(s)" in low_line,
+          "a Correct number on a Drop tier is not listed as untried; only the Dial Second number is")
+    check(not any("172 Prime St" in ln for ln in sfs.lines) and sfs.tally.get("skipped: a Correct number is the primary") == 1,
+          "a record whose Correct number is the primary is skipped")
+    check(any("173 Corr St" in ln and "0102" in ln for ln in sfs.lines),
+          "a Correct number that is not the primary does not settle the record")
 
     # ------------------------------------------------------------------ tier calibration
     print("  tier calibration")

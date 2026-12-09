@@ -416,7 +416,7 @@ stages:
   full_attempt:
     kind: fullattempt
     owner: sales
-    mode: "plan"     # ships in plan; CLAUDE.md, Demo, plan, live, says how to turn a job on
+    mode: "live"     # Stonebridge (Jeff 2026-12-09): live on an AGENTS_MODE=free box; it writes nothing, it posts the list
     schedule: "16:30 Mon-Fri"
     summary: The owners dialed today who still have a top-tier number nobody tried, listed while there is time to finish them.
     short_by: 2
@@ -426,6 +426,8 @@ stages:
     sender: Emerson
     text_by: "17:30"
     reached_seconds: 60
+    tiers_only: true              # Stonebridge (Jeff 2026-12-09): only Dial First / Dial Second numbers count
+    skip_correct_primary: true    # Stonebridge (Jeff 2026-12-09): a record with a Correct + primary number is settled
 
   lead_check:
     kind: leadcheck

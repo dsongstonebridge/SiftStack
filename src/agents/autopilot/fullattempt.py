@@ -65,7 +65,7 @@ def run_fullattempt(ctx: Ctx) -> None:
         return
     hold_calls = scrub.settings(ctx.policy).holds_calls
     short_max = int(st.get("short_by", 2))
-    full = short = more = held = on_registry = 0
+    full = short = more = held = on_registry = settled = 0
     worked = []
     for i, (owner, numbers) in enumerate(dialed.items()):
         if i >= int(st.get("max_owners", 150)):
@@ -82,6 +82,11 @@ def run_fullattempt(ctx: Ctx) -> None:
             held += 1
             continue
         rec = ctx.crm.record(row["uuid"])
+        # Stonebridge (Jeff 2026-12-09): a record whose owner has a number marked CORRECT that is also
+        # the primary is settled on that number; its other numbers are not "untried".
+        if st.get("skip_correct_primary", False) and _correct_primary(ctx.crm, owner, rec):
+            settled += 1
+            continue
         worked.append((owner, row, rec))
         # The gate drops the number its row flags from calls whatever the playbook says. While calls
         # to registry numbers are held that is the rule; once the playbook allows them the row is
@@ -92,6 +97,10 @@ def run_fullattempt(ctx: Ctx) -> None:
             ctx.out.tally["numbers left off the list: on the do-not-call registry"] += len(off)
         if hold_calls and scrub.flagged_among(numbers):
             on_registry += 1
+        if st.get("tiers_only", False):
+            # Stonebridge (Jeff 2026-12-09): only a Trestle Dial First / Dial Second number counts,
+            # not a number marked Correct on a lower tier.
+            usable = [n for n in usable if n["tier"] in cfg.callable_tiers]
         left = [n for n in usable if n["number"] not in numbers]
         if not usable or not left:
             full += 1
@@ -104,6 +113,8 @@ def run_fullattempt(ctx: Ctx) -> None:
     ctx.out.acted = short
     ctx.out.tally.update({"got a full attempt": full, "one or two numbers short": short,
                           "three or more numbers short": more, "dialed although the record is held": held})
+    if settled:
+        ctx.out.tally["skipped: a Correct number is the primary"] = settled
     if on_registry:
         ctx.out.tally["dialed on a number the do-not-call registry flags"] = on_registry
         ctx.out.problem("%d owner(s) were dialed today on a number the do-not-call registry flags; those numbers are held "
@@ -112,6 +123,22 @@ def run_fullattempt(ctx: Ctx) -> None:
         len(dialed), full, short, (", %d have three or more untried" % more) if more else "")
     if st.get("afternoon_text", False):
         afternoon_texts(ctx, worked, dialed, start)
+
+
+def _correct_primary(crm, owner_uuid: str, rec: dict) -> bool:
+    """True when the owner's primary phone is one of their numbers marked CORRECT."""
+    ow = rec.get("owner") or {}
+    if "primary_phone" in ow:
+        prim = gate.digits(ow.get("primary_phone"))
+    else:
+        try:
+            prim = gate.digits((crm.owner(str(ow.get("uuid") or owner_uuid)) or {}).get("primary_phone"))
+        except Exception:  # noqa: BLE001
+            return False
+    if not prim:
+        return False
+    return any(gate.digits(p.get("number")) == prim and str(p.get("status") or "").upper() == "CORRECT"
+               for p in (ow.get("phones") or []))
 
 
 def _clock_today(text: str, start: datetime) -> datetime:

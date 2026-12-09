@@ -829,6 +829,8 @@ stages:
     # (Russell's own login) and the search ignores per-person task filters, so overdue tasks are counted per
     # person off the task list instead (task_lines, digesttasks.py).
     collapse_zero: true
+    max_lines: 40             # Ty's cap is 12; the call rungs, tasks, speed to lead and plan jobs need more
+    pacing: false             # Ty's rule about which lists go live first; not how Stonebridge rolls out
     task_lines:
       - {label: "Overdue tasks"}
       - {label: "Call New Lead overdue", title: "Call New Lead"}

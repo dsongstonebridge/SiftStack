@@ -95,11 +95,14 @@ class Summary:
     # A folder holding a `files/` folder the run made (a ranking, a call list). The brain serves a
     # file there by a signed link (slack.file_url) because the task's result names this folder.
     run_dir: str = ""
+    # Stonebridge: a stage may raise the line cap (the digest's `max_lines`); 0 keeps MAX_LINES.
+    max_lines: int = 0
 
     def line(self, text: str) -> None:
-        if len(self.lines) < MAX_LINES:
+        cap = self.max_lines or MAX_LINES
+        if len(self.lines) < cap:
             self.lines.append(text)
-        elif len(self.lines) == MAX_LINES:
+        elif len(self.lines) == cap:
             self.lines.append("...")
 
     def problem(self, text: str) -> None:
@@ -2183,6 +2186,7 @@ def _returns_scan_task(ctx: Ctx) -> None:
 # ---------------------------------------------------------------------- digest
 def run_digest(ctx: Ctx) -> None:
     st = ctx.stage
+    ctx.out.max_lines = int(st.get("max_lines") or 0)
     counts = {}
     for title in st.presets:
         try:
@@ -2275,8 +2279,9 @@ def digest_extras(ctx: Ctx, counts: dict) -> None:
     add("heirs", lambda: [heirlane.digest_line(sid) for sid in _stage_ids(ctx, "heirlane")], limit=2)
     add("obituary", lambda: [obituary.waiting_line(sid) for sid in _stage_ids(ctx, "obituary")], limit=2)
     add("alarms", lambda: alarms.digest_lines(now=ctx.now, tz=ctx.policy.tz, limit=2), problem=True, limit=2)
-    add("pacing", lambda: pacing.digest_lines(ctx.policy, now=ctx.now, counts=counts, limit=1,
-                                              remember=bool(ctx.task_id)), problem=True, limit=1)
+    if ctx.stage.get("pacing", True):   # Stonebridge sets pacing: false (Ty's rollout-order rule)
+        add("pacing", lambda: pacing.digest_lines(ctx.policy, now=ctx.now, counts=counts, limit=1,
+                                                  remember=bool(ctx.task_id)), problem=True, limit=1)
 
     def tracks():
         from . import top1000

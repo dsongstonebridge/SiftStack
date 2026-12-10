@@ -901,6 +901,65 @@ in SiftMap. `GET map.reisift.io/properties/detail/{dataflik_id}/` carries
   deep-prospect checkout's copy was dead on apiv2 and SiftMap (401) and was replaced
   2026-11-25. Tests: `tests/test_dp_title_gate.py`, `tests/test_siftmap_obituary.py`.
 
+### Ancestry.com free search on every death check (Jeff, 2026-12-09)
+
+Death searches use Ancestry's FREE search in addition to Find a Grave. `src/ancestry_free.py`
+does one logged-out GET of `ancestry.com/search/categories/34/` (Death, Burial, Cemetery &
+Obituaries) with no account and no Playwright. Results are JSON in the page
+(`window.__PRELOADED_STATE__`). It is NOT Ty's `ancestry_enricher.py` (paid All-Access
+login + Playwright), which stays untouched and unused.
+- **What free shows:** full name with middle name, the death YEAR and county (day and month
+  are hidden), and on some rows the spouse, parents, children and siblings. Sources: the Find
+  a Grave index, the cemetery/funeral home collection and the Newspapers.com indexes.
+- **Wired into `obituary_check.check()`**, so `start`/`batch` run it on every record. It only
+  runs when the web is used (`pages is None`). The result goes under `"ancestry"` in
+  `obituary_check.json` and in its own section of the report.
+- **Matching is strict** (`ancestry_matches`), because the search is fuzzy:
+  - first and last name must match, and a known middle name must not conflict;
+  - the visible death place must name the state.
+  Relatives are shown for a human to read and are never a reason to drop a row: the index
+  has the widow Pollie Soward as "Bollie".
+- **Verdict:** a dated Ancestry death record lifts NO OBITUARY FOUND / UNRELATED / DIFFERENT
+  PERSON / OWNER IS A SURVIVOR / SPOUSE'S OBITUARY to `POSSIBLE (Ancestry death index: ...)`
+  (when sources disagree, assume dead; POSSIBLE keeps the owner's name out of texts). It
+  never makes CONFIRMED. No verdict prefix is new, so the SMS agent's `_owner_maybe_dead`
+  reads it unchanged.
+- **Failures:** a blocked page or a sign-up wall reports "could not run", never "no records".
+  An empty result proves nothing. Ancestry lags on very recent deaths: Russell Wayne Thomas
+  (d. 2026-07-30) was not indexed on 12-09.
+- **Measured 2026-12-09** (no death year given):
+  - Soward (d. 2023) and Highfield (d. 2012) were both found, with year and county.
+  - Living Rhonda Thomas and Jennifer G Faulk: 0 matches (Rhonda Thomas returned 188k raw hits).
+  - A made-up name: 0 hits.
+  - The same day the web search found NO obituary for Soward, and Ancestry still caught the
+    death.
+- Tests: `tests/test_ancestry_free.py` (fixture: trimmed real Soward page).
+
+### Never deep prospect a record whose number was ever Primary (Jeff, 2026-12-10)
+
+**HARD RULE:** a record where any number was EVER set as Primary is not deep prospected.
+Primary means the caller reached the decision maker. The one exception: that number was
+LATER marked Wrong or Wrong DNC ("we reached the wrong Kathy"). Wrong is not the same as
+No Answer. A number that was Correct but never Primary does NOT block: those records are
+still deep prospected. A Primary number later marked DNC or Correct DNC still blocks.
+- **Why the activity log, not today's status:** a "No Answer" call result overwrites
+  CORRECT with NO_ANSWER, and the presets (07A/07B/08) can filter on phone status but
+  NOT on Primary (tested 12-10: no Primary filter key exists; unknown keys are silently
+  ignored). On the 12-09 "08 Send to DP" run this let 15 of 137 records through, plus
+  Philpot (11260 E 138th St N), whose co-owner had already said "not interested".
+  Jeff declined a "Primary" phone tag as a preset fix; he trains callers to re-mark
+  Correct after a No Answer on a known-good number.
+- **Built:** `src/dp_primary_gate.py` reads `GET /api/internal/property/{uuid}/logs/`
+  (free, read-only), collects every number ever set Primary (plus the Primary now), and
+  checks each one's status now (or its last logged status). `deep_prospect_run._prepare`
+  calls it first, before any order, obituary check or run folder: a blocked record prints
+  `SKIPPED ... nothing created or charged` with the number, date and caller. No override.
+  A failed log read raises; it is never counted as a pass.
+- **Standalone check** (run it right after Jeff names a preset, before the order):
+  `python src/dp_primary_gate.py --list records.json` with `[{"street","city","state"}]`
+  or `[{"uuid"}]`. Prints SKIP/OK per record and a count.
+- Tests: `tests/test_dp_primary_gate.py` (9 offline cases).
+
 ### Server rewrites and throttling on lookups (2026-11-02)
 
 The server can also drop a LEADING directional and re-space a name: sent

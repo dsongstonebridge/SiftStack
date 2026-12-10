@@ -57,6 +57,7 @@ import obituary_check
 import dp_board_split as split
 import owner_profile
 import dp_title_gate
+import dp_primary_gate
 import siftmap_obituary
 import skip_trace_agent as sta
 import smartskip_parse
@@ -258,6 +259,14 @@ def _prepare(a) -> dict | None:
     """Everything before the SmartSkip order, for one record: resolve it, refuse a
     repeat, write its input row, run its obituary check. None = skipped, with why printed."""
     uuid, owner_uuid, rec = dps._resolve(a.street, a.city, a.state)
+    # Never deep prospect a record whose decision maker we already reached: a number
+    # marked Primary at any point, unless it was later marked Wrong (Jeff, 2026-12-10).
+    # Read from the activity log, because a No Answer call overwrites Correct. No override.
+    prim = dp_primary_gate.check(uuid, rec)
+    if prim["skip"]:
+        print(f"SKIPPED {a.street}, nothing created or charged: {prim['reason']}. "
+              "Not deep prospected (Primary = decision maker already reached).")
+        return None
     owner = rec.get("owner") or {}
     person = a.search_person or person_name(owner)
     if person and not a.search_person:

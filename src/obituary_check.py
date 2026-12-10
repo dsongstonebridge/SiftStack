@@ -28,6 +28,7 @@ import time
 import requests
 from bs4 import BeautifulSoup
 
+import ancestry_free
 import obituary_enricher as oe
 from funeral_home_scraper import _extract_survived_by
 
@@ -317,23 +318,77 @@ _RANK = ["OWNER IS A SURVIVOR", "OWNER DIED EARLIER", "CONFIRMED", "LIKELY THE O
 RULED_OUT = ("DIFFERENT PERSON", "UNRELATED")
 
 
+def ancestry_matches(owner: str, items: list[dict], *, state: str = "OK",
+                     known: list[str] | None = None) -> list[dict]:
+    """Ancestry free-index rows that are this owner's death record.
+
+    Strict, because the search is fuzzy (a 'Darrell Soward' search also returns
+    Darrel Gene Soward, b. California, d. 2024): first + last name must match,
+    a known middle name must not conflict, and the visible death place must name
+    the state. Relatives are listed for a human to read and counted against the
+    known family, but a relative NOT matching never rules a row out: the index
+    misspells them (it has the widow Pollie Soward as "Bollie")."""
+    state_name = (oe._STATE_NAMES.get(state, state) or state).upper()
+    out = []
+    for it in items or []:
+        name, death = it.get("name", ""), it.get("death", "")
+        if not name_in(owner, name) or tokens(name)[-1:] != tokens(owner)[-1:]:
+            continue
+        if middle_conflict(owner, name):
+            continue
+        has_year = bool(re.search(r"(?:18|19|20)\d\d", death))
+        # Obituary-index rows carry a publication place instead of a death: shown
+        # for their relatives, but with no year they never move the verdict.
+        place = death if has_year else it.get("publication", "")
+        if state_name not in (place or "").upper():
+            continue
+        rel_text = " ; ".join(f"{k}: {v}" for k, v in (it.get("relatives") or {}).items())
+        out.append({**it, "death_record": has_year,
+                    "family_hits": family_hits(list(known or []), rel_text)})
+    out.sort(key=lambda m: not m["death_record"])
+    return out
+
+
+#: Findings an Ancestry death record outranks (when sources disagree about a
+#: death, assume dead). Anything POSSIBLE or stronger is left as it is.
+_ANCESTRY_LIFTS = ("NO OBITUARY FOUND", "DIFFERENT PERSON", "UNRELATED", "OWNER IS A SURVIVOR",
+                   "SPOUSE'S OBITUARY")
+
+
 def check(owner: str, *, city: str = "", state: str = "OK", street: str = "",
           spouse: str = "", known: list[str] | None = None,
-          pages: list[dict] | None = None) -> dict:
+          pages: list[dict] | None = None, ancestry: dict | None = None) -> dict:
     """Search, read and flag. Pass `pages` ([{url, title, text}]) to skip the web.
-    `known`: family already known (filing heirs, PR, spouse); see analyze()."""
+    `known`: family already known (filing heirs, PR, spouse); see analyze().
+
+    Ancestry's free death index is searched too (Jeff, 2026-12-09), but only
+    when the web is used (`pages is None`); pass `ancestry` (an
+    ancestry_free.search() result) to supply it offline. A matching Ancestry
+    death record lifts a weaker finding to POSSIBLE; it never makes CONFIRMED."""
     known = list(dict.fromkeys([k for k in ([spouse] + list(known or [])) if k]))
     if pages is None:
         pages = []
         for hit in search(owner, city, state):
             text = fetch_text(hit["url"]) or hit.get("snippet", "")
             pages.append({"url": hit["url"], "title": hit.get("title", ""), "text": text})
+        if ancestry is None:
+            ancestry = ancestry_free.search(owner, location=oe._STATE_NAMES.get(state, state))
     results = [analyze(p, owner, city=city, street=street, spouse=spouse, known=known)
                for p in pages]
     results.sort(key=lambda r: next(i for i, k in enumerate(_RANK) if r["verdict"].startswith(k)))
     top = results[0]["verdict"] if results else "NO OBITUARY FOUND"
+    anc = {"ran": False, "reason": "not searched", "matches": []}
+    if ancestry is not None:
+        anc = {"ran": bool(ancestry.get("ok")), "reason": ancestry.get("reason", ""),
+               "url": ancestry.get("url", ""), "hit_count": ancestry.get("hit_count", 0),
+               "matches": ancestry_matches(owner, ancestry.get("items") or [], state=state,
+                                           known=known)}
+    dated = [m for m in anc["matches"] if m["death_record"]]
+    if dated and top.startswith(_ANCESTRY_LIFTS):
+        m = dated[0]
+        top = f"POSSIBLE (Ancestry death index: {m['name']}, died {m['death']}; web search: {top})"
     return {"owner": owner, "city": city, "state": state, "spouse": spouse, "known": known,
-            "summary": top, "candidates": results}
+            "summary": top, "candidates": results, "ancestry": anc}
 
 
 def report(res: dict) -> str:
@@ -356,6 +411,29 @@ def report(res: dict) -> str:
     weak = sum(c["verdict"].startswith("UNRELATED") for c in res["candidates"])
     if weak:
         lines.append(f"({weak} unrelated result(s) hidden; see the JSON)")
+    anc = res.get("ancestry")
+    if anc is not None:
+        lines.append("")
+        if not anc.get("ran"):
+            lines.append(f"ANCESTRY (free index): could not run ({anc.get('reason') or 'unknown'})"
+                         " - this is NOT a 'no records' result")
+        elif not anc.get("matches"):
+            lines.append("ANCESTRY (free index): no death record for this name in this state"
+                         " (an empty result proves nothing)")
+        else:
+            lines.append("ANCESTRY (free index; day and month are hidden without a paid plan):")
+            for m in anc["matches"][:5]:
+                when = (f"died {m['death']}" if m.get("death_record")
+                        else f"newspaper record, {m.get('publication') or '?'} (no year shown)")
+                lines.append(f"   {m['name']} - {when} - {m['collection']}")
+                if m.get("birth"):
+                    lines.append(f"      born: {m['birth']}")
+                for k, v in (m.get("relatives") or {}).items():
+                    lines.append(f"      {k.lower()}: {v}")
+                if m.get("family_hits"):
+                    lines.append("      matches known family: " + ", ".join(m["family_hits"]))
+                if m.get("url"):
+                    lines.append(f"      {m['url']}")
     return "\n".join(lines)
 
 

@@ -145,6 +145,12 @@ DEFAULTS = {
     "handoff_statuses": ["Hot Lead", "underwrite"],
     "handoff_delay_minutes": 45,    # so the call that made the lead hot is noted first
     "handoff_wait_hours": 24,       # longest a What we know note waits for a call still being noted
+    # Stonebridge (Jeff 2026-12-10): when set, ONLY a call on a house whose status is one of these (as the
+    # account stores them) at the call, or is moved into one within status_window_minutes after it, is
+    # transcribed. No other status, and no long call on a prospect, ever is. Empty: the lead statuses
+    # plus a real conversation on a prospect, as Ty built it.
+    "transcribe_statuses": [],
+    "status_window_minutes": 60,
     "sync": True,
     "sync_calls": 60,
 }
@@ -230,7 +236,7 @@ def block_problems(st) -> list[str]:
         if v is not None and (isinstance(v, bool) or not isinstance(v, int) or v < low):
             out.append("stage %s: %s must be a whole number, %d or more" % (st.id, key, low))
     for key in ("first_days", "settle_minutes", "max_age_days", "max_minutes", "max_mb", "audio_per_min", "extract_usd",
-                "recording_grace_hours", "handoff_delay_minutes", "handoff_wait_hours"):
+                "recording_grace_hours", "handoff_delay_minutes", "handoff_wait_hours", "status_window_minutes"):
         v = st.get(key)
         if v is not None and (isinstance(v, bool) or not isinstance(v, (int, float)) or v < 0):
             out.append("stage %s: %s must be a number, 0 or more" % (st.id, key))
@@ -256,6 +262,10 @@ def block_problems(st) -> list[str]:
     hs = st.get("handoff_statuses")
     if hs is not None and (not isinstance(hs, list) or [x for x in hs if not str(x or "").strip()]):
         out.append("stage %s: handoff_statuses lists the statuses (as the account stores them) that mean a handoff" % st.id)
+    ts = st.get("transcribe_statuses")
+    if ts is not None and (not isinstance(ts, list) or [x for x in ts if not str(x or "").strip()]):
+        out.append("stage %s: transcribe_statuses lists the statuses (as the account stores them) whose calls are "
+                   "transcribed" % st.id)
     if st.get("model") is not None and not str(st.get("model") or "").strip():
         out.append("stage %s: model may not be empty" % st.id)
     for key in ("overwrite_fields", "sync"):
@@ -701,6 +711,30 @@ class _Run:
         return any(_int((e.get("data") or {}).get("duration")) >= need
                    for e in activity.events(tuple(self.st["call_events"]), resource=owner))
 
+    def status_around(self, row: dict, when: datetime) -> str:
+        """"yes" when the house's status was one of `transcribe_statuses` at the call (the last change
+        before it, else the first change after it says what it was, else the status it holds now), or
+        was moved into one within `status_window_minutes` after the call; "wait" while that window is
+        still open; "no" otherwise."""
+        want = {str(x).strip().lower() for x in self.st["transcribe_statuses"]}
+        window = timedelta(minutes=float(self.st["status_window_minutes"]))
+        u = str(row.get("uuid") or "")
+        evs = sorted(activity.events("property.status.updated", resource=u), key=lambda x: x["when"]) if u else []
+        before = [x for x in evs if x["when"] <= when]
+        after = [x for x in evs if x["when"] > when]
+        if before:
+            at = str((before[-1].get("data") or {}).get("to") or "")
+        elif after:
+            at = str((after[0].get("data") or {}).get("from") or "")
+        else:
+            at = lanes.status_of(row)
+        if at.strip().lower() in want:
+            return "yes"
+        if any(str((x.get("data") or {}).get("to") or "").strip().lower() in want
+               for x in after if x["when"] <= when + window):
+            return "yes"
+        return "wait" if self.ctx.now < when + window else "no"
+
     def has_call(self, owner: str) -> bool:
         need = int(self.st["min_seconds"])
         return any(_int((e.get("data") or {}).get("duration")) >= need and (e.get("data") or {}).get("recording")
@@ -755,7 +789,7 @@ class _Run:
     def sync(self) -> None:
         if not self.st["sync"]:
             return
-        for g in ["calls"] + (["state"] if self.st["handoff_statuses"] else []):
+        for g in ["calls"] + (["state"] if (self.st["handoff_statuses"] or self.st["transcribe_statuses"]) else []):
             try:
                 activity.sync(self.ctx.crm, g, now=self.ctx.now, max_calls=int(self.st["sync_calls"]))
             except budget.BudgetExhausted:
@@ -805,7 +839,14 @@ class _Run:
         if house.get("skip"):
             return self.skip(subject, house["skip"])
         row = house["row"]
-        if lanes.status_of(row) not in lanes.LEAD_STATUSES and not self.long_call(owner):
+        if st["transcribe_statuses"]:
+            ok = self.status_around(row, e["when"])
+            if ok == "wait":
+                self.waiting["the status may still be set after the call"] += 1
+                return "open"
+            if ok != "yes":
+                return self.skip(subject, "status not %s at the call" % " / ".join(str(x) for x in st["transcribe_statuses"]))
+        elif lanes.status_of(row) not in lanes.LEAD_STATUSES and not self.long_call(owner):
             return self.skip(subject, "not a lead, and no call of %s or more" % _minutes(int(st["prospect_seconds"])))
         rec = self.record(str(row.get("uuid") or ""))
         if rec is None:

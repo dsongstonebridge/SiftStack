@@ -285,11 +285,47 @@ def run(check, tmp: Path) -> None:
     try:
         _pure(check)
         _runs(check)
+        _status_gate(check)
     finally:
         leadnotes.FETCH, leadnotes.TRANSCRIBE, leadnotes.ASK = hooks
         tr.POST = post
         undo_reg()
         config.DATA_DIR, config.DB_PATH, config.MODE, config.ANTHROPIC_API_KEY = keep
+
+
+# ---------------------------------------------------------------------- Stonebridge's status gate
+def _status_gate(check) -> None:
+    """transcribe_statuses (Jeff 2026-12-10): only a call on a New, Warm or Hot Lead, at the call or
+    moved there within the window after it, is transcribed. Cold Lead and every other status are not."""
+    from types import SimpleNamespace
+    from .autopilot import activity, leadnotes as ln
+    print("  the status gate (transcribe_statuses)")
+    call = datetime(2026, 12, 1, 15, 0, tzinfo=timezone.utc)
+    activity._store([
+        _status("g1", "g-warm", _ts(call - timedelta(days=3)), "new_lead", "Warm Lead"),
+        _status("g2", "g-cold", _ts(call - timedelta(days=3)), "Warm Lead", "Cold Lead"),
+        _status("g3", "g-after", _ts(call + timedelta(minutes=20)), "Cold Lead", "Hot Lead"),
+        _status("g4", "g-late", _ts(call + timedelta(hours=5)), "Cold Lead", "Hot Lead"),
+        _status("g5", "g-left", _ts(call + timedelta(hours=2)), "Warm Lead", "Cold Lead"),
+        _status("g6", "g-nocon", _ts(call - timedelta(days=1)), "", "No Contact New Lead"),
+    ])
+    st = dict(ln.DEFAULTS, transcribe_statuses=["new_lead", "Warm Lead", "Hot Lead"], status_window_minutes=60)
+
+    def gate(u, now, status=None):
+        me = SimpleNamespace(st=st, ctx=SimpleNamespace(now=now))
+        return ln._Run.status_around(me, {"uuid": u, "status": status}, call)
+    later = call + timedelta(hours=6)
+    check(gate("g-warm", later) == "yes", "a Warm Lead at the call is transcribed")
+    check(gate("g-cold", later, "Cold Lead") == "no", "a Cold Lead at the call is never transcribed")
+    check(gate("g-after", later) == "yes", "a house moved to Hot Lead 20 minutes after the call is transcribed")
+    check(gate("g-late", later) == "no", "a house moved to Hot Lead hours after the call is not")
+    check(gate("g-left", later, "Cold Lead") == "yes",
+          "a Warm Lead at the call counts even when it is moved to Cold Lead later")
+    check(gate("g-nocon", later) == "no", "No Contact New Lead is not on the list")
+    check(gate("g-none", later, "new_lead") == "yes" and gate("g-none2", later, "Cold Lead") == "no",
+          "with no status change on file, the status the house holds decides")
+    check(gate("g-none3", call + timedelta(minutes=30), "Cold Lead") == "wait",
+          "inside the window a Cold Lead waits, since the status may still be set after the call")
 
 
 # ---------------------------------------------------------------------- the rules on their own

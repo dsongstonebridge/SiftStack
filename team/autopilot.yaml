@@ -1805,7 +1805,7 @@ stages:
   lead_notes:
     kind: leadnotes
     owner: sales
-    mode: "plan"     # ships in plan; CLAUDE.md, Demo, plan, live, says how to turn a job on
+    mode: "live"     # Stonebridge (Jeff 2026-12-10): live, paid, so named in AGENTS_LIVE_STAGES on the free box
     schedule: "every 30 min 08:00-20:00 Mon-Sat"
     summary: Every answered call with a lead, or a real conversation on a prospect, becomes one lead note in one format from its recording (the four pillars and the intake answers, each quoted from the call) plus the custom fields that exist; a lead moved to Hot Lead or Acquisitions gets one What we know note, so nobody asks the seller twice.
     # Plan 2.9, decision D16 (open: about 20 core answers from the call, the ones that change the offer
@@ -1830,14 +1830,9 @@ stages:
     max_tries: 3
     recording_grace_hours: 24     # a recording gone this soon after the call is tried again
     keep_days: 60                 # transcripts kept on the box, then deleted
-    fields:                       # answer -> custom field label; only labels that exist are written
-      reason: Motivation
-      timeline: Timeline          # exists on prod-account
-      condition: Condition
-      asking_price: Asking Price
-      occupancy: Occupancy
-      mortgage_balance: Mortgage Balance   # the label the encumbrance stage fills too
-      months_behind: Months Behind         # the label the encumbrance stage fills too
+    fields: {}                    # Stonebridge (Jeff 2026-12-10): Message Board only, no custom field is written
+    transcribe_statuses: [new_lead, Warm Lead, Hot Lead]   # Jeff 2026-12-10: ONLY these, at the call or set within the window after it; not Cold Lead, not No Contact New Lead, no prospect calls
+    status_window_minutes: 60
     overwrite_fields: false       # a value a person or another stage put in a field is kept; Unknown is replaced
     handoff_statuses: [Hot Lead, underwrite]   # add under_contract and push_deal for the transactions and dispo handoffs (C8.21)
     handoff_delay_minutes: 45     # so the call that made the lead hot is noted first

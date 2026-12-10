@@ -262,10 +262,18 @@ def _prepare(a) -> dict | None:
     # Never deep prospect a record whose decision maker we already reached: a number
     # marked Primary at any point, unless it was later marked Wrong (Jeff, 2026-12-10).
     # Read from the activity log, because a No Answer call overwrites Correct. No override.
-    prim = dp_primary_gate.check(uuid, rec)
+    # It also put the record's status and call attempts back to what they were before
+    # the DP prep moved it (Jeff, 2026-12-10), read back; a failed restore is printed.
+    try:
+        prim = dp_primary_gate.check(uuid, rec, restore_crm=True)
+    except RuntimeError as e:
+        print(f"SKIPPED {a.street}, nothing created or charged: Primary number found, but the "
+              f"status/attempts restore FAILED ({e}). Fix it by hand.")
+        return None
     if prim["skip"]:
         print(f"SKIPPED {a.street}, nothing created or charged: {prim['reason']}. "
-              "Not deep prospected (Primary = decision maker already reached).")
+              "Not deep prospected (Primary = decision maker already reached). "
+              f"Restored: {dp_primary_gate.describe(prim['restore'])}.")
         return None
     owner = rec.get("owner") or {}
     person = a.search_person or person_name(owner)

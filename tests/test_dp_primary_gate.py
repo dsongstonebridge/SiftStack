@@ -74,3 +74,108 @@ def test_one_good_primary_blocks_even_if_another_went_wrong():
 def test_no_primary_ever_passes():
     assert not g.verdict([_st("2026-12-01", "9180000000", "UNKNOWN", "NO_ANSWER")],
                          _rec([("9180000000", "NO_ANSWER")]))["skip"]
+
+
+def _mv(ts, old, new="deep prospecting"):
+    return {"timestamp": ts, "event_type": "property.status.updated", "author": "x@y",
+            "payload": {"property": {"status": [old, new]}}}
+
+
+def _att(ts, old, new):
+    kind = "decreased" if new < old else "increased"
+    return {"timestamp": ts, "event_type": f"property.predictivecall.attempts.{kind}",
+            "payload": {"property": {"predictivecall_attempts": [old, new]}}}
+
+
+def test_restore_reset_before_move():
+    logs = [_att("2026-12-02 18:43:37", 5, 6), _att("2026-12-09 14:28:24", 6, 0),
+            _mv("2026-12-09 14:29:05", "prospecting")]
+    p = g.restore_plan(logs, {"status": "Deep Prospecting", "predictivecall_attempts": 0})
+    assert p["status_to"] == "prospecting" and p["attempts_to"] == 6
+
+
+def test_restore_reset_after_move():
+    logs = [_mv("2026-12-09 18:43:32", "prospecting"), _att("2026-12-09 19:04:39", 5, 0)]
+    p = g.restore_plan(logs, {"status": {"title": "Deep Prospecting"}, "predictivecall_attempts": 0})
+    assert p["status_to"] == "prospecting" and p["attempts_to"] == 5
+
+
+def test_restore_never_overwrites_a_later_change():
+    logs = [_att("2026-12-09 14:28:24", 6, 0), _mv("2026-12-09 14:29:05", "prospecting")]
+    p = g.restore_plan(logs, {"status": "not_interested", "predictivecall_attempts": 2})
+    assert p["status_to"] is None and p["attempts_to"] is None
+
+
+def test_restore_ignores_an_old_reset():
+    logs = [_att("2026-10-01 10:00:00", 3, 0), _mv("2026-12-09 14:29:05", "prospecting")]
+    p = g.restore_plan(logs, {"status": "Deep Prospecting", "predictivecall_attempts": 0})
+    assert p["status_to"] == "prospecting" and p["attempts_to"] is None
+
+
+# --- Mark the Primary number Correct on restore (Jeff, 2026-12-10) ---
+
+def test_correct_plan_marks_only_the_current_primary():
+    rec = _rec([("9184076335", "NO_ANSWER"), ("9188510640", "NO_ANSWER"), ("9182412222", "UNKNOWN")],
+               primary="9184076335")
+    assert g.correct_plan(rec) == (["9184076335"], [])
+
+
+def test_correct_plan_never_overwrites_dnc_wrong_dead_or_correct():
+    for st in ("DNC", "WRONG", "WRONG_DNC", "DEAD", "CORRECT"):
+        marks, why = g.correct_plan(_rec([("9189028698", st)], primary="9189028698"))
+        assert marks == [] and st in why[0]
+
+
+def test_correct_plan_no_primary_marks_nothing():
+    assert g.correct_plan(_rec([("4133359341", "DNC")]))[0] == []
+
+
+class _FakeApi:
+    """A CRM stand-in: upsert changes only the phone it is sent."""
+    def __init__(self, rec, wipe_other=False):
+        self.rec, self.wipe_other, self.sent = rec, wipe_other, []
+
+    def get_property(self, _uuid):
+        import copy
+        return copy.deepcopy(self.rec)
+
+    def upsert_phones(self, _owner, phones):
+        self.sent.append(phones)
+        for new in phones:
+            for p in self.rec["owner"]["phones"]:
+                if p["number"] == new["number"]:
+                    p["status"] = new["status"]
+                elif self.wipe_other:
+                    p["status"] = "UNKNOWN"
+
+
+def _with_api(fake, fn):
+    sys.modules["datasift_api"] = fake
+    try:
+        return fn()
+    finally:
+        del sys.modules["datasift_api"]
+
+
+def test_mark_correct_touches_only_the_primary():
+    rec = _rec([("9186079889", "NO_ANSWER"), ("9185004842", "NO_ANSWER"), ("9182317454", "WRONG")],
+               primary="9186079889")
+    rec["owner"]["uuid"] = "o1"
+    rec["owner"]["phones"][0]["tags"] = [{"title": "Dial 1st"}]
+    fake = _FakeApi(rec)
+    assert _with_api(fake, lambda: g.mark_correct("p1", ["9186079889"])) == ["9186079889"]
+    assert len(fake.sent) == 1 and len(fake.sent[0]) == 1          # one phone per write
+    assert fake.sent[0][0]["tags"] == [{"title": "Dial 1st"}]         # its tags sent back unchanged
+    st = {p["number"]: p["status"] for p in rec["owner"]["phones"]}
+    assert st == {"9186079889": "CORRECT", "9185004842": "NO_ANSWER", "9182317454": "WRONG"}
+
+
+def test_mark_correct_raises_if_another_number_changed():
+    rec = _rec([("9186079889", "NO_ANSWER"), ("9185004842", "NO_ANSWER")], primary="9186079889")
+    rec["owner"]["uuid"] = "o1"
+    try:
+        _with_api(_FakeApi(rec, wipe_other=True), lambda: g.mark_correct("p1", ["9186079889"]))
+    except RuntimeError as e:
+        assert "918-500-4842 status changed" in str(e)
+    else:
+        raise AssertionError("a changed neighbour number must fail the check")

@@ -957,8 +957,30 @@ still deep prospected. A Primary number later marked DNC or Correct DNC still bl
   A failed log read raises; it is never counted as a pass.
 - **Standalone check** (run it right after Jeff names a preset, before the order):
   `python src/dp_primary_gate.py --list records.json` with `[{"street","city","state"}]`
-  or `[{"uuid"}]`. Prints SKIP/OK per record and a count.
-- Tests: `tests/test_dp_primary_gate.py` (9 offline cases).
+  or `[{"uuid"}]`. Prints SKIP/OK per record and a count. Report only unless `--restore`.
+- **Restore (Jeff, 2026-12-10):** a blocked record gets its lead status and call attempts
+  put back to what they were before the DP prep moved it. `restore_plan()` reads the log:
+  status = the value before the LAST change into "deep prospecting"; attempts = the last
+  reset to 0 within 24h of that move, EITHER side (the 12-09 bulk prep reset attempts
+  before the move on most records and 21 minutes after it on 561 E 40th St N). Only fields
+  still at the DP prep values (status Deep Prospecting, attempts 0) are written, so a later
+  human change is never overwritten. Attempts go through
+  `POST /api/internal/property/{uuid}/predictivecall-attempts/` (the new TOTAL) and are
+  read back; status through `set_property_status`. `_prepare` restores automatically.
+- **The restore also marks the Primary number Correct (Jeff, 2026-12-10: "numbers marked
+  primary... mark them correct whenever you do the restoration, without touching any other
+  number").** This closes the loop where a record back in Prospecting with 5+ attempts and
+  its Primary number at No Answer matched 07B again. `correct_plan()` picks ONLY the number
+  that is Primary right now, and only if its status is not already Correct and not Wrong,
+  Wrong DNC, DNC or Dead (a person's mark; Correct must never overwrite it). A number that
+  was Primary once but no longer is stays untouched. `mark_correct()` writes that one full
+  phone object (tags kept), re-reads the record and raises unless ONLY that status changed:
+  every other number keeps its status and tags, none is added or lost, Primary unchanged.
+  This writes to the OWNER record's phones; Jeff authorized exactly this write.
+- First use, 2026-12-10, on the 12/9 07B leaks: 12 restored (Prospecting, or the status Jeff
+  chose: Not Interested for 8122 E 31st St and 714 W Boston Pl, Mail Only for 10164 E 4th Pl).
+  Kept in DP by Jeff: 2538 E 11th Pl, 561 E 40th St N, 10007 S 87th Ave E (Berryman).
+- Tests: `tests/test_dp_primary_gate.py` (18 offline cases).
 
 ### Server rewrites and throttling on lookups (2026-11-02)
 

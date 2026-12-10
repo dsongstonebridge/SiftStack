@@ -1824,7 +1824,7 @@ stages:
     max_transcriptions: 12        # a run
     max_model_calls: 12           # a run
     max_reads: 60                 # DataSift record reads a run, about two a call
-    max_minutes: 30
+    max_minutes: 45               # Jeff 2026-12-10: 45 (was 30), so a long lead call is noted
     audio_per_min: 0.003          # estimates for the caps; what OpenRouter and Claude bill is what is booked
     extract_usd: 0.003
     max_tries: 3

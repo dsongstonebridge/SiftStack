@@ -431,8 +431,8 @@ stages:
 
   lead_check:
     kind: leadcheck
-    owner: sales      # Stonebridge (Jeff 2026-12-10): Russell's job, not Quinn's ("I like the task check as one of Russell's auto jobs")
-    mode: "live"     # Stonebridge (Jeff 2026-12-10): list only; lead_tasks stays off, so no task is created for him
+    owner: ops
+    mode: "plan"     # ships in plan; CLAUDE.md, Demo, plan, live, says how to turn a job on
     schedule: "08:10 Mon-Fri"
     summary: Every lead checked for an open task, an assignee and a confirmed number; what is missing goes to the lead manager.
     # Plan 2.7 and 2.12. The missing task itself is created by lead_tasks five minutes earlier; this
@@ -440,14 +440,14 @@ stages:
     # obituary) gets a same-day task for the lead manager; a new obituary marks the Correct numbers
     # Verify Number and queues the record for research, without changing its lead status.
     new_lead_hours: 24
-    gate_allow: []    # Stonebridge: no [lead], so a lead that gained a list is only NAMED: no task, no Verify Number tag, no research queue
+    gate_allow: [lead]
     research_per_day: 2
     stale_tag: Verify Number
     # Decision D13 (Ty, 2026-11-20): "Emerson is a lead manager. She sets appointments for Kendrick to go walk."
     # Her user id gets the tasks. The account was brought in line the same day: the Lead Management task
     # presets and Send Back to LM assign Emerson, the Call New Lead sequence assigns her, and the 31 leads
     # Kendrick or nobody held plus Kendrick's 40 open lead tasks moved to her (output/backups/lead_owner_2026-11-20_commit.jsonl).
-    lead_manager_id: "49dc300f-a1e1-422d-a7f6-c78991a40905"   # Diego (Ty ships Emerson, D13)
+    lead_manager_id: "00000000-0000-0000-0000-000000000000"
 
   # ------------------------------------------------------------------ Atlas, Analysis
   ftm_assign:

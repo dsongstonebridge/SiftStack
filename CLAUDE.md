@@ -980,7 +980,21 @@ still deep prospected. A Primary number later marked DNC or Correct DNC still bl
 - First use, 2026-12-10, on the 12/9 07B leaks: 12 restored (Prospecting, or the status Jeff
   chose: Not Interested for 8122 E 31st St and 714 W Boston Pl, Mail Only for 10164 E 4th Pl).
   Kept in DP by Jeff: 2538 E 11th Pl, 561 E 40th St N, 10007 S 87th Ave E (Berryman).
-- Tests: `tests/test_dp_primary_gate.py` (18 offline cases).
+- **DNC Primary -> Mail Only (Jeff, 2026-12-10):** when the restore would put a record back
+  and a blocking Primary number is DNC (the decision maker asked not to be called), the status
+  goes to "Mail Only- DNC or Failed DP", never back to Prospecting. A hang-up cannot be read
+  from the log, so Not Interested is still a human call.
+- **Keep list (Jeff, 2026-12-10):** `output/dp_primary_keep.json` (gitignored: the repo is a
+  public fork and it names addresses) lists records Jeff chose to deep prospect anyway:
+  `[{"uuid", "street", "reason", "date"}]`. The gate lets them through (CLI prints KEPT) and
+  never restores them. Holds 2538 E 11th Pl, 561 E 40th St N, 10007 S 87th Ave E. Add a
+  record ONLY when Jeff says to keep it in DP.
+- Checked 12-10: the SMS DP texting presets 09-13 need status Deep Prospecting AND 0-4 call
+  attempts, so a restored record (other status, 5+ attempts) is never texted as DP.
+- What the gate does NOT fix: the 07B prep still moves these records into DP; the gate only
+  catches them when an order is opened. Caller training (re-mark Correct after a No Answer on
+  a known-good number) is the only fix at the source (Jeff).
+- Tests: `tests/test_dp_primary_gate.py` (21 offline cases).
 
 ### Server rewrites and throttling on lookups (2026-11-02)
 

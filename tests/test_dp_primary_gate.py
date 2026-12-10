@@ -179,3 +179,42 @@ def test_mark_correct_raises_if_another_number_changed():
         assert "918-500-4842 status changed" in str(e)
     else:
         raise AssertionError("a changed neighbour number must fail the check")
+
+
+# --- Keep list + DNC -> Mail Only (Jeff, 2026-12-10) ---
+
+def _moved_rec(phones, primary=None):
+    r = _rec(phones, primary)
+    r["status"] = "Deep Prospecting"
+    r["predictivecall_attempts"] = 0
+    return r
+
+
+def _move_logs():
+    return [{"timestamp": "2026-12-09 14:28:00", "event_type": "property.status.updated",
+             "payload": {"property": {"status": ["prospecting", "Deep Prospecting"]}}},
+            {"timestamp": "2026-12-09 14:28:05", "event_type": "property.predictivecall.attempts.decreased",
+             "payload": {"property": {"predictivecall_attempts": [5, 0]}}}]
+
+
+def test_restore_dnc_primary_goes_to_mail_only():
+    logs = [_pr("2026-11-25 18:54:21", None, "9189028698"),
+            _st("2026-11-26 10:00:00", "9189028698", "CORRECT", "DNC")] + _move_logs()
+    plan = g.restore_plan(logs, _moved_rec([("9189028698", "DNC")]))
+    assert plan["status_to"] == g.MAIL_ONLY and plan["attempts_to"] == 5
+    assert plan["mark_correct"] == []
+
+
+def test_restore_no_answer_primary_goes_back_to_prospecting():
+    logs = [_pr("2026-11-24 18:59:48", None, "9186050192")] + _move_logs()
+    plan = g.restore_plan(logs, _moved_rec([("9186050192", "NO_ANSWER")], primary="9186050192"))
+    assert plan["status_to"] == "prospecting" and plan["mark_correct"] == ["9186050192"]
+
+
+def test_keep_list(tmp_path=None):
+    import json as _j, tempfile
+    d = Path(tempfile.mkdtemp())
+    f = d / "keep.json"
+    f.write_text(_j.dumps([{"uuid": "u1", "street": "x", "reason": "Jeff", "date": "2026-12-10"}]))
+    assert set(g.load_keep(f)) == {"u1"}
+    assert g.load_keep(d / "missing.json") == {}

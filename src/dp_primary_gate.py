@@ -34,6 +34,19 @@ WRONG = {"WRONG", "WRONG_DNC"}
 # A restore never re-marks a number already in one of these: Correct needs nothing, and a
 # Wrong / DNC / Dead mark is a person's decision that Correct must never overwrite.
 NO_REMARK = {"CORRECT", "WRONG", "WRONG_DNC", "DNC", "DEAD"}
+MAIL_ONLY = "Mail Only- DNC or Failed DP"
+
+# Records Jeff chose to deep prospect anyway (the gate lets them through and never restores
+# them). Kept OUT of git: the repo is a public fork and this names real addresses.
+KEEP_FILE = Path(__file__).resolve().parents[1] / "output" / "dp_primary_keep.json"
+
+
+def load_keep(path: Path | None = None) -> dict[str, dict]:
+    """uuid -> entry from KEEP_FILE ([{"uuid", "street", "reason", "date"}]). Missing file = none."""
+    f = Path(path or KEEP_FILE)
+    if not f.exists():
+        return {}
+    return {e["uuid"]: e for e in json.loads(f.read_text(encoding="utf-8")) if e.get("uuid")}
 
 
 def _digits(n) -> str:
@@ -128,6 +141,12 @@ def restore_plan(logs: list[dict], rec: dict, window_hours: float = 24.0) -> dic
     cur_status = _status_title(rec)
     if prev and cur_status.lower() == "deep prospecting":
         plan["status_from"], plan["status_to"] = cur_status, prev
+        # Jeff, 2026-12-10: a decision maker who asked for DNC goes to Mail Only, never
+        # back to Prospecting where the record's other numbers would get called.
+        dnc = [e for e in primaries(logs, rec) if e["blocks"] and e["status"] == "DNC"]
+        if dnc:
+            plan["status_to"] = MAIL_ONLY
+            plan["note"] = "Primary " + ", ".join(_fmt(e["number"]) for e in dnc) + " is DNC"
     mt = ts(move)
     resets = []
     for x in L:
@@ -249,7 +268,8 @@ def restore(property_uuid: str, plan: dict) -> dict:
 def describe(plan: dict) -> str:
     parts = []
     if plan.get("status_to"):
-        parts.append(f"status {plan['status_from']} -> {plan['status_to']}")
+        parts.append(f"status {plan['status_from']} -> {plan['status_to']}"
+                     + (f" ({plan['note']})" if plan.get("note") else ""))
     if plan.get("attempts_to") is not None:
         parts.append(f"call attempts {plan['attempts_from']} -> {plan['attempts_to']}")
     if plan.get("mark_correct"):
@@ -273,6 +293,10 @@ def check(property_uuid: str, rec: dict, *, restore_crm: bool = False) -> dict:
     A blocked record gets `restore` (its pre-DP status and call attempts, and its
     current Primary number marked Correct); with restore_crm=True they are written back
     and read back (Jeff, 2026-12-10). No other number is touched."""
+    kept = load_keep().get(property_uuid)
+    if kept:
+        return {"skip": False, "kept": True, "primaries": [],
+                "reason": f"kept in DP by Jeff ({kept.get('reason') or 'no reason given'}, {kept.get('date', '')})"}
     logs = fetch_logs(property_uuid)
     v = verdict(logs, rec)
     if v["skip"]:
@@ -311,6 +335,8 @@ def main(argv=None) -> int:
             skip += 1
             print(f"SKIP      {name}: {v['reason']}")
             print(f"          {'restored' if a.restore else 'would restore'}: {describe(v['restore'])}")
+        elif v.get("kept"):
+            print(f"KEPT      {name}: {v['reason']}")
         else:
             print(f"OK        {name}")
     print(f"{skip} of {len(rows)} would be skipped")

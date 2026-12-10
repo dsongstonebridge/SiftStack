@@ -1086,7 +1086,7 @@ stages:
   lead_appointments:
     kind: appointments
     owner: sales
-    mode: "plan"     # ships in plan; CLAUDE.md, Demo, plan, live, says how to turn a job on
+    mode: "live"     # Stonebridge (Jeff 2026-12-10): live; walkthroughs are booked as DataSift Appointments (they were "Closer Appointment" tasks)
     schedule: "every 30 min 08:00-19:00 Mon-Sat"
     summary: Every walkthrough gets a post and comps when it is booked, a confirm call the day before and a recorded outcome that sets the next move.
     # Plan 2.10. An appointment is a task with a start, an end and an outcome, made in DataSift or

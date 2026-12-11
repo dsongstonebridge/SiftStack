@@ -262,6 +262,41 @@ def person_for(run: dict, phone: str) -> Optional[dict]:
     return holders[0] if holders else None
 
 
+def person_only_numbers(run: Optional[dict], phone: str) -> tuple[Optional[dict], list[str], dict]:
+    """(person, numbers only they hold, {shared number: other names}).
+
+    Jeff, 2026-12-11: when a relative gives a clear reply on one of their
+    numbers to a text that used their name, their OTHER numbers are wrong for
+    them. A number SmartSkip also lists under a different family member is
+    NOT theirs alone, so it is returned in the shared dict and left alone.
+    The same person can sit on several rows (two run folders), so a person is
+    matched by normalized first + last name. A dead holder gives nothing.
+    """
+    person = person_for(run or {}, phone)
+    if not person or is_dead(run, person):
+        return None, [], {}
+    me = (_norm_name(person.get("first")), _norm_name(person.get("last")))
+    if not all(me):
+        return None, [], {}
+    mine: list[str] = []
+    others: dict = {}
+    for p in (run or {}).get("people") or []:
+        key = (_norm_name(p.get("first")), _norm_name(p.get("last")))
+        for n in p.get("phones") or []:
+            if key == me:
+                if n not in mine:
+                    mine.append(n)
+            else:
+                name = " ".join(x for x in (p.get("first"), p.get("last")) if x).strip() or "another person"
+                others.setdefault(n, [])
+                if name not in others[n]:
+                    others[n].append(name)
+    target = store.clean_phone(phone)
+    only = [n for n in mine if n != target and n not in others]
+    shared = {n: others[n] for n in mine if n != target and n in others}
+    return person, only, shared
+
+
 def _called_before(events: list, phone: str, started: str) -> str:
     """The day it was called (or called in from) before `started`, or ""."""
     if not started:

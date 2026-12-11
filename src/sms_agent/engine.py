@@ -212,6 +212,7 @@ def handle_inbound(payload: dict) -> dict:
                 outcome["actions"].append(
                     "phone status -> CORRECT: "
                     + _report(crm.set_phone_status(record_uuid, phone, "CORRECT")))
+                outcome["actions"] += _narrow_dp_person(phone, record_uuid)
         outcome["action"] = "handed_to_human"
         return outcome
 
@@ -392,6 +393,76 @@ def _do_opt_out(phone: str, record_uuid: str, matches: Optional[list] = None,
             f"(no API route), so add it there by hand if you want its inbox blocked too.\n{detail}",
             record_uuid,
         )
+    return acts
+
+
+def _last_outbound(phone: str) -> str:
+    for m in reversed(store.thread(phone)):
+        if m.get("direction") == "out":
+            return m.get("body") or ""
+    return ""
+
+
+# Statuses left alone: a person (or an earlier reply) already decided them.
+_NARROW_SKIP = {"CORRECT", "CORRECT_DNC", "WRONG", "WRONG_DNC", "DEAD"}
+
+
+def _narrow_dp_person(phone: str, record_uuid: str) -> list[str]:
+    """Jeff, 2026-12-11: on a deep-prospect record, a relative's clear reply
+    (yes / not interested / interested) to a text that used THEIR name means
+    the number that answered is theirs, so their other numbers are not. Mark
+    those WRONG on this record only and never text them again. A number
+    SmartSkip also lists under another family member is left alone, and so is
+    one already Correct/Wrong/Dead or set as the owner's primary phone.
+    """
+    from . import dp_numbers
+    run = dp_numbers.run_for(record_uuid)
+    if not run:
+        return []
+    person, only, shared = dp_numbers.person_only_numbers(run, phone)
+    if not person:
+        return []
+    first = (person.get("first") or "").strip()
+    sent = _last_outbound(phone)
+    if not first or not re.search(r"(?<![a-z])" + re.escape(first.lower()) + r"(?![a-z])", sent.lower()):
+        return ["deep prospect: last text did not use their name, other numbers left alone"]
+    if not only and not shared:
+        return []
+    name = " ".join(x for x in (person.get("first"), person.get("last")) if x)
+    rec = crm.get_record(record_uuid) or {}
+    owner = rec.get("owner") if isinstance(rec.get("owner"), dict) else {}
+    primary = store.clean_phone(owner.get("primary_phone") or "")
+    acts, marked, left = [], [], []
+    for n in only:
+        _, obj = crm.find_phone_object(record_uuid, n)
+        status = ((obj or {}).get("status") or "UNKNOWN").upper()
+        if not obj:
+            reason = "not on the record"
+        elif n == primary:
+            reason = "owner's primary phone"
+        elif status in _NARROW_SKIP:
+            reason = "already " + status
+        else:
+            reason = ""
+        if reason:
+            left.append(f"{n} ({reason})")
+            continue
+        target = "WRONG_DNC" if status == "DNC" else "WRONG"
+        res = crm.set_phone_status(record_uuid, n, target)
+        acts.append(f"{name}'s other number {n} -> {target}: {_report(res)}")
+        store.suppress(n, f"deep prospect: {name} answered on {phone}")
+        store.cancel_queued(n, f"{name} answered on {phone}")
+        marked.append(n)
+    for n, names in shared.items():
+        left.append(f"{n} (also listed for {', '.join(names)})")
+    if marked or left:
+        lines = [f"{name} answered by text on {phone} (marked Correct)."]
+        if marked:
+            lines.append("Their other number(s) set to WRONG and no longer texted: " + ", ".join(marked) + ".")
+        if left:
+            lines.append("Left as is: " + "; ".join(left) + ".")
+        crm.post_note(record_uuid, " ".join(lines))
+        acts.append("board note posted")
     return acts
 
 

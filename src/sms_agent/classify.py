@@ -35,6 +35,36 @@ OPT_OUT = [
     r"\bleave\s+me\s+alone\b",
     r"\blose\s+my\s+number\b",
     r"\bnever\s+(text|contact|message)\s+me\b",
+    # 2026-12-11 (Jeff): 16 real stop requests were filed as OTHER because they
+    # were worded loosely, so the number was never set DNC in DataSift. Each line
+    # below is one of those replies.
+    # "Eric, STOP. We have no interest..." / "Not right address. Please stop!"
+    r"(?:^|[.!?,;:]\s*)stop\s*(?:[.!?,;:]|$)",
+    r"\bplease\s+stop\b(?!\s+by\b)",
+    # "STOP CALLINGGGGGG", "quit texting me", "Quit contacting numerous family members"
+    r"\b(?:stop|quit)\s+(?:text|messag|contact|call|send|bother)\w*",
+    # "please take my number off your messages"
+    r"\b(?:remove|take)\s+(?:me|us|my\s+(?:number|info)|our\s+number)\s+(?:off|from)\b",
+    # "Do not contact again." / "Do not contact will alert proper authorities"
+    # Start-of-message form is "contact" only: "Don't call before 5" or "Don't
+    # call, text me instead" is a scheduling reply, not a stop.
+    r"^\s*(?:do\s*not|don'?t|dont)\s+contact\b(?![\s,]+(?:my|her|him|them|the)\b)",
+    r"\b(?:do\s*not|don'?t|dont)\s+(?:contact|text|message|call)\s+(?:me|us|again|this\s+number|any\s*more)\b",
+    # "Do not call list applies to texts too. Get lost you scummy loser."
+    r"\bdo\s+not\s+call\s+list\b",
+    r"\bget\s+lost\b",
+    # "Go away diego" / "diego please go away". Only at the start, so "I want
+    # this foreclosure to go away" (a motivated seller) is not a stop.
+    r"^\s*(?:\w+,?\s+)?(?:please\s+)?go\s+away\b",
+    # "Leave me the fuck alone" / "Leave people alone"
+    r"\bleave\s+(?:me|us|people|my\s+family)\b.{0,25}\balone\b",
+    # "Wrong everything loose my info"
+    r"\blo+se\s+my\s+(?:number|info|information|contact)\b",
+    # Spanish "quiteme de su lista por favor", Bengali "stop"
+    r"\bqu[ií]t(?:e|a)me\b",
+    r"\bs[aá]qu?eme\b",
+    r"\bno\s+me\s+(?:escriba|escribas|mande|mandes|contacte|llame|llames|moleste|molestes)\b",
+    r"^\s*(?:স্টপ|alto|pare|parar|basta)\s*[.!]*\s*$",
 ]
 
 # Strong signals only. A wrong-number flip writes to the CRM and permanently

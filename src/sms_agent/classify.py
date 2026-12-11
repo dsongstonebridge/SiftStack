@@ -97,6 +97,20 @@ KEEPING_IT = [
     r"\bstay(ing)?\s+in\s+the\s+family\b",
     r"\b(never|not|won'?t|will\s+not)\s+(be\s+)?(going\s+to\s+|gonna\s+)?sell(ing)?\b",
     r"\bit'?s\s+not\s+for\s+sale\b",
+    # 2026-12-11 (Jeff): "Hi / Yes i am the right contact / But i do not want to
+    # sell the property" fell through to OTHER (no model connected), so the record
+    # was never stopped or marked Correct. Same miss on 11-19 ("I do. But I am not
+    # looking to sell at this time.") and 10-27 ("We are not looking to sell.").
+    # Conditional phrasings stay out: "don't want to sell for less than...",
+    # "...unless", "...to an investor" can be an opening, not a no.
+    r"\b(?:do\s+not|don'?t|dont|does\s+not|doesn'?t|did\s+not|didn'?t)\s+(?:really\s+|even\s+|currently\s+)?"
+    r"(?:want|wish|plan|intend|need)\s+(?:to\s+|on\s+)?sell(?:ing)?\b"
+    r"(?!\s+(?:it\s+|the\s+\w+\s+)?(?:for\s+(?:less|under|cheap|below|that|what)|unless|below|under|cheap"
+    r"|to\s+an?\s+investor|to\s+investors|to\s+a\s+wholesaler))",
+    r"\b(?:not|n'?t)\s+(?:really\s+|currently\s+|even\s+)?(?:looking|planning|trying|wanting)\s+(?:to\s+|on\s+)?sell(?:ing)?\b"
+    r"(?!\s+(?:it\s+|the\s+\w+\s+)?(?:for\s+(?:less|under|cheap|below|that|what)|unless|below|under|cheap"
+    r"|to\s+an?\s+investor|to\s+investors|to\s+a\s+wholesaler))",
+    r"\bno\s+(?:plans?|intentions?|desire)\s+(?:of|to|on)\s+sell(?:ing)?\b",
 ]
 
 # Confirming the number is right is NOT a signal about selling. Touch 1 asks

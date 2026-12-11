@@ -243,6 +243,8 @@ def _user_directory() -> dict:
 
 def sender_name_for(assigned_to: str) -> str:
     """The first name that signs this thread. Empty when we genuinely do not know."""
+    if getattr(config, "FORCE_SENDER_NAME", ""):
+        return config.FORCE_SENDER_NAME
     if not assigned_to:
         return config.SENDER_NAME
     name = _user_directory().get(assigned_to, "")
@@ -495,6 +497,41 @@ def find_records_by_phone(phone: str, limit: int = 10) -> list[dict]:
     return out
 
 
+_text_touch_fields: dict = {}
+
+
+def text_touch(record_uuid: str, touch: int) -> tuple[str, str]:
+    """(copy, "") for the record's `Text Touch <n>` custom field, or
+    ("", reason) when it cannot be used. Read-only.
+
+    Used by SMS_AGENT_TOUCH_SOURCE=fields. Every failure returns a reason
+    rather than raising, so the caller holds THIS record and keeps building.
+    """
+    c = client()
+    if not c or not record_uuid:
+        return "", "no CRM client to read the Text Touch field"
+    label = f"Text Touch {touch}"
+    try:
+        if not _text_touch_fields:
+            body = request_retry(c, "/api/internal/custom-fields/?limit=999") or {}
+            rows = body.get("results", body) if isinstance(body, dict) else body
+            for f in rows or []:
+                if isinstance(f, dict) and str(f.get("label", "")).startswith("Text Touch "):
+                    _text_touch_fields[f["label"]] = f.get("uuid")
+        field_uuid = _text_touch_fields.get(label)
+        if not field_uuid:
+            return "", f"no '{label}' custom field in this account"
+        body = request_retry(c, f"/api/internal/property/{record_uuid}/custom-field/") or {}
+        rows = body.get("results", body) if isinstance(body, dict) else body
+    except Exception as exc:  # noqa: BLE001 - hold the record, keep the build going
+        return "", f"could not read {label} from the CRM ({str(exc)[:60]})"
+    for item in rows or []:
+        if isinstance(item, dict) and (item.get("custom_field") or {}).get("uuid") == field_uuid:
+            value = str(item.get("value") or "").strip()
+            return (value, "") if value else ("", f"{label} is blank on this record")
+    return "", f"{label} is blank on this record"
+
+
 def record_phones(record_uuid: str) -> list[str]:
     """Every phone on the record, cleaned to 10 digits.
 
@@ -534,6 +571,30 @@ def owner_uuid_for(record_uuid: str) -> str:
     rec = get_record(record_uuid)
     owner = (rec or {}).get("owner") or {}
     return owner.get("uuid") or ""
+
+
+def activity_log(record_uuid: str) -> Optional[list]:
+    """The record's activity log (calls, board posts, ...), or None if unreadable.
+
+    smrtPhone syncs every call into it as `owner.call.made` / `.answered` with
+    origin and destination numbers, and unlike smrtPhone's own log it does not
+    purge after 30 days.
+    """
+    c = client()
+    if not c or not record_uuid:
+        return None
+    last = None
+    for attempt in range(4):
+        try:
+            return c.get_activity_log(record_uuid, limit=100, max_pages=5)
+        except Exception as exc:  # noqa: BLE001
+            last = exc
+            wait = _transient_wait(exc, attempt) if attempt < 3 else 0.0
+            if not wait:
+                break
+            time.sleep(wait)
+    log.warning('activity_log %s failed: %s', record_uuid, last)
+    return None
 
 
 def find_phone_object(record_uuid: str, phone: str,

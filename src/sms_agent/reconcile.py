@@ -58,8 +58,91 @@ def _clean(value) -> str:
     return re.sub(r"<[^>]+>", "", text).strip()
 
 
+# smrtPhone retired the DataTables log (/logs/sms/filtered, /logs/calls/filtered)
+# around 2026-12-01: both return a JSON 404 while the session is still valid. The
+# replacement is the React logs page's JSON API. It is read here and each row is
+# converted to the OLD row shape, so every caller (reconcile, delivery, campaign
+# history, call takeover) keeps working unchanged. Verified live 2026-12-03:
+# `message_id` is the same id space as the old log's `id` (the outbound
+# watermark), `pageSize` is capped at 100, and `segment_type=sms_message`
+# selects texts (an unknown segment type returns 0 rows, not an error).
+SEGMENTS_PATH = "/api/v1/logs/segments"
+SEGMENT_PAGE = 100
+
+
+def fetch_segments(segment_type: str, pages: int, session=None) -> list[dict]:
+    """Raw rows from the new logs API, newest first."""
+    session = session or _session()
+    rows: list[dict] = []
+    for page in range(1, max(1, pages) + 1):
+        resp = session.get(
+            BASE + SEGMENTS_PATH,
+            params={"page": page, "pageSize": SEGMENT_PAGE, "order": "desc",
+                    "segment_type": segment_type},
+            timeout=90,
+        )
+        if resp.status_code != 200:
+            raise RuntimeError(f"HTTP {resp.status_code} from the logs API")
+        try:
+            data = resp.json().get("data") or {}
+        except ValueError:
+            raise RuntimeError("session expired; re-run _api/smrtphone_login.py") from None
+        items = data.get("items") or []
+        rows.extend(items)
+        if len(items) < SEGMENT_PAGE:
+            break
+    return rows
+
+
+def segment_to_row(seg: dict) -> dict:
+    """One new-API row in the old log's shape.
+
+    Old rows carried the true sender and recipient: on an inbound text
+    `fromNum` is the seller, on an outbound one `toNum` is. The new API instead
+    names `smrtphone_number` (ours) and `phone_number` (theirs), so the mapping
+    flips with the direction.
+    """
+    direction = (seg.get("call_direction") or "").lower()
+    ours = seg.get("smrtphone_number") or ""
+    theirs = seg.get("phone_number") or ""
+    inbound = direction == "inbound"
+    contact = seg.get("contact") or {}
+    # Texts the agent sent through the API come back with NO message_id
+    # (measured 2026-12-03: 498 of 800 rows, all outbound, no user). They must
+    # never carry a numeric id, or the segment id (344M+) would jump the
+    # outbound watermark past every human-typed id (142M range) and hide all
+    # future takeovers. The "seg" prefix keeps them out of the watermark.
+    mid = seg.get("message_id")
+    return {
+        "id": str(mid) if mid else (f"seg{seg['id']}" if seg.get("id") else ""),
+        "seg_id": str(seg.get("id") or ""),
+        "created_at": seg.get("interaction_at") or "",
+        "date": seg.get("interaction_at") or "",
+        "fromNum": theirs if inbound else ours,
+        "toNum": ours if inbound else theirs,
+        "content": seg.get("content_text") or "",
+        "direction": direction,
+        "podioId": contact.get("contactLink") or "",
+        "podio_id": contact.get("contactLink") or "",
+        "user": seg.get("user_name") or "",
+        "delivery_status": seg.get("delivery_status") or "",
+        "delivery_code": seg.get("delivery_code") or "",
+        "duration": seg.get("duration"),
+        "disposition": seg.get("disposition_code") or "",
+    }
+
+
 def fetch_log(pages: int = 2, per_page: int = 200) -> list[dict]:
-    """Recent SMS log rows, newest first."""
+    """Recent SMS log rows, newest first, in the old log's row shape.
+
+    `pages` keeps its old meaning (pages of 200), so the same window is read.
+    """
+    want = max(1, pages) * max(1, per_page) // SEGMENT_PAGE
+    return [segment_to_row(s) for s in fetch_segments("sms_message", want)]
+
+
+def _fetch_log_datatables(pages: int = 2, per_page: int = 200) -> list[dict]:
+    """The retired DataTables reader, kept for reference only."""
     session = _session()
     rows: list[dict] = []
     for page in range(pages):
@@ -275,6 +358,11 @@ def run(pages: int = 2, apply: bool = True) -> dict:
 
         if direction == "outbound":
             outbound_seen += 1
+            if sms_id.startswith("seg"):
+                # Sent through the API (no message_id): the agent's own send,
+                # never a rep typing in smrtPhone. See segment_to_row.
+                already += 1
+                continue
             if priming:
                 already += 1
                 continue

@@ -80,10 +80,10 @@ No-name versions:
 
 ### Touch 2: the drip (send before call attempt 2)
 
-- Hi {first}, I reached out the other day and wasn't sure my text went through. Is {addr} your place? {sender} here.
 - Hey, sorry to bother you! Did you get my message about {addr}? Just want to make sure I have the right contact. I'm {sender}.
 - Hi {first}! {sender} again. Sometimes my texts don't go through, so I wanted to try once more. Is {addr} yours?
 - Hey {first}, bumping my last message in case it got lost. Is {addr} yours by chance? Thanks! {sender}
+- Hey {first}, hope your week's off to a good start! {sender} here, trying you one more time. Does {addr} belong to you?
 
 No-name versions:
 - Hi, {sender} here again. I texted the other day about {addr} and wasn't sure it went through. Is this the right contact for that property?
@@ -110,6 +110,27 @@ No-name versions:
 No-name versions:
 - Hi, {sender} here one last time about {addr}. If there's a better contact for that property, I'd be grateful for a point in the right direction. Thanks!
 - Hey there, last text from me! If {addr} is ever something you'd consider selling, I'd love to be your first call. All the best! {sender}
+
+## Optional: Tier 2 SMS prospecting (touches 5-10)
+
+For records still not reached after the call attempts: six more texts over two
+weeks (every other weekday: Mon, Wed, Fri, Tue, Thu, Mon), then stop. Three rules carry over from the
+first four touches and one is new:
+
+- **Touch 4 must not promise it is the last text** if you run this round.
+  "Last one from me, I promise!" followed by six more texts is the fastest way
+  to get reported. Use the `TOUCH4_V2` lines in `scripts/build_text_touches.py`
+  in place of the promising ones, and never start the round on a number whose
+  touch 4 already made that promise.
+- **Pick the pool by what you know.** KNOWN for a number you confirmed from the
+  voicemail greeting (no "is this yours?"), UNKNOWN for a number not confirmed
+  yet, HEIR for a relative's number (never mention a death).
+- **One job per touch still holds:** check back in, as is, timing, right
+  person, easy no, wrap up. The wrap-up does not promise to stop either.
+- Only text records you have not talked to and who never replied.
+
+The pools live in `scripts/build_text_touches.py` (`ROUND_UNKNOWN`,
+`ROUND_KNOWN`, `ROUND_HEIR`) and are audited by `--check-pools` with the rest.
 
 ## Seasonal and day-of-week upgrades
 

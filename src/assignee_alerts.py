@@ -41,7 +41,7 @@ import datasift_api as d  # noqa: E402
 STATE = ROOT / "output" / "assignee_alerts_state.json"
 LOG = ROOT / "logs" / "assignee_alerts.log"
 
-# name -> (DataSift user uuid, Slack member id). Add Jeff / Eric here later.
+# name -> (DataSift user uuid, Slack member id). Add Jeff / the next cold caller here later.
 WATCH = {
     "Diego": ("49dc300f-a1e1-422d-a7f6-c78991a40905", "U0BDZ4DS1B4"),
 }

@@ -25,7 +25,7 @@ log = logging.getLogger(__name__)
 # The only alert kinds allowed to reach the channel. A live seller, and the
 # daily campaign summary that was explicitly asked for. Everything else is
 # bookkeeping and belongs in the digest.
-ALWAYS_POST = {"handoff", "campaign", "sensitive"}
+ALWAYS_POST = {"handoff", "campaign", "sensitive", "delivery"}  # delivery: Jeff 2026-10-09
 
 RECORD_URL = "https://app.reisift.io/records/properties/{uuid}/details"
 
@@ -85,7 +85,7 @@ def hot_lead(
     who = ctx.get("owner_first") or "Unknown owner"
     where = ", ".join(x for x in (ctx.get("street"), ctx.get("city"), ctx.get("state")) if x)
 
-    mention = f"<@{config.HANDOFF_SLACK_ID}> " if config.HANDOFF_SLACK_ID else ""
+    mention = config.handoff_mention()
     lines = [
         f"{mention}*{config.HANDOFF_NAME}: yours. Call within 5 minutes.*",
         f"*Positive SMS reply - {who}*",
@@ -122,6 +122,60 @@ def hot_lead(
             {"type": "context", "elements": [{"type": "mrkdwn", "text": f"```{convo[:2500]}```"}]}
         )
     return _post(text, blocks, program=program)
+
+
+# Unclear replies stop only the number that replied; the record's other numbers
+# keep their touches until a person marks a number Correct (Jeff, 2026-10-07).
+_REPLY_VERIFY = ("Can't tell yet if this is the owner. Verify it, and mark this "
+                 "number Correct in DataSift if it is: that stops texts to the "
+                 "record's other numbers. Until then they keep getting their texts. "
+                 "This number gets no more automated texts; reply from the smrtPhone inbox.")
+
+_REPLY_HEADLINE = {
+    "INTERESTED": ("Positive reply. Call within 5 minutes. Number marked Correct; "
+                   "texts to the record's other numbers are stopped."),
+    "OWNER_CONFIRMED": ("Confirmed it's theirs. Number marked Correct; texts to the "
+                        "record's other numbers are stopped. Reply from the smrtPhone inbox."),
+    "NOT_INTERESTED": ("Not interested. Number marked Correct; texts to the record's "
+                       "other numbers are stopped."),
+    "OPT_OUT": ("Opted out. This number is suppressed and marked; do not text it. "
+                "The record's other numbers keep their texts."),
+    "WRONG_NUMBER": ("Says wrong number. This number is marked; no action needed. "
+                     "The record's other numbers keep their texts."),
+}
+
+
+def reply_alert(phone: str, inbound: str, intent: str,
+                context: Optional[dict] = None, record_uuid: str = "",
+                repeat: bool = False) -> bool:
+    """SMS_AGENT_STOP_ON_ANY_REPLY: every reply reaches a person, once.
+
+    Deliberately plainer than hot_lead(): it claims nothing about selling,
+    because "who is this?" is a reply too. The headline says what the agent
+    already did so the reader knows what is left for them.
+    """
+    ctx = context or {}
+    who = ctx.get("owner_first") or "Owner"
+    where = ", ".join(x for x in (ctx.get("street"), ctx.get("city")) if x)
+    mention = config.handoff_mention()
+    headline = _REPLY_HEADLINE.get(intent, _REPLY_VERIFY)
+    # Tier 2 Texter (touches 5-10) shares this engine; say which agent the
+    # reply answered so it can be told apart from touches 1-4.
+    touch = store.last_sent_touch(phone)
+    if touch >= 5:
+        headline = f"Replying to Tier 2 Texter, touch {touch}. " + headline
+    if repeat:
+        headline = "Another reply from this number. " + headline
+    lines = [
+        f"{mention}*{config.HANDOFF_NAME}: SMS reply - {who}*",
+        f"{_fmt_phone(phone)}" + (f"  {where}" if where else ""),
+        f"> {inbound.strip()[:400]}",
+        headline,
+    ]
+    if record_uuid:
+        lines.append(RECORD_URL.format(uuid=record_uuid))
+    text = "\n".join(lines)
+    return _post(text, [{"type": "section", "text": {"type": "mrkdwn", "text": text}}])
 
 
 def draft_for_approval(

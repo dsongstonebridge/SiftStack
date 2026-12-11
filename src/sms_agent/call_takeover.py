@@ -37,6 +37,7 @@ import html
 import logging
 import re
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 from . import config, store
 
@@ -101,7 +102,25 @@ def _crm_ids(row: dict) -> tuple[str, str]:
 
 
 def fetch_calls(pages: int = 2, per_page: int = 200) -> list[dict]:
-    """Recent calls, newest first."""
+    """Recent calls, newest first, in the old log's row shape.
+
+    The DataTables call log was retired by smrtPhone around 2026-12-01; this
+    reads the new logs API (see reconcile.fetch_segments). The id is prefixed
+    so it can never collide with an old call id in the event-dedupe key.
+    """
+    from . import reconcile
+
+    want = max(1, pages) * max(1, per_page) // reconcile.SEGMENT_PAGE
+    rows = []
+    for seg in reconcile.fetch_segments("inbound_call,outbound_call", want):
+        row = reconcile.segment_to_row(seg)
+        row["id"] = f"seg{seg.get('id') or ''}" if seg.get("id") else ""
+        rows.append(row)
+    return rows
+
+
+def _fetch_calls_datatables(pages: int = 2, per_page: int = 200) -> list[dict]:
+    """The retired DataTables reader, kept for reference only."""
     session = _session()
     rows: list[dict] = []
     for page in range(pages):
@@ -185,7 +204,14 @@ def run(pages: int = 2, hours: int = 24, apply: bool = True) -> dict:
             try:
                 when = datetime.fromisoformat(created.replace("Z", "+00:00").replace(" ", "T")[:25])
                 if when.tzinfo is None:
-                    when = when.replace(tzinfo=timezone.utc)
+                    # The row names its zone; it follows the smrtPhone account
+                    # setting (UTC until 2026-10-08, America/Chicago since).
+                    raw = row.get("created_at")
+                    zone = (raw.get("timezone") if isinstance(raw, dict) else None) or "UTC"
+                    try:
+                        when = when.replace(tzinfo=ZoneInfo(zone))
+                    except Exception:  # noqa: BLE001 - unknown zone name
+                        when = when.replace(tzinfo=timezone.utc)
                 if when < cutoff:
                     continue
             except ValueError:

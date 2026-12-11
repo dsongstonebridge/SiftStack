@@ -27,6 +27,26 @@ AUTO_SEND_INTENTS = {"ASKING_WHO", "NOT_INTERESTED"}
 # Intents that end the thread. No reply, no further outbound, ever.
 TERMINAL_INTENTS = {"OPT_OUT", "WRONG_NUMBER"}
 
+# STOP_ON_ANY_REPLY (Jeff, 2026-10-07): replies that settle the owner question
+# stop every number on the record; anything else stops only the line that
+# replied. OWNER_CONFIRMED is the alert label for an unmistakable yes
+# (classify.is_unmistakable_yes); the classifier itself never returns it.
+WHOLE_RECORD_INTENTS = {"OWNER_CONFIRMED", "NOT_INTERESTED", "INTERESTED", "ESCALATE"}
+# Replies that mark the replying number CORRECT in DataSift.
+MARK_CORRECT_INTENTS = {"OWNER_CONFIRMED", "NOT_INTERESTED", "INTERESTED"}
+
+
+def _alert_intent(result, body: str) -> str:
+    """The intent the reply rules act on: an unmistakable yes is promoted."""
+    if result.intent not in TERMINAL_INTENTS and result.intent != "ESCALATE" \
+            and classify.is_unmistakable_yes(body):
+        return "OWNER_CONFIRMED"
+    return result.intent
+
+
+def _settles_owner(result, body: str) -> bool:
+    return _alert_intent(result, body) in WHOLE_RECORD_INTENTS
+
 # A real person asked something and is waiting. Not a hot lead, but it cannot
 # be left in silence while the agent is below the phase that can answer.
 NEEDS_HUMAN_REPLY_INTENTS = {"ASKING_WHO"}
@@ -160,6 +180,9 @@ def handle_inbound(payload: dict) -> dict:
         if context:
             store.map_phone(phone, record_uuid=record_uuid, context=context)
 
+    if config.STOP_ON_ANY_REPLY:
+        outcome["actions"] += _stop_on_reply(phone, record_uuid, body, result, context)
+
     # ---- terminal intents: write, suppress, stop talking ----
     if result.intent == "OPT_OUT":
         outcome["actions"] += _do_opt_out(phone, record_uuid, matches, body)
@@ -174,6 +197,23 @@ def handle_inbound(payload: dict) -> dict:
     if result.intent == "ESCALATE":
         outcome["actions"] += _do_sensitive(phone, record_uuid, body, result, matches)
         outcome["action"] = "escalated"
+        return outcome
+
+    if config.STOP_ON_ANY_REPLY:
+        # The automation is finished with this record; a person has it now.
+        # Record the reply on the property so it is visible in the CRM, and
+        # mark the line CORRECT only on a positive reply (a "who is this?"
+        # proves the line works, not that it reaches the owner).
+        if config.PHASE >= 2 and record_uuid:
+            crm.post_note(record_uuid, f"SMS reply from {phone}: \"{body[:250]}\"", pinned=True)
+            # A clear yes, a no, or a positive reply means the owner answered,
+            # so the number is right (Jeff, 2026-10-07; INTERESTED since before).
+            if _alert_intent(result, body) in MARK_CORRECT_INTENTS:
+                outcome["actions"].append(
+                    "phone status -> CORRECT: "
+                    + _report(crm.set_phone_status(record_uuid, phone, "CORRECT")))
+                outcome["actions"] += _narrow_dp_person(phone, record_uuid)
+        outcome["action"] = "handed_to_human"
         return outcome
 
     # ---- live conversation ----
@@ -245,6 +285,58 @@ def handle_inbound(payload: dict) -> dict:
     return outcome
 
 
+_FINAL_STATES = ("opted_out", "closed")
+
+
+def _stop_on_reply(phone: str, record_uuid: str, body: str, result,
+                   context: dict) -> list[str]:
+    """SMS_AGENT_STOP_ON_ANY_REPLY: one reply ends the automation for the
+    whole RECORD, and a person is told once.
+
+    Local writes only up to the Slack post, so it is safe under DRY_RUN and
+    runs before any CRM call can fail. Never downgrades an opted-out or
+    closed line to merely paused.
+    """
+    acts = []
+    # A reply stops THIS LINE; the record's other numbers stop only when the
+    # reply settles who the owner is (Jeff, 2026-10-07). "What's your scam?" or
+    # "who is this?" tells us nothing about ownership, so the other numbers
+    # keep their touches until someone marks a number Correct (which the
+    # send-time check already enforces). The whole record stops on an
+    # unmistakable yes, a no, a positive reply, or a sensitive one.
+    # Opt-out and wrong number stay per-line, as since 2026-10-03.
+    whole_record = _settles_owner(result, body)
+    lines = [phone]
+    if whole_record:
+        lines += [p for p in store.phones_for_record(record_uuid) if p != phone]
+        if record_uuid:
+            store.set_meta(f"record_replied:{record_uuid}", phone)
+    stopped = cancelled = 0
+    for line in lines:
+        conv = store.ensure_conversation(line)
+        cancelled += store.cancel_queued(line, f"record replied from {phone}")
+        if conv.get("state") not in _FINAL_STATES:
+            store.pause_conversation(
+                line, f"replied; handed to {config.HANDOFF_NAME}"
+                if line == phone else f"record replied from {phone}")
+            stopped += 1
+    acts.append(f"automation stopped on {stopped} line(s) of this record, "
+                f"{cancelled} queued text(s) cancelled")
+
+    # Sensitive replies already post their own, louder alert.
+    if result.intent == "ESCALATE" or config.PHASE < 2:
+        return acts
+    # Every reply posts (Jeff, 2026-11-16), so each one sends someone back to
+    # the record. Was once per number. The same text twice never gets here:
+    # inbound is deduped by content upstream (store.recent_inbound_exists).
+    alert_intent = _alert_intent(result, body)
+    repeat = not store.mark_notified(phone, "reply")
+    ok = escalate.reply_alert(phone, body, alert_intent, context, record_uuid, repeat=repeat)
+    acts.append(f"posted reply alert for {config.HANDOFF_NAME}" if ok
+                else "reply alert FAILED to post")
+    return acts
+
+
 def _do_opt_out(phone: str, record_uuid: str, matches: Optional[list] = None,
                 body: str = "") -> list[str]:
     """Honor an opt-out completely: local, remote, CRM, and anything queued.
@@ -268,10 +360,11 @@ def _do_opt_out(phone: str, record_uuid: str, matches: Optional[list] = None,
     # means the number gets dialled again tomorrow by someone else.
     targets = _all_records_for(phone, record_uuid, matches)
     for uuid in targets:
-        acts.append(
-            f"CRM tag {config.TAG_OPT_OUT} on {uuid[:8]}: "
-            f"{_report(crm.add_tags(uuid, [config.TAG_OPT_OUT]))}"
-        )
+        if not config.NO_RECORD_OPT_OUT_TAG:
+            acts.append(
+                f"CRM tag {config.TAG_OPT_OUT} on {uuid[:8]}: "
+                f"{_report(crm.add_tags(uuid, [config.TAG_OPT_OUT]))}"
+            )
         crm.post_note(uuid, f"SMS opt-out received from {phone}. Suppressed from all texting.")
     if len(targets) > 1:
         acts.append(f"applied across {len(targets)} records sharing this number")
@@ -300,6 +393,76 @@ def _do_opt_out(phone: str, record_uuid: str, matches: Optional[list] = None,
             f"(no API route), so add it there by hand if you want its inbox blocked too.\n{detail}",
             record_uuid,
         )
+    return acts
+
+
+def _last_outbound(phone: str) -> str:
+    for m in reversed(store.thread(phone)):
+        if m.get("direction") == "out":
+            return m.get("body") or ""
+    return ""
+
+
+# Statuses left alone: a person (or an earlier reply) already decided them.
+_NARROW_SKIP = {"CORRECT", "CORRECT_DNC", "WRONG", "WRONG_DNC", "DEAD"}
+
+
+def _narrow_dp_person(phone: str, record_uuid: str) -> list[str]:
+    """Jeff, 2026-12-11: on a deep-prospect record, a relative's clear reply
+    (yes / not interested / interested) to a text that used THEIR name means
+    the number that answered is theirs, so their other numbers are not. Mark
+    those WRONG on this record only and never text them again. A number
+    SmartSkip also lists under another family member is left alone, and so is
+    one already Correct/Wrong/Dead or set as the owner's primary phone.
+    """
+    from . import dp_numbers
+    run = dp_numbers.run_for(record_uuid)
+    if not run:
+        return []
+    person, only, shared = dp_numbers.person_only_numbers(run, phone)
+    if not person:
+        return []
+    first = (person.get("first") or "").strip()
+    sent = _last_outbound(phone)
+    if not first or not re.search(r"(?<![a-z])" + re.escape(first.lower()) + r"(?![a-z])", sent.lower()):
+        return ["deep prospect: last text did not use their name, other numbers left alone"]
+    if not only and not shared:
+        return []
+    name = " ".join(x for x in (person.get("first"), person.get("last")) if x)
+    rec = crm.get_record(record_uuid) or {}
+    owner = rec.get("owner") if isinstance(rec.get("owner"), dict) else {}
+    primary = store.clean_phone(owner.get("primary_phone") or "")
+    acts, marked, left = [], [], []
+    for n in only:
+        _, obj = crm.find_phone_object(record_uuid, n)
+        status = ((obj or {}).get("status") or "UNKNOWN").upper()
+        if not obj:
+            reason = "not on the record"
+        elif n == primary:
+            reason = "owner's primary phone"
+        elif status in _NARROW_SKIP:
+            reason = "already " + status
+        else:
+            reason = ""
+        if reason:
+            left.append(f"{n} ({reason})")
+            continue
+        target = "WRONG_DNC" if status == "DNC" else "WRONG"
+        res = crm.set_phone_status(record_uuid, n, target)
+        acts.append(f"{name}'s other number {n} -> {target}: {_report(res)}")
+        store.suppress(n, f"deep prospect: {name} answered on {phone}")
+        store.cancel_queued(n, f"{name} answered on {phone}")
+        marked.append(n)
+    for n, names in shared.items():
+        left.append(f"{n} (also listed for {', '.join(names)})")
+    if marked or left:
+        lines = [f"{name} answered by text on {phone} (marked Correct)."]
+        if marked:
+            lines.append("Their other number(s) set to WRONG and no longer texted: " + ", ".join(marked) + ".")
+        if left:
+            lines.append("Left as is: " + "; ".join(left) + ".")
+        crm.post_note(record_uuid, " ".join(lines))
+        acts.append("board note posted")
     return acts
 
 
@@ -524,7 +687,8 @@ def _do_sensitive(phone: str, record_uuid: str, body: str, result,
                 f"phone -> {status} on {uuid[:8]}: "
                 f"{_report(crm.set_phone_status(uuid, phone, status))}"
             )
-            crm.add_tags(uuid, [config.TAG_OPT_OUT])
+            if not config.NO_RECORD_OPT_OUT_TAG:
+                crm.add_tags(uuid, [config.TAG_OPT_OUT])
         crm.post_note(uuid, f'SMS sensitive reply from {phone}: "{body[:220]}"', pinned=bereaved)
 
     if hostile:
@@ -592,8 +756,13 @@ def _do_sensitive(phone: str, record_uuid: str, body: str, result,
         # we would answer a cease-and-desist by posting them a letter.
         stop = hostile or _wants_no_contact(text)
         tag = config.TAG_OPT_OUT if stop else config.TAG_MAIL_ONLY
-        for uuid in ([record_uuid] if record_uuid else []):
-            crm.add_tags(uuid, [tag])
+        if config.NO_RECORD_OPT_OUT_TAG:
+            # Tulsa fork: no record tags from replies, Do Not Market OR Mail
+            # Only (Jeff, 2026-10-19: "i can tag mail only").
+            tag = "no record tag (number only)"
+        else:
+            for uuid in ([record_uuid] if record_uuid else []):
+                crm.add_tags(uuid, [tag])
         if stop:
             store.suppress(phone, "asked to be left alone")
             store.update_conversation(phone, state="opted_out",

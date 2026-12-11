@@ -26,10 +26,13 @@ TOUCH1_NONAME = [
     "Hi there! This is {sender}. I know this is random, but I'm hoping to reach whoever handles {addr} in {city}. Do I have the right contact?",
 ]
 TOUCH2 = [
-    "Hi {first}, I reached out the other day and wasn't sure my text went through. Is {addr} your place? {sender} here.",
+    # RETIRED 2026-12-11 (Jeff): "I reached out the other day and wasn't sure my text went through"
+    # was spam-blocked (30007) 11 of 34 sends since 11-01; the other touch 2 wordings had 0 blocks.
+    # Replaced the same day with the "hope your week's off to a good start" wording below (Jeff's pick).
     "Hey, sorry to bother you! Did you get my message about {addr}? Just want to make sure I have the right contact. I'm {sender}.",
     "Hi {first}! {sender} again. Sometimes my texts don't go through, so I wanted to try once more. Is {addr} yours?",
     "Hey {first}, bumping my last message in case it got lost. Is {addr} yours by chance? Thanks! {sender}",
+    "Hey {first}, hope your week's off to a good start! {sender} here, trying you one more time. Does {addr} belong to you?",
 ]
 TOUCH2_NONAME = [
     "Hi, {sender} here again. I texted the other day about {addr} and wasn't sure it went through. Is this the right contact for that property?",
@@ -73,7 +76,8 @@ POOLS = [
 RETIRED = {
     1: ["Hey {first}, hope your day is going well. I'm {sender}, a local buyer. Do you know who looks after {addr} now?",
         "Hello! {sender} here, a local buyer. I'm trying to reach whoever takes care of {addr}. Would you know?"],
-    2: ["Hey {first}, just floating my last text back up in case it got buried. Is {addr} your property? Thanks! {sender}"],
+    2: ["Hey {first}, just floating my last text back up in case it got buried. Is {addr} your property? Thanks! {sender}",
+        "Hi {first}, I reached out the other day and wasn't sure my text went through. Is {addr} your place? {sender} here."],
     3: ["Hi {first}, I'm {sender}, a local buyer here in {city}. If your family ever wanted to sell {addr} as it sits, would you want a number on it?",
         "Hi, {sender} here. I'm a local buyer in {city}. If {addr} is ever something your family wants to sell as is, would a number be useful?"],
 }

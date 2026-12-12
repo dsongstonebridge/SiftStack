@@ -286,11 +286,103 @@ def run(check, tmp: Path) -> None:
         _pure(check)
         _runs(check)
         _status_gate(check)
+        _smrtphone(check)
     finally:
         leadnotes.FETCH, leadnotes.TRANSCRIBE, leadnotes.ASK = hooks
         tr.POST = post
         undo_reg()
         config.DATA_DIR, config.DB_PATH, config.MODE, config.ANTHROPIC_API_KEY = keep
+
+
+# ---------------------------------------------------------------------- Stonebridge: smrtPhone's transcript
+SMRT_SID = "RE" + "0123456789abcdef" * 2
+
+
+def _smrt_call(cid, owner, ts, seconds, who_uuid, who="Diego", rec=None):
+    url = "https://rec.smrtphone.io/%s.mp3" % (rec or (SMRT_SID[:-len(cid)] + cid.replace("s", "0")))
+    e = _call(cid, owner, ts, seconds, caller=who)
+    e["payload"]["call"]["recording"] = url
+    e["payload"]["call"]["user"] = {"first_name": who, "uuid": who_uuid}
+    return e
+
+
+def _smrtphone(check) -> None:
+    """smrtphone_callers (Jeff 2026-12-11): Diego's and Jeff's calls are noted from smrtPhone's own
+    transcript, free; a cold caller's still go through the transcriber. A login or a missing transcript
+    keeps the call open and is said out loud, never closed quietly."""
+    from .autopilot import activity, leadnotes as ln, policy, smrtcalls, sweep
+    print("  smrtPhone's own transcript (smrtphone_callers)")
+    lines = [{"speaker": 0, "label": "Agent", "at": "0:00", "text": "Hello, this is" + EM},
+             {"speaker": 1, "label": "Customer", "at": "0:01", "text": "Yes?"},
+             {"speaker": 1, "label": "Customer", "at": "0:02", "text": " This is   Pat."},
+             {"speaker": 0, "label": "Agent", "at": "0:04", "text": "Calling about the house."}]
+    check(smrtcalls.to_text(lines) == "AGENT: Hello, this is" + EM + "\nSELLER: Yes? This is Pat.\nAGENT: Calling about the house.",
+          "smrtPhone's Agent / Customer lines become AGENT: / SELLER: turns, a speaker's run joined")
+    check(ln._SELLER_RX.search(smrtcalls.to_text(lines)) is not None,
+          "a smrtPhone transcript passes the 'is there a seller on the call' check")
+    check(smrtcalls.recording_sid("https://rec.smrtphone.io/%s.mp3" % SMRT_SID) == SMRT_SID
+          and smrtcalls.recording_sid("https://other.example/x.mp3") == "",
+          "the call is matched on smrtPhone's recording id, read off the CRM's recording link")
+    check(smrtcalls.e164("8650000001") == "+18650000001" and smrtcalls.e164("18650000001") == "+18650000001"
+          and smrtcalls.e164("123") == "", "the seller's number is asked in smrtPhone's +1 form")
+    keep_env = smrtcalls.os.environ.pop("SMRTPHONE_COOKIES", None)
+    try:
+        check(smrtcalls.transcript("8650000001", "https://rec.smrtphone.io/%s.mp3" % SMRT_SID)["status"] == "login",
+              "no session on the box reads as a login problem, never as 'no call'")
+    finally:
+        if keep_env is not None:
+            smrtcalls.os.environ["SMRTPHONE_COOKIES"] = keep_env
+    try:
+        policy.parse(playbook("ln_bad", smrtphone_callers="u-diego"), EMPLOYEES)
+        refused = False
+    except policy.PolicyError as exc:
+        refused = "smrtphone_callers" in str(exc)
+    check(refused and not ln.block_problems(
+              policy.parse(playbook("ln_ok", smrtphone_callers=["u-diego"]), EMPLOYEES).stages["ln_ok"]),
+          "smrtphone_callers must be a list of user uuids (a typo fails the playbook check)")
+
+    now = datetime(2026, 12, 7, 15, 0, tzinfo=timezone.utc)
+    activity._store([
+        _smrt_call("s1", "own-wait", _ts(now - timedelta(hours=1)), 200, "u-diego"),
+        _smrt_call("s2", "own-cap1", _ts(now - timedelta(hours=2)), 200, "u-diego"),
+        _smrt_call("s3", "own-cap2", _ts(now - timedelta(hours=2, minutes=5)), 200, "u-diego"),
+        _smrt_call("s4", "own-cap3", _ts(now - timedelta(hours=3)), 200, "u-diego"),
+        _smrt_call("s5", "own-gone", _ts(now - timedelta(hours=30)), 200, "u-diego"),
+        _call("s6", "own-coach", _ts(now - timedelta(hours=4)), 200, rec="d6"),          # Emerson, the cold caller
+    ])
+    asked = []
+
+    def lookup(number, url):
+        asked.append(url.rsplit("/", 1)[-1][-2:])
+        key = url.rsplit("/", 1)[-1].split(".")[0][-1]
+        return {"1": {"status": "ok", "text": T["w1"]}, "2": {"status": "login", "why": "smrtPhone refused the login (HTTP 401)"},
+                "3": {"status": "login", "why": "smrtPhone refused the login (HTTP 401)"},
+                "4": {"status": "not_ready", "why": "smrtPhone does not list the call yet"},
+                "5": {"status": "not_ready", "why": "smrtPhone does not list the call yet"}}[key]
+    for k in LOG:
+        LOG[k].clear()
+    keep_lookup = smrtcalls.LOOKUP
+    smrtcalls.LOOKUP = lookup
+    try:
+        crm = FakeCRM(_recs())
+        config.MODE = "live"
+        out = sweep.run("ln_smrt", crm=crm, now=now, sources={}, scorer=False,
+                        pol=policy.parse(playbook("ln_smrt", "live", smrtphone_callers=["u-diego"]), EMPLOYEES))
+    finally:
+        smrtcalls.LOOKUP = keep_lookup
+    check(LOG["fetch"] == ["d6"] and LOG["transcribe"] == ["d6"],
+          "only the cold caller's call is opened and transcribed; Diego's calls never reach the transcriber")
+    check(len(asked) == 5, "each of Diego's calls is looked up on smrtPhone: %r" % asked)
+    check(sorted(x[1] for x in crm.calls if x[0] == "note") == ["r-coach", "r-wait"],
+          "a note from smrtPhone's transcript (Diego) and one from the transcriber (the cold caller)")
+    check("Diego called" in crm.notes("r-wait")[0], "the note names who made the call")
+    login = [p for p in out.problems if p.startswith("Lead notes cannot read smrtPhone transcripts")]
+    check(len(login) == 1, "a login problem is said once a run, however many calls wait on it: %r" % out.problems)
+    check([ln.mark("call:%s" % c, True).get("status") for c in ("s2", "s3", "s4")] == [None, None, None],
+          "calls waiting on the login or on a transcript not made yet stay open for the next run")
+    check(ln.mark("call:s5", True).get("status") == "closed"
+          and "A lead call was not noted: smrtPhone never made a transcript of the call" in out.problems,
+          "a transcript smrtPhone never made after a day is given up on OUT LOUD, never quietly")
 
 
 # ---------------------------------------------------------------------- Stonebridge's status gate

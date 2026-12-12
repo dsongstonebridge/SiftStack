@@ -64,7 +64,7 @@ from zoneinfo import ZoneInfo
 
 from .. import config, store
 import model_registry
-from . import activity, budget, lanes, ledger
+from . import activity, budget, lanes, ledger, smrtcalls
 from .stages import addr
 
 SRC = Path(__file__).resolve().parents[2]
@@ -151,6 +151,10 @@ DEFAULTS = {
     # plus a real conversation on a prospect, as Ty built it.
     "transcribe_statuses": [],
     "status_window_minutes": 60,
+    # Stonebridge (Jeff 2026-12-11): the DataSift user uuids whose calls are noted from smrtPhone's own
+    # transcript (free, see smrtcalls.py) instead of paying to transcribe the audio. Anyone not listed (a
+    # cold caller) still goes through the Gemini transcriber. Empty: every call is transcribed, as Ty built it.
+    "smrtphone_callers": [],
     "sync": True,
     "sync_calls": 60,
 }
@@ -266,6 +270,10 @@ def block_problems(st) -> list[str]:
     if ts is not None and (not isinstance(ts, list) or [x for x in ts if not str(x or "").strip()]):
         out.append("stage %s: transcribe_statuses lists the statuses (as the account stores them) whose calls are "
                    "transcribed" % st.id)
+    sc = st.get("smrtphone_callers")
+    if sc is not None and (not isinstance(sc, list) or [x for x in sc if not str(x or "").strip()]):
+        out.append("stage %s: smrtphone_callers lists the DataSift user uuids whose calls use smrtPhone's transcript"
+                   % st.id)
     if st.get("model") is not None and not str(st.get("model") or "").strip():
         out.append("stage %s: model may not be empty" % st.id)
     for key in ("overwrite_fields", "sync"):
@@ -759,15 +767,20 @@ class _Run:
             self.ctx.out.tally["skipped: %s" % why] += 1
         return self.done(subject, "skipped", why=why or "held back by the gate")
 
-    def close(self, subject: str, why: str) -> str:
+    def close(self, subject: str, why: str, loud: bool = False) -> str:
+        """Given up on a call. loud: a lead call lost to a failure (not a call with nothing to note) is
+        said out loud as a problem, so a broken transcriber is never a quiet "found 0" (2026-12-11: four
+        lead calls were closed on an OpenRouter 404 and nobody heard)."""
         self.ctx.out.tally["closed: %s" % why] += 1
+        if loud:
+            self.ctx.out.problem("A lead call was not noted: %s" % why)
         _set_mark(subject, self.live, "closed", self.ctx.now, why=why)
         return "closed"
 
-    def bump(self, subject: str, m: dict, why: str, **extra) -> str:
+    def bump(self, subject: str, m: dict, why: str, loud: bool = False, **extra) -> str:
         tries = _tries(m) + 1
         if tries >= int(self.st["max_tries"]):
-            return self.close(subject, why)
+            return self.close(subject, why, loud=loud)
         _set_mark(subject, self.live, "open", self.ctx.now, tries=tries, why=why, **extra)
         self.waiting["a try again (%s)" % why] += 1
         return "open"
@@ -820,7 +833,7 @@ class _Run:
                 continue
             found += 1
             if e["when"] < floor:
-                self.close(subject, "waited more than %s" % _plural(int(float(st["max_age_days"])), "day"))
+                self.close(subject, "waited more than %s" % _plural(int(float(st["max_age_days"])), "day"), loud=True)
                 continue
             if self.one(e, cid, subject, m, secs) == "open":
                 open_at.append(e["when"])
@@ -861,7 +874,8 @@ class _Run:
         minutes = secs / 60.0
         answers = m.get("answers") if self.live and isinstance(m.get("answers"), dict) else None
         text = "" if answers is not None else self.known_transcript(cid)
-        est_t = 0.0 if (text or answers is not None) else round(max(1.0, minutes) * float(st["audio_per_min"]), 4)
+        smrt = self.uses_smrtphone(e)
+        est_t = 0.0 if (text or smrt or answers is not None) else round(max(1.0, minutes) * float(st["audio_per_min"]), 4)
         est_x = 0.0 if answers is not None else float(st["extract_usd"])
         if est_t and self.transcribed >= int(st["max_transcriptions"]):
             self.waiting["the run's transcription cap"] += 1
@@ -920,12 +934,58 @@ class _Run:
         self.noted.append((street, len(answers), sum(1 for k, _, _ in PILLARS if k in answers)))
         return "done"
 
+    def uses_smrtphone(self, e: dict) -> bool:
+        """The caller is one whose calls are noted from smrtPhone's own transcript (by DataSift user uuid,
+        never by first name)."""
+        who = str((e.get("data") or {}).get("caller_uuid") or "")
+        return bool(who) and who in {str(x) for x in (self.st.get("smrtphone_callers") or [])}
+
+    def listen_smrtphone(self, e: dict, cid: str, subject: str, m: dict, u: str) -> tuple[str, str]:
+        """smrtPhone's transcript of the call, free. A login problem keeps the call open and is said out
+        loud once a run; a transcript smrtPhone has not made yet is waited for up to recording_grace_hours."""
+        st, ctx = self.st, self.ctx
+        d = e.get("data") or {}
+        try:
+            got = smrtcalls.transcript(str(d.get("number") or ""), str(d.get("recording") or "")) or {}
+        except Exception as exc:  # noqa: BLE001  (one bad answer must not stop the run)
+            got = {"status": "error", "why": "smrtPhone lookup failed (%s)" % type(exc).__name__}
+        status, why = str(got.get("status") or "error"), str(got.get("why") or "")
+        if status == "login":
+            if not getattr(self, "_smrt_login_said", False):
+                self._smrt_login_said = True
+                ctx.out.problem("Lead notes cannot read smrtPhone transcripts: %s. The calls wait. Fix: run the "
+                                "smrtPhone login on the PC, then copy the session to the box (SMRTPHONE_COOKIES)." % why)
+            self.waiting["the smrtPhone login"] += 1
+            return "", "open"
+        if status == "not_ready":
+            if ctx.now - e["when"] < timedelta(hours=float(st["recording_grace_hours"])):
+                self.waiting["a smrtPhone transcript not ready yet"] += 1
+                return "", "open"
+            return "", self.close(subject, "smrtPhone never made a transcript of the call", loud=True)
+        if status != "ok":
+            return "", self.bump(subject, m, why or "the smrtPhone transcript did not open", loud=True)
+        text = tidy_transcript(str(got.get("text") or ""))
+        if not text:
+            return "", self.close(subject, "smrtPhone's transcript was empty", loud=True)
+        ledger.event(ctx.run_id, ctx.stage.id, u, "leadnote", {"call": cid, "step": "smrtphone transcript"}, usd=0,
+                     now=ctx.now, tz=self.tz)
+        ctx.out.tally["read smrtPhone's transcript"] += 1
+        try:
+            f = transcript_file(cid)
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(text, encoding="utf-8")
+        except OSError as exc:
+            log.warning("lead notes: could not keep a smrtPhone transcript (%s)", exc)
+        return text, "ok"
+
     def listen(self, e: dict, cid: str, subject: str, m: dict, u: str, est_t: float) -> tuple[str, str]:
         """The recording, opened from the log's own link and transcribed. ("", state) when there is no
         transcript this run: a recording the dialer has not finished is tried again, a login is never
         guessed (the call is closed and named as a problem)."""
         st, ctx = self.st, self.ctx
         d = e.get("data") or {}
+        if self.uses_smrtphone(e):
+            return self.listen_smrtphone(e, cid, subject, m, u)
         got = _fetch(str(d.get("recording") or ""), int(float(st["max_mb"]) * 1_000_000)) or {}
         if not got.get("ok"):
             ctx.settle(est_t, 0, "transcription")
@@ -946,7 +1006,7 @@ class _Run:
             raise
         except Exception as exc:  # noqa: BLE001  (OpenRouter down: this call waits, the run goes on)
             ctx.settle(est_t, 0, "transcription")
-            return "", self.bump(subject, m, "the transcription failed (%s)" % str(exc)[:60])
+            return "", self.bump(subject, m, "the transcription failed (%s)" % str(exc)[:60], loud=True)
         cost = _billed(usage) or est_t
         ctx.settle(est_t, cost, "transcribed a call")
         ledger.event(ctx.run_id, ctx.stage.id, u, "leadnote", {"call": cid, "step": "transcribe"}, usd=cost,

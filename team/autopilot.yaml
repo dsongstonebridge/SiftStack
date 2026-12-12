@@ -1854,8 +1854,15 @@ stages:
     # amount and a note "Encumbrances" on the record; never Total Delinquency (liens plus taxes, kept
     # by the lien records). County tax only, Knox and Blount (the Trustee sites), by street.
     gate_allow: [lead]
-    lead_statuses: [new_lead, No Contact New Lead, Cold Lead, Warm Lead, Hot Lead, Ghosting Lead, follow_up, lead,
-                    underwrite, under_contract, push_deal, transactions, refer_lead]
+    # Stonebridge (Jeff 2026-12-11): BACK TAXES ONLY, on Warm Lead and Hot Lead only (New Lead -> Warm counts
+    # as an entry), from the Tulsa County Treasurer (Assessor pins the parcel; 2Captcha passes the Treasurer's
+    # captcha, ~$0.0015 a run), Message Board note only, companies skipped but trust-owned houses kept.
+    lead_statuses: [Warm Lead, Hot Lead]
+    count_moves_from_other_leads: true
+    items: [tax]
+    write_fields: false
+    skip_trusts: false
+    note_head: "Back taxes check"
     first_window_days: 14         # how far back the first run looks for records that became leads
     max_records: 15               # new leads checked a run (a record read, its fields, up to four county requests)
     max_tries: 3                  # runs a lead waits for the county tax site before its note says Unknown

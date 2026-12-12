@@ -56,7 +56,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from .. import store
-from . import activity, budget, lanes, leadclock, ledger
+from . import activity, budget, lanes, leadclock, ledger, tulsatax
 from .auctiontasks import COUNTY_ROLLS
 from .stages import Ctx, addr, marks_of
 from .taxwatch import NoRoll, Unreadable, _fetch, call_lookup, county_tax, delinquent, lookup_owner  # noqa: F401  (the shared county client)
@@ -78,7 +78,17 @@ LIEN_AMOUNT, LIEN_COUNT, LIEN_TYPE = "Outstanding Lien Amount", "Liens Active vs
 # the other four are created by a person, and until then their values go into the note only.
 FIELDS = {"tax": TAX_LABEL, "mortgage_balance": "Mortgage Balance", "months_behind": "Months Behind",
           "hoa": "HOA", "code_liens": "Code Liens"}
-DEFAULTS = {"first_window_days": 14, "max_records": 15, "max_tries": 3, "note": True, "sync": True}
+DEFAULTS = {"first_window_days": 14, "max_records": 15, "max_tries": 3, "note": True, "sync": True,
+            # Stonebridge (Jeff 2026-12-11): items lists what the note carries (default: all six, Ty's way);
+            # write_fields false = Message Board note only; skip_trusts false = only a company-owned house is
+            # skipped (Stonebridge treats a trust-owned house as a lead); note_head names the note.
+            "items": ["tax", "liens", "mortgage_balance", "months_behind", "hoa", "code_liens"],
+            "write_fields": True, "skip_trusts": True, "note_head": "Encumbrances",
+            # true: a move INTO lead_statuses from any status outside them counts (New Lead -> Warm Lead is
+            # an entry when only Warm and Hot are listed). false (Ty): a move from one lead status to another
+            # is the same lead.
+            "count_moves_from_other_leads": False}
+SOLVE_USD = 0.0015                                 # one 2Captcha Turnstile solve (the Tulsa Treasurer's captcha)
 ORDER = ("tax", "liens", "mortgage_balance", "months_behind", "hoa", "code_liens")
 LABELS = {"tax": "Back taxes", "liens": "Liens", "mortgage_balance": "Mortgage", "months_behind": "Months behind",
           "hoa": "HOA", "code_liens": "Code liens"}
@@ -91,11 +101,11 @@ HOA_RX = re.compile(r"\bhoa\b|home ?owners'? association|owners'? association", 
 _UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.I)
 # ---------------------------------------------------------------------- settings
 def settings(st) -> dict:
-    out = dict(DEFAULTS)
+    out = {k: (list(v) if isinstance(v, list) else v) for k, v in DEFAULTS.items()}
     for k in DEFAULTS:
         v = st.get(k)
         if v is not None:
-            out[k] = v
+            out[k] = list(v) if isinstance(v, list) else v
     out["lead_statuses"] = [str(s) for s in (st.get("lead_statuses") or lanes.LEAD_STATUS_VALUES)]
     fields = dict(FIELDS)
     for k, v in (st.get("fields") or {}).items():
@@ -129,10 +139,16 @@ def block_problems(st) -> list[str]:
         v = st.get(key)
         if v is not None and (isinstance(v, bool) or not isinstance(v, int) or v < 1):
             out.append("stage %s: %s must be a whole number, 1 or more" % (st.id, key))
-    for key in ("note", "sync"):
+    for key in ("note", "sync", "write_fields", "skip_trusts", "count_moves_from_other_leads"):
         v = st.get(key)
         if v is not None and not isinstance(v, bool):
             out.append("stage %s: %s is true or false" % (st.id, key))
+    it = st.get("items")
+    if it is not None and (not isinstance(it, list) or not it or any(str(x) not in ORDER for x in it)):
+        out.append("stage %s: items lists what the note carries, from %s" % (st.id, ", ".join(ORDER)))
+    nh = st.get("note_head")
+    if nh is not None and not str(nh or "").strip():
+        out.append("stage %s: note_head may not be empty" % st.id)
     return out
 
 
@@ -219,11 +235,14 @@ def _tax(ctx: Ctx, rec: dict, state: dict) -> dict:
         return {"status": "none", "why": "The record has no street to look up"}
     if not county_key(county):
         return {"status": "unwired", "why": "The record names no county, so no county roll was read"}
-    if county_key(county) not in COUNTY_ROLLS:
+    tulsa = county_key(county) in tulsatax.COUNTIES
+    if county_key(county) not in COUNTY_ROLLS and not tulsa:
         return {"status": "unwired", "why": "No county tax roll is read for %s" % name}
     if state.get("county_down"):
         return {"status": "down", "tried": False, "why": state["county_down"]}
-    lookup = (ctx.sources or {}).get("county_tax") or county_tax
+    lookup = (ctx.sources or {}).get("county_tax") or (tulsatax.county_tax if tulsa else county_tax)
+    who = "Treasurer" if tulsa else "Trustee"
+    solved = tulsatax.solves()
     try:
         found = call_lookup(lookup, street, county, lookup_owner(rec))
     except budget.BudgetExhausted:
@@ -231,18 +250,28 @@ def _tax(ctx: Ctx, rec: dict, state: dict) -> dict:
     except NoRoll as exc:
         return {"status": "unwired", "why": str(exc)[:1].upper() + str(exc)[1:]}
     except Unreadable as exc:
-        return {"status": "unreadable", "why": "The %s Trustee's bills could not be read (%s)" % (name, str(exc)[:80])}
+        return {"status": "unreadable", "why": "The %s %s's bills could not be read (%s)" % (name, who, str(exc)[:80])}
     except OSError as exc:
         state["county_down"] = str(exc)[:80]
         ctx.out.problem("the county tax site did not answer (%s); the new leads waiting on it are tried again next run"
                         % str(exc)[:80])
         return {"status": "down", "tried": True, "why": str(exc)[:80]}
     except Exception as exc:  # noqa: BLE001  (one odd answer must not stop the run: said, and left Unknown)
-        return {"status": "unreadable", "why": "The %s Trustee's answer could not be read (%s)" % (name, type(exc).__name__)}
+        return {"status": "unreadable", "why": "The %s %s's answer could not be read (%s)" % (name, who, type(exc).__name__)}
+    finally:
+        paid = (tulsatax.solves() - solved) * SOLVE_USD
+        if paid:
+            ctx.settle(0.0, paid, "captcha solve (Tulsa Treasurer)")
     if found is None:
+        if tulsa:
+            return {"status": "none", "why": "The %s Assessor has no parcel at %s" % (name, street)}
         return {"status": "none", "why": "The %s Trustee's roll has no parcel at %s" % (name, street)}
-    return {"status": "ok", "amount": float(_num(found.get("amount")) or 0.0), "years": list(found.get("years") or []),
-            "account": str(found.get("account") or ""), "source": "%s Trustee bills" % name}
+    out = {"status": "ok", "amount": float(_num(found.get("amount")) or 0.0), "years": list(found.get("years") or []),
+           "account": str(found.get("account") or ""), "source": "%s %s bills" % (name, who)}
+    if tulsa:
+        # Oklahoma: city and school levies are on the county bill, so Ty's "a city bill is separate" is wrong here.
+        out["caveat"] = "city and school taxes are on the same bill; this year's bill is not late until January 1"
+    return out
 
 
 # ---------------------------------------------------------------------- the encumbrances
@@ -266,7 +295,7 @@ def tax_item(tax: dict) -> dict:
         short = "%s%s" % (_money(amt), (" for %s" % _and(years)) if years else "")
     else:
         value, short = "None delinquent", "none delinquent"
-    return _item("tax", value=value, source="%s (county tax only; a city bill is separate)" % tax["source"],
+    return _item("tax", value=value, source="%s (%s)" % (tax["source"], tax.get("caveat") or "county tax only; a city bill is separate"),
                  field={"text": _money(amt) if amt > 0 else "None delinquent", "number": amt,
                         "choice": "Yes" if amt > 0 else "No", "flag": amt > 0}, short=short)
 
@@ -359,19 +388,19 @@ def code_item(rec: dict) -> dict:
                                                                 "flag": None})
 
 
-def encumbrances(rec: dict, custom: dict, tax: dict) -> list[dict]:
-    """Every item, in the note's fixed order."""
+def encumbrances(rec: dict, custom: dict, tax: dict, keys=ORDER) -> list[dict]:
+    """Every item the stage carries (`keys`, the settings' items), in the note's fixed order."""
     got = {"tax": tax_item(tax), "liens": lien_item(rec, custom), "mortgage_balance": mortgage_item(rec),
            "months_behind": months_item(rec), "hoa": hoa_item(rec, custom), "code_liens": code_item(rec)}
-    return [got[k] for k in ORDER]
+    return [got[k] for k in ORDER if k in set(keys)]
 
 
-def note_text(items: list[dict], now: datetime, tz: str) -> str:
+def note_text(items: list[dict], now: datetime, tz: str, head: str = NOTE_HEAD) -> str:
     """The note in its one fixed format: a head line, then one line per item, always in the same order.
     A checked item says what was found, its source and the day it was read; one that was not checked
     says Unknown and why."""
     day = _day(now, tz)
-    lines = ["%s, filled when this became a lead (%s):" % (NOTE_HEAD, day)]
+    lines = ["%s, filled when this became a lead (%s):" % (head, day)]
     for it in items:
         if it["known"]:
             lines.append("%s: %s. Source: %s, %s." % (it["label"], it["value"], it["source"], day))
@@ -384,7 +413,9 @@ def summary_line(rec: dict, items: list[dict]) -> str:
     """One line per lead for the run: "101 Example St, Knoxville: back taxes $1,234.56 for 2024;
     liens $12,908.72 outstanding, 3 of 8 active; mortgage about $96,000 owed"."""
     by = {it["key"]: it["short"] for it in items}
-    return "%s: back taxes %s; liens %s; mortgage %s" % (addr(rec), by["tax"], by["liens"], by["mortgage_balance"])
+    parts = ["%s %s" % (word, by[k]) for k, word in (("tax", "back taxes"), ("liens", "liens"), ("mortgage_balance", "mortgage"))
+             if k in by]
+    return "%s: %s" % (addr(rec), "; ".join(parts) if parts else "checked")
 
 
 # ---------------------------------------------------------------------- the custom fields
@@ -437,6 +468,8 @@ def _write(ctx: Ctx, st: dict, rec: dict, custom: dict, items: list[dict], state
     u = rec["uuid"]
     have = {str(k).strip().lower(): v for k, v in (custom or {}).items()}
     wrote: list[str] = []
+    if not st["write_fields"]:
+        return wrote + _write_note(ctx, st, u, items)
     if state["fields"] is None and not state["fields_failed"]:
         try:
             state["fields"] = field_index(ctx.crm)
@@ -483,24 +516,31 @@ def _write(ctx: Ctx, st: dict, rec: dict, custom: dict, items: list[dict], state
             ctx.out.problem("DataSift refused a %s value on a new lead (%s)" % (label, str(exc)[:80]))
             continue
         wrote.append(label)
-    if st["note"]:
-        text = note_text(items, ctx.now, ctx.policy.tz)
-        ctx.change(u, "note", None, {"text": text})
-        try:
-            ctx.write("encumbrance note", ctx.crm.message, u, text)
-            wrote.append("note")
-        except budget.BudgetExhausted:
-            raise
-        except Exception as exc:  # noqa: BLE001
-            ctx.out.problem("could not add the encumbrance note to a new lead (%s)" % str(exc)[:80])
-    return wrote
+    return wrote + _write_note(ctx, st, u, items)
+
+
+def _write_note(ctx: Ctx, st: dict, u: str, items: list[dict]) -> list[str]:
+    """The note on the property message board (crm.message posts to /property/{uuid}/message/)."""
+    if not st["note"]:
+        return []
+    text = note_text(items, ctx.now, ctx.policy.tz, st["note_head"])
+    ctx.change(u, "note", None, {"text": text})
+    try:
+        ctx.write("encumbrance note", ctx.crm.message, u, text)
+        return ["note"]
+    except budget.BudgetExhausted:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        ctx.out.problem("could not add the encumbrance note to a new lead (%s)" % str(exc)[:80])
+        return []
 
 
 # ---------------------------------------------------------------------- the lead entries
-def lead_entries(since: datetime, wanted: set) -> dict:
+def lead_entries(since: datetime, wanted: set, outside_only: bool = False) -> dict:
     """record uuid -> its latest ENTRY into a lead status since `since`: a change into one of `wanted`
-    from a status that is no lead at all. A move from one lead status to another is the same lead."""
-    leads_all = set(wanted) | lanes.LEAD_STATUSES
+    from a status that is no lead at all. A move from one lead status to another is the same lead.
+    outside_only: a change into `wanted` from any status not in `wanted` counts."""
+    leads_all = set(wanted) if outside_only else set(wanted) | lanes.LEAD_STATUSES
     out = {}
     for e in activity.events("property.status.updated", since=since):
         to = str(e["data"].get("to") or "").strip().lower()
@@ -513,6 +553,15 @@ def lead_entries(since: datetime, wanted: set) -> dict:
 def _is_entity(owner: dict) -> bool:
     import deep_prospect_batch
     return deep_prospect_batch.is_entity(owner or {})
+
+
+_TRUST_RX = re.compile(r"\btrust\b|\btrustee\b|\brevocable\b|\bliving tr\b", re.I)
+
+
+def _is_trust(owner: dict) -> bool:
+    """A trust (not a company) owns it: the owner's company or name says trust."""
+    said = " ".join(str(owner.get(k) or "") for k in ("company", "first_name", "last_name", "name"))
+    return bool(_TRUST_RX.search(said)) and not re.search(r"\b(llc|inc|corp|l\.l\.c|company|lp|ltd)\b", said, re.I)
 
 
 def _parse(v) -> datetime | None:
@@ -554,9 +603,10 @@ def _one(ctx: Ctx, st: dict, u: str, entry: str, memo: dict, state: dict, leads_
         remember(done=True, skipped="no longer a lead (%s)" % (status or "no status"))
         ctx.out.tally["no longer a lead when it was checked"] += 1
         return "done"
-    if _is_entity(rec.get("owner") or {}):
+    owner = rec.get("owner") or {}
+    if _is_entity(owner) and (st["skip_trusts"] or not _is_trust(owner)):
         remember(done=True, skipped="a company or a trust owns it")
-        ctx.out.tally["owned by a company or a trust (people only)"] += 1
+        ctx.out.tally["owned by a company%s" % (" or a trust (people only)" if st["skip_trusts"] else " (trusts are kept)")] += 1
         return "done"
     try:
         custom = ctx.crm.custom_fields(u) or {}
@@ -582,7 +632,7 @@ def _one(ctx: Ctx, st: dict, u: str, entry: str, memo: dict, state: dict, leads_
         ctx.out.problem("gave up on the county tax for %s after %d tries: its note says Unknown" % (addr(rec), n))
     elif tax["status"] == "unreadable":
         ctx.out.problem("the county tax bills for %s could not be read: back taxes left blank and Unknown" % addr(rec))
-    items = encumbrances(rec, custom, tax)
+    items = encumbrances(rec, custom, tax, st["items"])
     wrote = _write(ctx, st, rec, custom, items, state)
     found = {it["key"]: it["value"] for it in items}
     remember(done=True, tax=tax.get("status"), found=found, wrote=wrote)
@@ -600,14 +650,14 @@ def _one(ctx: Ctx, st: dict, u: str, entry: str, memo: dict, state: dict, leads_
 def run_encumbrance(ctx: Ctx) -> None:
     st = settings(ctx.stage)
     wanted = {s.strip().lower() for s in st["lead_statuses"]}
-    leads_all = wanted | lanes.LEAD_STATUSES
+    leads_all = wanted if st["count_moves_from_other_leads"] else wanted | lanes.LEAD_STATUSES
     if st["sync"]:
         leadclock.sync_logs(ctx, ("state",))
     mark_key = (KV if ctx.live else KV_PLAN) % ctx.stage.id
     memo_key = MEMO if ctx.live else MEMO_PLAN
     mark = _parse(store.kv_get(mark_key))
     since = (mark - activity.OVERLAP) if mark else ctx.now - timedelta(days=int(st["first_window_days"]))
-    entries = sorted(lead_entries(since, wanted).items(), key=lambda kv: kv[1])
+    entries = sorted(lead_entries(since, wanted, st["count_moves_from_other_leads"]).items(), key=lambda kv: kv[1])
     state = {"county_down": "", "fields": None, "fields_failed": False, "missing": [], "filled": 0}
     pending: list[datetime] = []
     read = 0

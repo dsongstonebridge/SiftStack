@@ -207,6 +207,7 @@ def run(check, tmp: Path) -> None:
         _alerts(check)
         _county(check)
         _encumbrances(check)
+        _tulsa(check)
         _house(check)
     finally:
         encumbrance._fetch, taxwatch._fetch = real_fetch
@@ -558,6 +559,114 @@ def _encumbrances(check) -> None:
     check(roll_d.calls == [("21 Down St", "Knox")] and not crm_d.writes and not memo2.get("tries")
           and d1.tally.get("new leads waiting for the county tax site") == 2,
           "once the county site fails in a run, the rest wait without being asked and without spending a try")
+    config.MODE = "dry"
+
+
+# ---------------------------------------------------------------------- 3b. Tulsa: back taxes only, Warm and Hot
+def _tulsa(check) -> None:
+    from .autopilot import encumbrance as en, ledger, sweep, tulsatax
+    print("  Tulsa back taxes (the Treasurer, Warm and Hot leads only, a board note)")
+
+    # the county lookup itself, on stand-ins for the Assessor and the Treasurer
+    keep = (tulsatax.parcel_owner, tulsatax.UNPAID)
+    rows = [{"tax_year": 2024, "parcel_id": "76400-83-10-43220", "amount": 410.25},
+            {"tax_year": 2025, "parcel_id": "76400-83-10-43220", "amount": 512.10},
+            {"tax_year": 2026, "parcel_id": "76400-83-10-43220", "amount": 600.00},
+            {"tax_year": 2023, "parcel_id": "76400-83-10-43220", "amount": -35.00},
+            {"tax_year": 2024, "parcel_id": "99999-00-00-00000", "amount": 900.00}]
+    asked = []
+
+    def unpaid(owner, unpaid_only):
+        asked.append((owner, unpaid_only))
+        return [dict(r) for r in rows]
+
+    try:
+        tulsatax.parcel_owner = lambda street: ("EXAMPLE, PAT", "", "R76400831043220")
+        tulsatax.UNPAID = unpaid
+        got = tulsatax.county_tax("1 Test St", "Tulsa", now=datetime(2026, 12, 11))
+        check(got["amount"] == 922.35 and got["years"] == ["2024", "2025"] and got["account"] == "R76400831043220",
+              "Tulsa: only past years count as late; this year's bill, a credit and another parcel are left out")
+        check(asked == [("EXAMPLE, PAT", False), ("EXAMPLE, PAT", True)],
+              "the Treasurer is searched by the Assessor's owner of record")
+        got = tulsatax.county_tax("1 Test St", "Tulsa", now=datetime(2027, 1, 2))
+        check(got["years"] == ["2024", "2025", "2026"], "on January 1 last year's bill becomes late")
+        rows[:] = [{"tax_year": 2024, "parcel_id": "11111-00-00-00000", "amount": 5.0}]
+        try:
+            tulsatax.county_tax("1 Test St", "Tulsa", now=datetime(2026, 12, 11))
+            check(False, "a parcel the Treasurer does not list under the owner is unreadable, not a zero")
+        except en.Unreadable:
+            check(True, "a parcel the Treasurer does not list under the owner is unreadable, not a zero")
+        tulsatax.parcel_owner = lambda street: (None, "no Assessor parcel matched 1 Test St", "")
+        check(tulsatax.county_tax("1 Test St", "Tulsa") is None, "no Assessor parcel at the street is None")
+        tulsatax.parcel_owner = lambda street: (None, "2 parcels matched", "")
+        try:
+            tulsatax.county_tax("1 Test St", "Tulsa")
+            check(False, "two parcels at one street is unreadable")
+        except en.Unreadable:
+            check(True, "two parcels at one street is unreadable")
+    finally:
+        tulsatax.parcel_owner, tulsatax.UNPAID = keep
+
+    # the stage, set up the way Stonebridge runs it
+    stage = {"kind": "encumbrance", "owner": "sales", "mode": "live", "schedule": "every 30 min 08:00-19:00 Mon-Sat",
+             "gate_allow": ["lead"], "lead_statuses": ["Warm Lead", "Hot Lead"], "count_moves_from_other_leads": True,
+             "items": ["tax"], "write_fields": False, "skip_trusts": False, "note_head": "Back taxes check"}
+    pol = _policy({"t_lead": stage})
+    h = timedelta(hours=1)
+
+    def ok_home(u, street, status, **kw):
+        r = _home(u, street, "Tulsa", status, **kw)
+        r["address"].update({"city": "Tulsa", "state": "OK", "postal_code": "74112"})
+        return r
+
+    recs = [ok_home("t1", "1 Owed St", "Warm Lead"),
+            ok_home("t2", "2 Clear St", "Hot Lead"),
+            ok_home("t3", "3 New St", "new_lead"),
+            ok_home("t4", "4 Trust St", "Warm Lead", owner={"uuid": "o-t4", "first_name": None, "last_name": None,
+                                                           "company": "Example Family Revocable Trust", "phones": []}),
+            ok_home("t5", "5 Llc St", "Warm Lead", owner={"uuid": "o-t5", "first_name": None, "last_name": None,
+                                                         "company": "Example Holdings LLC", "phones": []})]
+    log = [status_ev(50, "t1", NOW - 2 * h, "new_lead", "Warm Lead"),
+           status_ev(51, "t2", NOW - 3 * h, "prospecting", "Hot Lead"),
+           status_ev(52, "t3", NOW - 4 * h, "prospecting", "new_lead"),
+           status_ev(53, "t4", NOW - 5 * h, "Cold Lead", "Warm Lead"),
+           status_ev(54, "t5", NOW - 6 * h, "prospecting", "Warm Lead")]
+    answers = {"1 Owed St": {"amount": 922.35, "years": ["2024", "2025"], "account": "R76400831043220"},
+               "2 Clear St": {"amount": 0.0, "years": [], "account": "R1"},
+               "4 Trust St": {"amount": 0.0, "years": [], "account": "R4"}}
+    calls = []
+
+    def roll(street, county, owner=""):
+        calls.append(street)
+        tulsatax._session["solves"] += 1 if street == "1 Owed St" else 0    # one captcha solve per run
+        return copy.deepcopy(answers.get(street))
+
+    _wipe()
+    crm = EncCRM(recs, {}, ACCOUNT_FIELDS, log)
+    config.MODE = "live"
+    p1 = sweep.run("t_lead", crm=crm, now=NOW, pol=pol, plan=True, sources={"county_tax": roll})
+    check(not crm.writes and p1.head.startswith("Would fill the encumbrances on 3 of"),
+          "a plan run checks the Warm and Hot leads and writes nothing")
+    check("t3" not in [r[1] for r in crm.reads if r[0] == "record"],
+          "a New Lead is not checked: only Warm and Hot")
+    check(any(ln.startswith("1 Owed St, Tulsa: back taxes $922.35 for 2024 and 2025") for ln in p1.lines),
+          "the plan line names the back taxes and the years")
+    l1 = sweep.run("t_lead", crm=crm, now=NOW + timedelta(minutes=30), pol=pol, sources={"county_tax": roll})
+    notes = dict(crm.notes)
+    check(not any(w[0] == "field" for w in crm.writes), "no custom field is written: a board note only")
+    check(set(notes) == {"t1", "t2", "t4"} and l1.acted == 3,
+          "New Lead to Warm counts, a move from Cold Lead counts, a trust-owned house is kept, a company's is skipped")
+    n1 = notes.get("t1", "")
+    check(n1.startswith("Back taxes check, filled when this became a lead (Nov 16, 2026):\nBack taxes: $922.35 "
+                        "delinquent county tax for 2024 and 2025. Source: Tulsa County Treasurer bills (city and school "
+                        "taxes are on the same bill; this year's bill is not late until January 1)")
+          and "Liens:" not in n1 and "Mortgage:" not in n1 and "HOA:" not in n1,
+          "the note is headed Back taxes check, names the Treasurer, and carries back taxes only")
+    check("Back taxes: None delinquent. Source: Tulsa County Treasurer bills" in notes.get("t2", ""),
+          "nothing owed says None delinquent")
+    check(abs(l1.usd - en.SOLVE_USD) < 1e-9 and p1.usd == 0,
+          "a live run books its captcha solve as spend")
+    check(len([e for e in ledger.events(action="encumbrance")]) == 3, "each checked lead is in the ledger")
     config.MODE = "dry"
 
 

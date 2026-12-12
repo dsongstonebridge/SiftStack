@@ -1091,6 +1091,69 @@ def get_property_message_board(property_uuid: str) -> list[dict]:
     return _page_items(body)
 
 
+_BOARD_DELETE_MIN_START = 15
+
+
+def delete_property_message_board_post(property_uuid: str, message_uuid: str,
+                                       expected_start: str) -> dict:
+    """Delete exactly ONE post from a PROPERTY's Message Board. Destructive.
+
+    Jeff, 2026-12-11: allowed only if it stays careful and one post at a time,
+    never widespread. So, by design:
+    - One property uuid and one message uuid per call, both plain strings.
+      There is no list/bulk form and there must never be one: to remove two
+      posts, make two calls, each with its own check.
+    - `expected_start` must be the first characters of that post's text (at
+      least 15). The board is read first; the post must be on it under that
+      exact uuid AND start with that text, or nothing is deleted. This stops a
+      wrong or stale uuid from removing a teammate's note.
+    - After the delete the board is read again: exactly that one uuid must be
+      gone and every other post still there. Anything else raises.
+    - Dry-run mode deletes nothing.
+    Returns the post that was removed. First used live 2026-12-11 to remove two
+    duplicate title-research posts (Nicholson, Brown) after their content was
+    folded into the original posts.
+    """
+    if not isinstance(property_uuid, str) or not isinstance(message_uuid, str):
+        raise ValueError("one property uuid and one message uuid, as plain strings")
+    property_uuid, message_uuid = property_uuid.strip(), message_uuid.strip()
+    if not property_uuid or not message_uuid or "," in message_uuid or " " in message_uuid:
+        raise ValueError("exactly one message uuid is required")
+    start = (expected_start or "").strip()
+    if len(start) < _BOARD_DELETE_MIN_START:
+        raise ValueError(f"expected_start must be at least {_BOARD_DELETE_MIN_START} "
+                         "characters of the post's own text")
+
+    before = get_property_message_board(property_uuid)
+    hits = [p for p in before if p.get("uuid") == message_uuid]
+    if len(hits) != 1:
+        raise DataSiftAPIError(f"post {message_uuid} is not on property {property_uuid}'s "
+                               "board; nothing deleted")
+    post = hits[0]
+    if not (post.get("message") or "").strip().startswith(start):
+        raise DataSiftAPIError(f"post {message_uuid} does not start with the expected text; "
+                               "nothing deleted")
+
+    if _DRY_RUN:
+        logger.info("DRY RUN - would delete board post %s on property %s: %r",
+                    message_uuid, property_uuid, start[:60])
+        return post
+
+    logger.info("Deleting ONE board post %s on property %s: %r",
+                message_uuid, property_uuid, start[:60])
+    _request("DELETE",
+             f"{CORE_BASE}/api/internal/property/{property_uuid}/message/{message_uuid}/")
+
+    after_ids = {p.get("uuid") for p in get_property_message_board(property_uuid)}
+    before_ids = {p.get("uuid") for p in before}
+    removed = before_ids - after_ids
+    if message_uuid in after_ids or removed != {message_uuid}:
+        raise DataSiftAPIError(f"board check after delete failed on property {property_uuid}: "
+                               f"removed {sorted(removed)}, target still there: "
+                               f"{message_uuid in after_ids}")
+    return post
+
+
 def upload_property_document(property_uuid: str, file_path: str) -> dict:
     """Attach a file to the record's Documents tab. A Message Board post cannot
     carry a file (the Message object has no attachment field), so a document is

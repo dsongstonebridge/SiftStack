@@ -52,6 +52,16 @@ UNREACHABLE_LIMIT = 2
 SPAM_CODE = "30007"
 WORDING_ALARM = 3       # spam blocks of one wording within WORDING_DAYS
 WORDING_DAYS = 7
+# Wordings Jeff is watching himself: label -> (count blocks since, his limit).
+# While watched, the general 3-in-7-days "retire it" line is not shown for it;
+# every new block posts "N of LIMIT", and at the limit the post says to remove
+# it. The agent does NOT remove it on its own: Jeff decides.
+# Example entry (label as wording_of() gives it):
+#   'touch 3: "Hey {first}! {sender} here. ..."': ("2026-12-14", 4),
+# First use 2026-12-14: Jeff watched heir touch 3 "I buy houses around {city}
+# and I'd take {addr} exactly as it is" (limit 4); it reached 3 the same
+# morning and he retired it, so the entry was removed.
+WATCHED_WORDINGS: dict[str, tuple[str, int]] = {}
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS delivery_failures (
@@ -200,6 +210,18 @@ def blocked_wordings() -> dict[str, int]:
     return {w: n for w, n in rows}
 
 
+def watched_counts() -> dict[str, tuple[int, int]]:
+    """Watched wording -> (spam blocks since its start date, Jeff's limit)."""
+    out = {}
+    with store.tx() as c:
+        c.execute(SCHEMA)
+        for wording, (since, limit) in WATCHED_WORDINGS.items():
+            n = c.execute("SELECT count(*) FROM delivery_failures WHERE code=? AND wording=?"
+                          " AND seen_at>=?", (SPAM_CODE, wording, since)).fetchone()[0]
+            out[wording] = (n, limit)
+    return out
+
+
 def unreachable_phones(phones: set[str] | None = None) -> list[str]:
     """Numbers with UNREACHABLE_LIMIT or more 30003 failures (all, or just `phones`)."""
     with store.tx() as c:
@@ -260,9 +282,19 @@ def _message(new: list[dict]) -> str:
     # hand) labels as "other:" and cannot be retired again, so naming it on
     # every alert read as if it were still being sent (Jeff, 2026-10-12).
     hot = {w: n for w, n in blocked_wordings().items()
-           if n >= WORDING_ALARM and not w.startswith("other:")}
+           if n >= WORDING_ALARM and not w.startswith("other:") and w not in WATCHED_WORDINGS}
     for w, n in sorted(hot.items(), key=lambda x: -x[1]):
         lines.append(f"WORDING BLOCKED AS SPAM {n}x in {WORDING_DAYS} days, retire it: {w}")
+    new_spam = {it["wording"] for it in new if it["code"] == SPAM_CODE}
+    for w, (n, limit) in watched_counts().items():
+        if w not in new_spam:
+            continue
+        since = WATCHED_WORDINGS[w][0]
+        if n >= limit:
+            lines.append(f"JEFF: WATCHED WORDING HIT YOUR LIMIT, blocked as spam {n}x since {since}"
+                         f" (limit {limit}). Time to remove it: {w}")
+        else:
+            lines.append(f"Watched wording blocked as spam {n} of {limit} since {since}: {w}")
     suppressed = [it for it in new if it["code"] in NEVER_TEXTABLE]
     if suppressed:
         lines.append(f"{len(suppressed)} number(s) can never take a text and were added to the"

@@ -79,7 +79,9 @@ RETIRED = {
     2: ["Hey {first}, just floating my last text back up in case it got buried. Is {addr} your property? Thanks! {sender}",
         "Hi {first}, I reached out the other day and wasn't sure my text went through. Is {addr} your place? {sender} here."],
     3: ["Hi {first}, I'm {sender}, a local buyer here in {city}. If your family ever wanted to sell {addr} as it sits, would you want a number on it?",
-        "Hi, {sender} here. I'm a local buyer in {city}. If {addr} is ever something your family wants to sell as is, would a number be useful?"],
+        "Hi, {sender} here. I'm a local buyer in {city}. If {addr} is ever something your family wants to sell as is, would a number be useful?",
+        # 2026-12-14 (Jeff): heir touch 3, spam-blocked 3 of 4 sends that morning.
+        "Hey {first}! {sender} here. I buy houses around {city} and I'd take {addr} exactly as it is, nothing to fix or clean out. Worth a quick chat?"],
 }
 
 
@@ -124,7 +126,8 @@ HEIR_TOUCH2_NONAME = [
 ]
 HEIR_TOUCH3 = [
     "Hi {first}, {sender} here in {city}. If your family ever wanted to sell {addr} as it sits, would you want a number on it?",
-    "Hey {first}! {sender} here. I buy houses around {city} and I'd take {addr} exactly as it is, nothing to fix or clean out. Worth a quick chat?",
+    # RETIRED 2026-12-14 (Jeff): "I buy houses around {city} and I'd take {addr} exactly as it is"
+    # was spam-blocked (30007) 3 of 4 sends that morning, 4 of 13 overall. Now in RETIRED[3].
     "Hi {first}, {sender} again. If {addr} is ever something the family wants to move on, I can make it simple. Would that be worth talking about?",
 ]
 HEIR_TOUCH3_NONAME = [

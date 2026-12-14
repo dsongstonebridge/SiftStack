@@ -111,6 +111,13 @@ def find_record(query: str) -> tuple[dict | None, str]:
         return (rec, "") if rec else (None, "No record with uuid %s." % q)
     hits = crm.search_by_address(q, limit=5) or []
     if not hits:
+        # "7710 S Braden Ave, Tulsa OK" never equals a record's street, so a pasted line with the
+        # city on it read as "not in the account" (Braden, 2026-12-14). Retry on the street alone.
+        from post_walkthrough import split_line
+        street = split_line(q)[0].strip()
+        if street and street != q:
+            hits = crm.search_by_address(street, limit=5) or []
+    if not hits:
         return None, "No record in this account matches %r." % q
     if len(hits) > 1:
         lines = ["%s  %s  %s" % (h.get("uuid", ""), compact_record(h)["address"], record_url(h.get("uuid", ""))) for h in hits]

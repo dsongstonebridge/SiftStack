@@ -362,6 +362,20 @@ def run(check, tmp: Path) -> None:
               "record lookup reads the record and keeps phone numbers out of the model")
         amb = asyncio.run(by["record_lookup"].handler({"record": "12 Oak St"}))
         check(amb.get("is_error") and U3 in _text_of(amb) and U4 in _text_of(amb), "an ambiguous address lists the matches")
+        # 2026-12-14 (Braden): the real search matches the street as a prefix, so a line with the city on
+        # it found nothing and Russell said the house was not in the account. It retries on the street.
+        class _Strict(FakeCRM):
+            def search_by_address(self, q, limit=10, offset=0):
+                return [REC] if "123 main st".startswith(q.lower()) else []
+        keep_crm, tools.CRM = tools.CRM, _Strict()
+        try:
+            city = asyncio.run(by["record_lookup"].handler({"record": "123 Main St, Knoxville TN"}))
+            gone = asyncio.run(by["record_lookup"].handler({"record": "999 Nowhere Rd, Knoxville TN"}))
+        finally:
+            tools.CRM = keep_crm
+        check(not city.get("is_error") and '"owner": "Pat Example"' in _text_of(city),
+              "a street line with the city and state on it still finds the record")
+        check(gone.get("is_error") and "No record" in _text_of(gone), "a house that is not there is still said plainly")
         pl = asyncio.run(by["sms_replies"].handler({"details": "x"}))
         check(pl.get("is_error") and "not wired" in _text_of(pl) and "sms_agent" in _text_of(pl),
               "a planned workflow says so and how it runs by hand")

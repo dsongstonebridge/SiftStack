@@ -21,3 +21,11 @@ Skills for REI/
 *.mov
 *.xlsx
 *.pdf
+
+# KPI reports carry names/addresses; logins stay on the volume (Quinn 3b)
+kpi-engine/reports/
+kpi-engine/manual_calls.csv
+kpi-engine/reisift_token.txt
+kpi-bot/posts/
+kpi-bot/run_log.txt
+**/service_account.json

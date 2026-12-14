@@ -26,6 +26,10 @@ COPY src/ ./src/
 # The team (roster, briefs, generated TEAM.md) and the skill library the employees carry.
 COPY team/ ./team/
 COPY skills/ ./skills/
+# Stonebridge (Quinn 3b): the KPI posts' code, run by src/agents/kpi_keeper.py when GitHub refuses a run.
+# Its settings and reports live on the volume (/data/kpi), never in the image.
+COPY kpi-engine/ ./kpi-engine/
+COPY kpi-bot/ ./kpi-bot/
 # The locked Knox material list (sku_pricing): without it Knox and Blount rehab is priced from the
 # engine tables, a different number from the workstation's.
 COPY data/master_materials_locked_37914.json ./data/

@@ -29,3 +29,5 @@ pdfminer.six>=20221105 # tax_sale_results: reads the Trustee's results PDF one p
 websockets>=15.0    # Slack Socket Mode (src/agents/slack_socket.py); the brain starts without it
 shapely>=2.0        # buildable_lots: vacant_land.py's parcel geometry (2.1.2 is what the tests ran on)
 2captcha-python>=2.0.7   # tulsatax: solves the Tulsa Treasurer's Turnstile captcha (about $0.0015 a solve)
+gspread>=6.0.0       # kpi-engine/fill_sheet.py + kpi-bot (Quinn 3b)
+google-auth>=2.0.0

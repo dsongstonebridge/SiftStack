@@ -69,6 +69,8 @@ def _startup() -> None:
     # Stonebridge (Quinn step 3): the SMS agent + Number health post, off unless AGENTS_SMS_KEEPER says so.
     from . import sms_keeper
     _worker["sms"], _worker["sms_stop"] = sms_keeper.start_thread()
+    from . import kpi_keeper
+    _worker["kpi"], _worker["kpi_stop"] = kpi_keeper.start_thread()
     first_hello()
     if slack_app.mode() == "bot" and not store.kv_get(DEAF_KEY).startswith("heard"):
         # Until the hello has landed AND Slack has been heard from, something is still to check.
@@ -82,6 +84,13 @@ def _sms_status() -> dict:
     from . import sms_keeper
     st = sms_keeper.KEEPER.status()
     st["thread_alive"] = bool(_worker.get("sms") and _worker["sms"].is_alive())
+    return st
+
+
+def _kpi_status() -> dict:
+    from . import kpi_keeper
+    st = kpi_keeper.KEEPER.status()
+    st["thread_alive"] = bool(_worker.get("kpi") and _worker["kpi"].is_alive())
     return st
 
 
@@ -240,6 +249,7 @@ def health() -> dict:
             if config.PEOPLE_WORKER else None,
             "clock_alive": bool(_worker.get("clock") and _worker["clock"].is_alive()),
             "sms_keeper": _sms_status(),
+            "kpi_keeper": _kpi_status(),
             "datasift_webhook_tests": {slug: store.kv_get("datasift:webhook_test:%s" % slug)
                                        for slug in router.routes(roster)},
             "kpi_sources": _kpi_sources_health(),

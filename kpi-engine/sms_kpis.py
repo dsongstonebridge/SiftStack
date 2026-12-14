@@ -98,41 +98,36 @@ def _local(iso: str) -> datetime.datetime | None:
 
 # ---------------------------------------------------------------- smrtPhone log
 def fetch_log(since: str) -> list[dict]:
-    """SMS log rows created on/after `since` (YYYY-MM-DD, Tulsa time), newest first."""
+    """SMS log rows created on/after `since` (YYYY-MM-DD, Tulsa time), newest first, in the old
+    log's row shape. Reads smrtPhone's new logs feed (the old /logs/sms/filtered 404s since
+    ~2026-12-01). The new feed names `smrtphone_number` (ours) and `phone_number` (theirs), so
+    from/to flip with the direction. Texts sent through the API carry no message_id and no user:
+    those are the agent's (the old log's source "api"); their id stays 0 so it never matches a
+    delivery_failures log_id."""
     import smrtphone_calls as sc
 
     cookie = sc._cookie_header()
     rows: list[dict] = []
-    for page in range(30):          # 200 a page; the log only keeps ~30 days anyway
-        form = {"draw": "1", "start": str(page * 200), "length": "200",
-                "search[value]": "", "search[regex]": "false",
-                "order[0][column]": "0", "order[0][dir]": "desc"}
-        for i, col in enumerate(LOG_COLUMNS):
-            form.update({f"columns[{i}][data]": col, f"columns[{i}][name]": col,
-                         f"columns[{i}][searchable]": "true", f"columns[{i}][orderable]": "true",
-                         f"columns[{i}][search][value]": "", f"columns[{i}][search][regex]": "false"})
-        req = urllib.request.Request(
-            sc.BASE + "/logs/sms/filtered", method="POST",
-            data=urllib.parse.urlencode(form).encode(),
-            headers={"cookie": cookie, "user-agent": sc.UA, "x-requested-with": "XMLHttpRequest",
-                     "content-type": "application/x-www-form-urlencoded; charset=UTF-8",
-                     "origin": sc.BASE, "referer": sc.BASE + "/logs/sms"})
-        with urllib.request.urlopen(req, timeout=90) as r:
-            body = r.read().decode("utf-8", "replace")
-        if not body.lstrip().startswith("{"):
-            raise sc.SessionExpired("smrtPhone login expired - run smrtphone_login.bat")
-        page_rows = json.loads(body).get("data") or []
+    for page in range(1, 61):       # 100 a page; the log only keeps ~30 days anyway
+        items, last = sc.segments(cookie, "sms_message", page)
         oldest = None
-        for r in page_rows:
-            created = (r.get("created") or {}).get("date") or ""   # local Chicago time
-            r["_day"], r["_time"] = created[:10], created[:19]
+        for seg in items:
+            dt = sc.seg_local(seg.get("interaction_at") or seg.get("created_at"))
+            local = dt.strftime("%Y-%m-%d %H:%M:%S") if dt else ""
+            inbound = (seg.get("call_direction") or "").lower() == "inbound"
+            ours, theirs = seg.get("smrtphone_number") or "", seg.get("phone_number") or ""
+            mid = seg.get("message_id")
+            r = {"id": mid or 0, "fromNum": theirs if inbound else ours, "toNum": ours if inbound else theirs,
+                 "content": seg.get("content_text") or "", "direction": "inbound" if inbound else "outbound",
+                 "delivery_status": seg.get("delivery_status") or "", "delivery_code": seg.get("delivery_code") or "",
+                 "source": "" if (mid or seg.get("user_name") or inbound) else "api",
+                 "_day": local[:10], "_time": local[:19]}
             if r["_day"] >= since:
                 rows.append(r)
             oldest = r["_day"] or oldest
-        if not page_rows or (oldest and oldest < since):
+        if not items or (oldest and oldest < since) or (last and page >= last):
             break
     return rows
-
 
 # ---------------------------------------------------------------- agent database
 def load_agent(db: Path) -> dict | None:

@@ -81,7 +81,9 @@ RETIRED = {
     3: ["Hi {first}, I'm {sender}, a local buyer here in {city}. If your family ever wanted to sell {addr} as it sits, would you want a number on it?",
         "Hi, {sender} here. I'm a local buyer in {city}. If {addr} is ever something your family wants to sell as is, would a number be useful?",
         # 2026-12-14 (Jeff): heir touch 3, spam-blocked 3 of 4 sends that morning.
-        "Hey {first}! {sender} here. I buy houses around {city} and I'd take {addr} exactly as it is, nothing to fix or clean out. Worth a quick chat?"],
+        "Hey {first}! {sender} here. I buy houses around {city} and I'd take {addr} exactly as it is, nothing to fix or clean out. Worth a quick chat?",
+        # 2026-12-14 (Jeff): heir touch 3 no-name, spam-blocked 3 of 3 sends.
+        "Hello! I buy houses around {city} as they sit. If {addr} ever comes up, would you want me to take a look? {sender}"],
 }
 
 
@@ -129,10 +131,14 @@ HEIR_TOUCH3 = [
     # RETIRED 2026-12-14 (Jeff): "I buy houses around {city} and I'd take {addr} exactly as it is"
     # was spam-blocked (30007) 3 of 4 sends that morning, 4 of 13 overall. Now in RETIRED[3].
     "Hi {first}, {sender} again. If {addr} is ever something the family wants to move on, I can make it simple. Would that be worth talking about?",
+    # Added 2026-12-14 (Jeff approved both) to replace the retired "I buy houses" wording.
+    "Hi {first}, {sender} here. Would your family ever consider selling {addr}? No rush at all, just curious.",
+    "Hey {first}, {sender} again. If you or your family ever think about selling {addr}, would you be open to a quick chat about it?",
 ]
 HEIR_TOUCH3_NONAME = [
     "Hi, {sender} here in {city}. If {addr} is ever something your family wants to sell as is, would a number be useful?",
-    "Hello! I buy houses around {city} as they sit. If {addr} ever comes up, would you want me to take a look? {sender}",
+    # RETIRED 2026-12-14 (Jeff): "Hello! I buy houses around {city} as they sit" was
+    # spam-blocked 3 of 3 sends. Now in RETIRED[3].
 ]
 HEIR_TOUCH4 = [
     "Hi {first}, {sender} here. I'll stop texting after this one. If {addr} ever comes up down the road, I'm around. Take care!",

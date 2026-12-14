@@ -1093,7 +1093,7 @@ stages:
     # through the booking workflow. `outcomes:` changes what an outcome makes the next task.
     gate_allow: [lead]
     offers_board: Acquisitions
-    comps_workflow: quick_screen
+    comps_workflow: ""     # Stonebridge (Jeff 2026-12-14): quick screen is command only; a booked walkthrough no longer starts one
     comps_agent: sales
     outcome_grace_hours: 24
     give_up_days: 14
@@ -1846,7 +1846,7 @@ stages:
   lead_encumbrances:
     kind: encumbrance
     owner: sales
-    mode: "live"     # Stonebridge (Jeff 2026-12-11): live; back taxes only, Warm/Hot leads, a property board note, ~$0.0015 captcha per run
+    mode: "live"     # Stonebridge (Jeff 2026-12-11): live; back taxes only. Jeff 2026-12-14: taken OFF the schedule (AGENTS_SCHEDULE_ONLY), command only with a spend warning
     schedule: "every 30 min 08:00-19:00 Mon-Sat"
     summary: When a record becomes a lead, its encumbrances are filled in from what can be checked (delinquent county tax from the Trustee's own bills, the liens our lien records put on it, the mortgage on the record), with Unknown where nothing was checked, in a note and in the intake fields that exist.
     # The lesson: "Fill the encumbrance fields: mortgage balance, months behind, back taxes (Unknown

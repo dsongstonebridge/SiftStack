@@ -35,6 +35,36 @@ OPT_OUT = [
     r"\bleave\s+me\s+alone\b",
     r"\blose\s+my\s+number\b",
     r"\bnever\s+(text|contact|message)\s+me\b",
+    # 2026-12-11 (Jeff): 16 real stop requests were filed as OTHER because they
+    # were worded loosely, so the number was never set DNC in DataSift. Each line
+    # below is one of those replies.
+    # "Eric, STOP. We have no interest..." / "Not right address. Please stop!"
+    r"(?:^|[.!?,;:]\s*)stop\s*(?:[.!?,;:]|$)",
+    r"\bplease\s+stop\b(?!\s+by\b)",
+    # "STOP CALLINGGGGGG", "quit texting me", "Quit contacting numerous family members"
+    r"\b(?:stop|quit)\s+(?:text|messag|contact|call|send|bother)\w*",
+    # "please take my number off your messages"
+    r"\b(?:remove|take)\s+(?:me|us|my\s+(?:number|info)|our\s+number)\s+(?:off|from)\b",
+    # "Do not contact again." / "Do not contact will alert proper authorities"
+    # Start-of-message form is "contact" only: "Don't call before 5" or "Don't
+    # call, text me instead" is a scheduling reply, not a stop.
+    r"^\s*(?:do\s*not|don'?t|dont)\s+contact\b(?![\s,]+(?:my|her|him|them|the)\b)",
+    r"\b(?:do\s*not|don'?t|dont)\s+(?:contact|text|message|call)\s+(?:me|us|again|this\s+number|any\s*more)\b",
+    # "Do not call list applies to texts too. Get lost you scummy loser."
+    r"\bdo\s+not\s+call\s+list\b",
+    r"\bget\s+lost\b",
+    # "Go away diego" / "diego please go away". Only at the start, so "I want
+    # this foreclosure to go away" (a motivated seller) is not a stop.
+    r"^\s*(?:\w+,?\s+)?(?:please\s+)?go\s+away\b",
+    # "Leave me the fuck alone" / "Leave people alone"
+    r"\bleave\s+(?:me|us|people|my\s+family)\b.{0,25}\balone\b",
+    # "Wrong everything loose my info"
+    r"\blo+se\s+my\s+(?:number|info|information|contact)\b",
+    # Spanish "quiteme de su lista por favor", Bengali "stop"
+    r"\bqu[ií]t(?:e|a)me\b",
+    r"\bs[aá]qu?eme\b",
+    r"\bno\s+me\s+(?:escriba|escribas|mande|mandes|contacte|llame|llames|moleste|molestes)\b",
+    r"^\s*(?:স্টপ|alto|pare|parar|basta)\s*[.!]*\s*$",
 ]
 
 # Strong signals only. A wrong-number flip writes to the CRM and permanently
@@ -97,6 +127,20 @@ KEEPING_IT = [
     r"\bstay(ing)?\s+in\s+the\s+family\b",
     r"\b(never|not|won'?t|will\s+not)\s+(be\s+)?(going\s+to\s+|gonna\s+)?sell(ing)?\b",
     r"\bit'?s\s+not\s+for\s+sale\b",
+    # 2026-12-11 (Jeff): "Hi / Yes i am the right contact / But i do not want to
+    # sell the property" fell through to OTHER (no model connected), so the record
+    # was never stopped or marked Correct. Same miss on 11-19 ("I do. But I am not
+    # looking to sell at this time.") and 10-27 ("We are not looking to sell.").
+    # Conditional phrasings stay out: "don't want to sell for less than...",
+    # "...unless", "...to an investor" can be an opening, not a no.
+    r"\b(?:do\s+not|don'?t|dont|does\s+not|doesn'?t|did\s+not|didn'?t)\s+(?:really\s+|even\s+|currently\s+)?"
+    r"(?:want|wish|plan|intend|need)\s+(?:to\s+|on\s+)?sell(?:ing)?\b"
+    r"(?!\s+(?:it\s+|the\s+\w+\s+)?(?:for\s+(?:less|under|cheap|below|that|what)|unless|below|under|cheap"
+    r"|to\s+an?\s+investor|to\s+investors|to\s+a\s+wholesaler))",
+    r"\b(?:not|n'?t)\s+(?:really\s+|currently\s+|even\s+)?(?:looking|planning|trying|wanting)\s+(?:to\s+|on\s+)?sell(?:ing)?\b"
+    r"(?!\s+(?:it\s+|the\s+\w+\s+)?(?:for\s+(?:less|under|cheap|below|that|what)|unless|below|under|cheap"
+    r"|to\s+an?\s+investor|to\s+investors|to\s+a\s+wholesaler))",
+    r"\bno\s+(?:plans?|intentions?|desire)\s+(?:of|to|on)\s+sell(?:ing)?\b",
 ]
 
 # Confirming the number is right is NOT a signal about selling. Touch 1 asks
@@ -194,6 +238,27 @@ class Classification:
             "source": self.source,
             "rationale": self.rationale,
         }
+
+
+# An UNMISTAKABLE yes to "is <street> yours?" (Jeff, 2026-10-07). The WHOLE
+# reply has to be the confirmation: "yes, but who is this?" is not one, and a
+# bare "no" is not here at all (to that question it means wrong person).
+# Stricter than OWNER_CONFIRMED on purpose, because a match marks the number
+# CORRECT in DataSift and stops texts to every other number on the record.
+_YES_CORE = (
+    r"(?:yes|yeah|yea|yep|yup|ya|sure|correct|it is|yes it is|it sure is|sure is"
+    r"|yes ma'?am|yes sir|that'?s me|this is (?:me|she|he|her|him)"
+    r"|that'?s mine|it'?s mine|i do|we do"
+    r"|that'?s (?:my|our) (?:house|property|home|place|address))"
+)
+UNMISTAKABLE_YES = re.compile(rf"^(?:yes |yeah |yep |yup )?{_YES_CORE}$")
+
+
+def is_unmistakable_yes(text: str) -> bool:
+    """True only when the whole reply is a plain yes/that's me."""
+    t = (text or "").lower().replace("’", "'")
+    t = " ".join("".join(ch if ch.isalnum() or ch in "' " else " " for ch in t).split())
+    return bool(t) and bool(UNMISTAKABLE_YES.match(t))
 
 
 def _hit(text: str, patterns: list[str]) -> Optional[str]:

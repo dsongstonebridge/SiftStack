@@ -31,7 +31,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 from typing import Optional
 
-from . import config, crm, respond, seed, sender_pool, store
+from . import config, crm, dp_numbers, respond, seed, sender_pool, store
 from .knowledge import touches
 
 log = logging.getLogger(__name__)
@@ -72,6 +72,13 @@ class Source:
     title: str
     share: float
     deep: bool = False
+    # Jeff, 2026-10-09: "continue" = finish sequences already started from this
+    # source, but start nobody new (no touch 1) until he says so.
+    continue_only: bool = False
+    # Jeff, 2026-10-26: `newnums` = a deep-prospect preset. Text ONLY the new
+    # SmartSkip Dial First/Second numbers (dp_numbers), each starting its own
+    # four touches, never the old numbers that forced the deep prospect.
+    new_numbers_only: bool = False
 
 
 SOURCES = [
@@ -84,6 +91,30 @@ SOURCES = [
     Source("FTM - 03 Call Attempt 1", 0.05, deep=True),
 ]
 
+
+def _sources_from_env(raw: str) -> list:
+    """SMS_AGENT_CAMPAIGN_SOURCES -> [Source]. Refuses a malformed entry
+    outright, because a source that silently fails to parse is a book that
+    never gets texted."""
+    out = []
+    for part in [p.strip() for p in raw.split(";") if p.strip()]:
+        bits = [b.strip() for b in part.split("|")]
+        if len(bits) < 2 or not bits[0]:
+            raise ValueError(f"bad SMS_AGENT_CAMPAIGN_SOURCES entry: {part!r}")
+        flags = {b.lower() for b in bits[2:]}
+        unknown = flags - {"deep", "1", "true", "continue", "newnums", ""}
+        if unknown:
+            raise ValueError(f"bad SMS_AGENT_CAMPAIGN_SOURCES flag {sorted(unknown)} in {part!r}")
+        deep = bool(flags & {"deep", "1", "true"})
+        out.append(Source(bits[0], float(bits[1]), deep=deep,
+                          continue_only="continue" in flags,
+                          new_numbers_only="newnums" in flags))
+    return out
+
+
+if config.CAMPAIGN_SOURCES:
+    SOURCES = _sources_from_env(config.CAMPAIGN_SOURCES)
+
 # Kept so anything still importing it keeps working; the shares live above.
 STAGE_TOUCHES = [(s.title, 0) for s in SOURCES]
 
@@ -95,15 +126,33 @@ def _fingerprints() -> dict[int, list[str]]:
     identifies which touch a historical message came from.
     """
     out: dict[int, list[str]] = {}
-    for touch, (pool, noname) in enumerate(touches.POOLS, start=1):
-        marks = []
+    # Heir copy too (2026-10-26): deep-prospected relatives get it, and a
+    # touch the history cannot recognise is a touch 1 sent again forever.
+    pools = list(enumerate(touches.POOLS, start=1)) + list(enumerate(touches.HEIR_POOLS, start=1))
+    # Retired wordings: never sent again, but texts already sent with them
+    # must still count as their touch.
+    pools += [(t, (tmpls, [])) for t, tmpls in getattr(touches, "RETIRED", {}).items()]
+    # Touch 4 without the "last text" promise (Tier 2 SMS Prospecting). Still
+    # touch 4, so a number that got it moves on to the round, not to touch 4
+    # again. Tier 2 round texts (5-10) are NOT fingerprinted: they are counted
+    # by the touch number stored with each send (round2.history).
+    pools += [(4, (touches.TOUCH4_V2, touches.TOUCH4_V2_NONAME)),
+              (4, (touches.HEIR_TOUCH4_V2, touches.HEIR_TOUCH4_V2_NONAME))]
+    for touch, (pool, noname) in pools:
+        marks = out.setdefault(touch, [])
         for template in list(pool) + list(noname):
             # Longest literal run between merge fields, lowercased.
             literals = [p.strip() for p in re.split(r"\{[a-z]+\}", template)]
             best = max(literals, key=len)
             if len(best) >= 18:
                 marks.append(re.sub(r"\s+", " ", best.lower())[:60])
-        out[touch] = marks
+    # Touch 2 wordings tested on 2026-10-27 (Jeff) that are not in the pool.
+    # They went out as touch 2, so the history has to count them as touch 2,
+    # or those numbers get touch 2 again instead of moving on to touch 3.
+    out.setdefault(2, []).extend([
+        "following up on my last text. is",
+        "i reached out the other day about",
+    ])
     return out
 
 
@@ -157,6 +206,16 @@ def prior_touches(sms_log_rows: Optional[list] = None) -> dict[str, dict]:
     return history
 
 
+def _local_date(dt: datetime) -> date:
+    """The business-day date (Central), not the UTC date. "Yesterday" means
+    yesterday in Tulsa, so a text near midnight UTC is not counted a day early."""
+    from zoneinfo import ZoneInfo
+
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(ZoneInfo(config.CAMPAIGN_TZ)).date()
+
+
 def next_touch(entry: Optional[dict], min_days: int, today: date) -> tuple[Optional[int], str]:
     """Which touch this person is due, and why not if they are not.
 
@@ -180,13 +239,46 @@ def next_touch(entry: Optional[dict], min_days: int, today: date) -> tuple[Optio
     last = (entry or {}).get("last") or ""
     if last:
         try:
-            when = datetime.fromisoformat(last.replace("Z", "+00:00")).date()
+            when = _local_date(datetime.fromisoformat(last.replace("Z", "+00:00")))
         except ValueError:
             when = None
         if when and (today - when).days < min_days:
             waited = (today - when).days
             return None, f"touch {done} was {waited}d ago, waiting {min_days}d"
     return done + 1, ""
+
+
+SNAPSHOT_KEY = "untexted_good_numbers_2026_10_09"
+
+
+def untexted_snapshot() -> set:
+    """Good numbers that sat untexted on mid-sequence records on 2026-10-09.
+    They never get touch 1; every number that becomes good after that does."""
+    import json
+
+    raw = store.get_meta(SNAPSHOT_KEY)
+    return set(json.loads(raw)) if raw else set()
+
+
+def take_untexted_snapshot(titles: list) -> int:
+    """One-off: record today's untexted good numbers on records already in a
+    sequence. Reads only the records in the given presets."""
+    import json
+
+    hist = prior_touches([])
+    # A record counts as started if ANY of its numbers was ever texted, even
+    # one that has since gone bad.
+    started = {(store.lookup_phone(p) or {}).get("record_uuid") for p in hist}
+    found = set()
+    for title in titles:
+        rows, _ = seed.from_preset(title, keep_unresolved=True, stats={})
+        for r in rows:
+            nums = [store.clean_phone(g.get("phone"))
+                    for g in seed.all_textable_rows(dict(r), set())]
+            if r.get("uuid") in started or any(hist.get(n) for n in nums):
+                found |= {n for n in nums if n and not hist.get(n)}
+    store.set_meta(SNAPSHOT_KEY, json.dumps(sorted(found)))
+    return len(found)
 
 
 @dataclass
@@ -204,6 +296,13 @@ class Plan:
     holds: dict = field(default_factory=dict)
     unreached: list = field(default_factory=list)
     missing_presets: list = field(default_factory=list)
+    # Tulsa fork: (record_uuid, text) board notes explaining a skip.
+    board_notes: list = field(default_factory=list)
+    # Deep-prospected records: (source, record_uuid, street, {number: why}),
+    # why "" = new and eligible. What the review prints, number by number.
+    dp_review: list = field(default_factory=list)
+    # Records a cap stopped the build from even looking at, per source.
+    left_unvetted: dict = field(default_factory=dict)
 
 
 def build(sender_fallback: str = "", log_pages: int = 6,
@@ -218,7 +317,7 @@ def build(sender_fallback: str = "", log_pages: int = 6,
     from . import reconcile
 
     min_days = config.TOUCH_GAP_DAYS if min_days is None else min_days
-    today = today or datetime.now(timezone.utc).date()
+    today = today or _local_date(datetime.now(timezone.utc))
 
     try:
         sms_rows = reconcile.fetch_log(pages=log_pages)
@@ -229,6 +328,26 @@ def build(sender_fallback: str = "", log_pages: int = 6,
 
     history = prior_touches(sms_rows)
     plan = Plan()
+    # Every number we have EVER texted, touch or not (hand-typed texts too).
+    # A deep-prospected record's old numbers are in here; its new ones are not.
+    # phone -> FIRST date we texted it. dp_numbers only counts texts from
+    # before a record's deep prospect started, so this campaign's own touch 1
+    # does not turn its number "old" the next morning.
+    texted: dict = {}
+
+    def _first(phone: str, when: str) -> None:
+        phone, when = store.clean_phone(phone), str(when or "")[:10]
+        if phone and when and (phone not in texted or when < texted[phone]):
+            texted[phone] = when
+
+    for r in store._conn().execute(
+            "SELECT phone, min(created_at) w FROM messages WHERE direction='out' GROUP BY phone"):
+        _first(r["phone"], r["w"])
+    for r in store._conn().execute("SELECT phone, min(sent_at) w FROM sends GROUP BY phone"):
+        _first(r["phone"], r["w"])
+    for r in sms_rows:
+        if (r.get("direction") or "").lower() == "outbound":
+            _first(r.get("toNum"), r.get("date") or r.get("createdAt"))
     seen_phone: set = set()
 
     # Fetch every source's cohort up front. This is search paging only, no
@@ -258,6 +377,9 @@ def build(sender_fallback: str = "", log_pages: int = 6,
             "holds": {},
         }
 
+    followups_only = False
+    grandfathered = untexted_snapshot()
+
     def take(src: Source, quota: int) -> int:
         """Vet this source's rows until `quota` candidates are ready."""
         if quota <= 0 or src.title not in fetched:
@@ -272,10 +394,77 @@ def build(sender_fallback: str = "", log_pages: int = 6,
                 plan.hit_cap = True
                 break
             row = rows.pop(0)
+            if config.ONLY_RECORDS and row.get("uuid") not in config.ONLY_RECORDS:
+                continue  # Tulsa fork: launch allow-list
             phone = store.clean_phone(row.get("phone"))
-            if phone and phone in seen_phone:
+            dp_fresh = src.new_numbers_only and not row.get("_expanded")
+            # A DP search row's phone is usually an OLD number, so it says
+            # nothing about who this record's new numbers belong to.
+            if phone and phone in seen_phone and not dp_fresh:
                 plan.skipped_duplicate_person += 1
                 continue
+
+            # Tulsa fork (Jeff, 2026-10-26): deep-prospected record. Work out
+            # which numbers are NEW before anything else looks at a phone.
+            if dp_fresh:
+                uuid = row.get("uuid") or ""
+                run = dp_numbers.run_for(uuid)
+                rec = crm.get_record(uuid) if uuid else None
+                if not rec:
+                    why = "could not read the record"
+                else:
+                    events = crm.activity_log(uuid) if run else None
+                    verdicts = dp_numbers.classify(rec, run, texted, events)
+                    plan.dp_review.append((src.title, uuid, row.get("street") or "", verdicts))
+                    new = dp_numbers.new_numbers(verdicts)
+                    why = (dp_numbers.NO_RUN_REASON if run is None
+                           else "" if new else dp_numbers.NO_NEW_REASON)
+                if why:
+                    stage["holds"][why] = stage["holds"].get(why, 0) + 1
+                    plan.holds[why] = plan.holds.get(why, 0) + 1
+                    continue
+                row = dict(row)
+                row.pop("_needs_best_phone", None)
+                row["_dp_new"] = new
+
+            # Tulsa fork: a Correct number overrides everything below.
+            if config.CORRECT_NUMBER_FIRST and not row.get("_expanded"):
+                swapped, why = seed.apply_correct_number(row, dnc_numbers,
+                                                         only_numbers=row.get("_dp_new"))
+                if not swapped and why == seed.CORRECT_DNC_REASON:
+                    plan.board_notes.append((row.get("uuid") or "", seed.correct_dnc_note(row)))
+                if not swapped:
+                    stage["holds"][why] = stage["holds"].get(why, 0) + 1
+                    plan.holds[why] = plan.holds.get(why, 0) + 1
+                    continue
+                if swapped is not row:
+                    row = swapped
+                    phone = store.clean_phone(row.get("phone"))
+                    if phone in seen_phone:
+                        plan.skipped_duplicate_person += 1
+                        continue
+
+            # Tulsa fork: every qualifying number, not just the best. Expanded
+            # rows go back on the front of the queue, so caps, touch history
+            # and holds apply to each number exactly as to a single row.
+            if ((config.TEXT_ALL_BEST or row.get("_dp_new") is not None)
+                    and not row.get("_expanded")
+                    and row.get("dial_tier") != "Correct"):
+                expanded = seed.all_textable_rows(row, dnc_numbers,
+                                                  only_numbers=row.get("_dp_new"))
+                if not expanded:
+                    why = ("new SmartSkip numbers are not textable (status, line type or DNC)"
+                           if row.get("_dp_new") is not None
+                           else "no Dial First or Second phone on the record")
+                    stage["holds"][why] = stage["holds"].get(why, 0) + 1
+                    plan.holds[why] = plan.holds.get(why, 0) + 1
+                    continue
+                rows[0:0] = expanded[1:]
+                row = expanded[0]
+                phone = store.clean_phone(row.get("phone"))
+                if phone in seen_phone:
+                    plan.skipped_duplicate_person += 1
+                    continue
 
             # Deep sources: the search row's phone is often not the record's
             # best. Resolve now, at the moment we would actually use the row,
@@ -299,6 +488,17 @@ def build(sender_fallback: str = "", log_pages: int = 6,
                 else:
                     plan.skipped_waiting += 1
                 continue
+            if touch == 1 and src.continue_only:
+                why = "new starts held for this source (continue only)"
+                stage["holds"][why] = stage["holds"].get(why, 0) + 1
+                plan.holds[why] = plan.holds.get(why, 0) + 1
+                continue
+            if followups_only and touch == 1 and phone in grandfathered:
+                # Jeff, 2026-10-09: every good number that has never been texted
+                # gets touch 1, even on a record already mid-sequence. The
+                # numbers that were already skipped that way on 10/9 are left
+                # alone ("no need to go back and fix it").
+                continue
 
             built = seed.build([row], touch=touch, sender_fallback=sender_fallback)
             cand = built[0] if built else None
@@ -319,6 +519,33 @@ def build(sender_fallback: str = "", log_pages: int = 6,
         return taken
 
     cap = limit or 0
+    if config.FOLLOWUPS_FIRST:
+        # Pass zero (Tulsa fork): records that already had a touch and are due
+        # the next one go first, ahead of every source's share. A record counts
+        # if ANY of its phones has history, so a whole household advances.
+        due_records = set()
+        for ph, entry in history.items():
+            touch, _ = next_touch(entry, min_days, today)
+            if touch and touch > 1:
+                mapped = store.lookup_phone(ph) or {}
+                if mapped.get("record_uuid"):
+                    due_records.add(mapped["record_uuid"])
+        for src in SOURCES:
+            if src.title not in fetched:
+                continue
+            rows = fetched[src.title]
+            due = [r for r in rows if r.get("uuid") in due_records]
+            if not due:
+                continue
+            fetched[src.title] = due
+            followups_only = True
+            take(src, (cap - len(plan.candidates)) if cap else 10 ** 9)
+            followups_only = False
+            # Records mid-sequence stay out of today's new-number passes too.
+            fetched[src.title] = [r for r in rows if r.get("uuid") not in due_records]
+            if cap and len(plan.candidates) >= cap:
+                break
+
     if cap:
         # Pass one: each source fills its own reserved share, so a big source
         # cannot eat a small one's allocation.
@@ -330,9 +557,15 @@ def build(sender_fallback: str = "", log_pages: int = 6,
                 break
             take(src, cap - len(plan.candidates))
     else:
+        # No cap means no quota (Jeff, 2026-10-14: everyone due gets a text).
+        # The quota used to be the source's ROW count while `taken` counts
+        # TEXTS, and one record expands to several numbers, so the loop
+        # stopped early and the last records were never looked at (12 of 55
+        # on the first DP dry run, 2026-10-26).
         for src in SOURCES:
-            take(src, len(fetched.get(src.title, [])))
+            take(src, 10 ** 9)
 
+    plan.left_unvetted = {t: len(r) for t, r in fetched.items() if r}
     plan.unreached = [s.title for s in SOURCES
                       if s.title in fetched and fetched[s.title]
                       and not plan.per_stage[s.title]["ready"]]

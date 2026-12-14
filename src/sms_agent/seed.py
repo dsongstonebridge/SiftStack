@@ -19,12 +19,13 @@ from __future__ import annotations
 import csv
 import logging
 import random
+import re
 from datetime import datetime, timedelta, timezone
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterable, Optional
 
-from . import config, crm, respond, sender_pool, store
+from . import config, crm, death_check, dp_numbers, respond, sender_pool, store
 from .knowledge import touches
 
 log = logging.getLogger(__name__)
@@ -57,6 +58,9 @@ class Candidate:
     status: str = "ready"
     touch: int = 0
     reasons: list[str] = field(default_factory=list)
+    # Deep-prospected records (Jeff, 2026-10-26): the record's NEW SmartSkip
+    # numbers. Non-empty marks the candidate as a DP restart.
+    dp_new: frozenset = frozenset()
 
     def hold(self, reason: str) -> "Candidate":
         self.status = "hold"
@@ -90,6 +94,38 @@ def from_csv(path: Path) -> list[dict]:
 
 # Phone dispositions that mean "never text this number again".
 SKIP_PHONE_STATUSES = {"DNC", "CORRECT_DNC", "WRONG_DNC", "WRONG", "DEAD"}
+# Record (lead) statuses that stop a send, normalised to lowercase with spaces.
+STOP_LEAD_STATUSES = {"not interested", "dead", "dead lead", "wrong number", "do not contact",
+                      "dnc", "sold", "under contract", "closed"}
+
+# Jeff, 2026-10-29: Tong (11611 N 109th East Pl) was queued for a touch 1 while
+# his lead status was "Mail Only- DNC or Failed DP". The exact-match set above
+# never matched that custom status, and the build never looked at lead status
+# at all, so only a preset's own exclusions stood between him and a text. Any
+# status that SAYS mail only / DNC / do not contact now blocks, however the
+# account words it.
+STOP_LEAD_WORDS = ("mail only", "do not", "not interested", "dead")
+
+
+def lead_status_name(status) -> str:
+    """A record's lead status as plain text (it arrives as a string or a dict)."""
+    if isinstance(status, dict):
+        status = status.get("title") or status.get("name") or status.get("value") or ""
+    return str(status or "").strip()
+
+
+def lead_status_blocks(status) -> bool:
+    """True when the lead status means: never text this record."""
+    s = lead_status_name(status).lower().replace("_", " ")
+    if not s:
+        return False
+    if s in STOP_LEAD_STATUSES:
+        return True
+    if any(w in s for w in STOP_LEAD_WORDS):
+        return True
+    # "dnc" as its own word ("Mail Only- DNC or Failed DP"), split without regex.
+    words = "".join(c if c.isalnum() else " " for c in s).split()
+    return "dnc" in words
 
 # Only the two tiers Trestle scored as most likely to reach the owner.
 ALLOWED_DIAL_TIERS = {"Dial First", "Dial Second"}
@@ -123,6 +159,517 @@ def textable_line(phone_type: str, tier: str) -> tuple[bool, str]:
             return True, ""
         return False, f"line type unknown and tier {tier or 'untagged'}"
     return False, f"not a mobile number ({t.lower()})"
+
+
+def phone_still_textable(record_uuid: str, phone: str) -> tuple[Optional[bool], str]:
+    """The send-time re-check. (True, "") to send, (False, why) to cancel,
+    (None, why) when the record could not be read, which means HOLD.
+
+    Same three rules as the build, against a FRESH read of the record.
+    """
+    try:
+        _, obj = crm.find_phone_object(record_uuid, phone, fresh=True)
+    except Exception as exc:  # noqa: BLE001 - unreadable is a hold, not a pass
+        return None, f"could not re-read the number ({str(exc)[:60]})"
+    if obj is None:
+        if crm.get_record(record_uuid) is None:
+            return None, "could not re-read the record"
+        return False, "number is no longer on the record"
+    status = (obj.get("status") or "").upper()
+    if status in SKIP_PHONE_STATUSES:
+        return False, f"number now marked {status}"
+    # Jeff 2026-10-08: the record's LEAD status too, read from the same fresh copy.
+    # A lead moved to not interested / sold / under contract since the build must not get a text.
+    rec = crm.get_record(record_uuid)
+    if rec is None:
+        return None, "could not re-read the record's lead status"
+    if lead_status_blocks(rec.get("status")):
+        return False, f"lead status now {lead_status_name(rec.get('status'))}"
+    if config.CORRECT_NUMBER_FIRST:
+        verdict = _correct_number_verdict(record_uuid, phone, obj)
+        if verdict is not None:
+            return verdict
+        why = correct_spoken_reason(record_uuid, obj, {})
+        if why:
+            return (None if why.startswith("could not") else False), why
+    tier = crm.dial_tier(record_uuid, phone)
+    if tier not in ALLOWED_DIAL_TIERS:
+        return False, f"dial tier now {tier or 'untagged'}"
+    ok, why = textable_line(obj.get("type"), tier)
+    if not ok:
+        return False, why
+    return True, ""
+
+
+# ---------------------------------------------------------------------------
+# Tulsa fork: a Correct number wins, unless we already spoke with them on it.
+# (config.CORRECT_NUMBER_FIRST; Jeff, 2026-10-05.)
+#
+# Measured on the FTM book 2026-10-05: smrtPhone logs a VOICEMAIL as
+# `owner.call.answered` (status answered, 64-79s), so the call log alone cannot
+# tell a conversation from a greeting. The board note decides, exactly as in
+# the KPI engine (kpi-engine/pull_kpis.py, whose patterns these are): "no
+# answer, left vm, but the message said this is tim" is a voicemail and still
+# gets texted; "spoke with matthew ..." is a conversation and does not.
+
+_CENTRAL = None
+
+
+def _central():
+    global _CENTRAL
+    if _CENTRAL is None:
+        from zoneinfo import ZoneInfo
+        _CENTRAL = ZoneInfo(config.CAMPAIGN_TZ)
+    return _CENTRAL
+
+
+_VM_NOTE = re.compile(
+    r"\b(no answer|n/?a\b|didn'?t answer|did not answer|vms?|v/m|lvm|left (a )?(vms?|voicemails?|messages?|msg)|"
+    r"voice ?mail|mailbox|went to (vm|voicemail)|no pick ?up|rang out|straight to (vm|voicemail)|"
+    r"can'?t get a ?hold|couldn'?t (get a ?hold|reach)|unable to reach|no luck|answering (machine|service)|"
+    r"nobody answered|no one answered|wasn'?t answered|"
+    # A recording is not a person (Jeff, 2026-11-03: "recording says Tim" read
+    # as a conversation because of "says", which stopped the texts).
+    r"rec+ording|rec+orded (messages?|msg|greeting|vms?|voice ?mail|says|said)|greeting|"
+    r"messages? (says|said))\b",
+    re.I)
+# "I've never been able to get him to answer the phone" (1021 Ridge Dr,
+# 2026-11-02): nobody picked up, however many words sit before "answer". It only
+# counts as a voicemail note if nothing else in the note says they talked, so
+# "he wouldn't answer my question, said he's not selling" stays a conversation.
+_NEVER_ANSWERS = re.compile(
+    r"\b(never|can'?t|cannot|couldn'?t|unable|not able|haven'?t|hasn'?t|won'?t|wouldn'?t)\b"
+    r"[^.!?]{0,40}?\banswer(ed|ing|s)?\b", re.I)
+_TALK_NOTE = re.compile(
+    r"\b(talked|spoke|spoken|convo|conversation|said|says|wants|asking|told me|motivated|interested|"
+    r"offer|appointment|appt|reached|hung up|picked up|when i said|answer|answered)\b", re.I)
+_STRONG_TALK = re.compile(
+    r"\b(talked|spoke|spoken|convo|conversation|told me|picked up|hung up|"
+    r"answer|answered|got a ?hold|reached (him|her|them|owner))\b", re.I)
+_NEGATED_ANSWER = re.compile(
+    r"\b(no|not|never|nobody|didn'?t|did not|don'?t|won'?t|wouldn'?t|wasn'?t|"
+    r"was not|doesn'?t)\s+(\w+\s+)?answer(ed|ing|s)?\b|\banswering (machine|service)\b", re.I)
+# Pipeline posts (petition detail, skip-trace summaries) are not call notes.
+_PIPELINE_NOTE = re.compile(r"SIGNING CHAIN|CASE:|PROPERTY:|OWNER:|PETITION|Tracerfy|Skip traced", re.I)
+
+
+def _hand_note(ev: dict) -> str:
+    """The text of a hand-typed board note, or "" if the event is anything else."""
+    if not str(ev.get("event_type") or "").endswith(("message.added", "notes.added")):
+        return ""
+    if ev.get("source") == "upload" or ev.get("author") == "system":
+        return ""
+    pl = ev.get("payload") or {}
+    text = pl.get("message") if isinstance(pl.get("message"), str) else ""
+    text = text or (pl.get("note") if isinstance(pl.get("note"), str) else "")
+    if not text or len(text) > 280 or _PIPELINE_NOTE.search(text):
+        return ""
+    return text
+
+
+def _without_negated_answer(text: str) -> str:
+    return _NEGATED_ANSWER.sub(" ", _NEVER_ANSWERS.sub(" ", text or ""))
+
+
+def is_vm_note(text: str) -> bool:
+    rest = _without_negated_answer(text)
+    if _NEVER_ANSWERS.search(text or "") and not _TALK_NOTE.search(rest):
+        return True
+    return bool(_VM_NOTE.search(text or "")) and not _STRONG_TALK.search(rest)
+
+
+def is_talk_note(text: str) -> bool:
+    return (not is_vm_note(text)) and bool(_TALK_NOTE.search(_without_negated_answer(text)))
+
+
+def _event_time(ev: dict) -> Optional[datetime]:
+    raw = str(ev.get("timestamp") or "")
+    try:
+        return datetime.fromisoformat(raw.replace(" ", "T")).replace(tzinfo=timezone.utc)
+    except ValueError:
+        return None
+
+
+def _event_day(ev: dict) -> str:
+    when = _event_time(ev)
+    if when is None:
+        return str(ev.get("timestamp") or "")[:10]
+    return when.astimezone(_central()).date().isoformat()
+
+
+# A note written within this long after an answered call is about THAT call.
+_NOTE_PAIR_SECONDS = 30 * 60
+
+
+def spoken_on(events: list, phone: str) -> str:
+    """Why we count as having spoken with them on `phone`, or "" if we have not.
+
+    Each hand-typed board note is paired with the answered call just before it
+    (within 30 min), because that is the call it describes. Measured on 2442 E
+    3rd St, 2026-10-01: dad's line answered -> "810 is the dad ...", then her
+    line answered -> "left her a vm". Pairing by DAY read the dad conversation
+    as a talk on her number (Jeff, 2026-10-05: text her).
+
+    Spoken when:
+    - a conversation note is paired with a call on `phone`, or follows no call
+      at all (it cannot be pinned to another number, so it counts);
+    - they called in from `phone` and it was answered;
+    - we called `phone`, it was answered, and its paired note is not a
+      voicemail note (no note at all counts as spoken: texting someone we
+      already talked to is the worse mistake), unless an unpaired voicemail
+      note was written the same day.
+    """
+    target = store.clean_phone(phone)
+    calls, notes = [], []
+    for ev in events:
+        when = _event_time(ev)
+        if ev.get("event_type") == "owner.call.answered":
+            call = (ev.get("payload") or {}).get("call") or {}
+            inbound = (call.get("direction") or "").lower() == "inbound"
+            other = store.clean_phone(call.get("origin_number") if inbound else call.get("destination_number"))
+            calls.append({"when": when, "number": other, "inbound": inbound,
+                          "day": _event_day(ev), "note": None})
+            continue
+        text = _hand_note(ev)
+        if text:
+            notes.append({"when": when, "text": text, "day": _event_day(ev), "call": None})
+
+    for note in notes:
+        before = [c for c in calls if c["when"] and note["when"] and c["when"] <= note["when"]
+                  and (note["when"] - c["when"]).total_seconds() <= _NOTE_PAIR_SECONDS]
+        if before:
+            call = max(before, key=lambda c: c["when"])
+            note["call"] = call
+            if call["note"] is None or call["note"]["when"] > note["when"]:
+                call["note"] = note
+
+    for note in notes:
+        if not is_talk_note(note["text"]):
+            continue
+        if note["call"] is None or note["call"]["number"] == target:
+            return f'board note: "{note["text"][:80]}"'
+
+    # A voicemail note covers every un-noted answered call that day: a caller
+    # dials a run of numbers and writes one "left vms" at the end (11300 N
+    # 118th E Ave, 2026-09-30: five lines, one note, paired with the last call).
+    vm_days = {n["day"] for n in notes if is_vm_note(n["text"])}
+    for call in calls:
+        if call["number"] != target:
+            continue
+        if call["inbound"]:
+            return f'they called in from it {call["day"]} and it was answered'
+        paired = call["note"]
+        if paired is not None:
+            if is_vm_note(paired["text"]):
+                continue
+            if is_talk_note(paired["text"]):
+                return f'answered call {call["day"]}, note: "{paired["text"][:60]}"'
+            # Neither voicemail nor conversation ("called twice", 1288 E 143rd
+            # St, right after "No answer but recorded vm says Dana"): read it as
+            # un-noted and let that day's voicemail note decide.
+        if call["day"] not in vm_days:
+            return f'answered call {call["day"]} with no voicemail note after it'
+    return ""
+
+
+# Phone relationship tags (the probate/co-borrower tag set) -> words a caller
+# writes on the board. Jeff, 2026-10-05 (8110 S Birch Ave): a number tagged Wife
+# is texted to the WIFE by name, from the second owner or the board. Greeting
+# the primary owner on his wife's phone is the mistake this prevents.
+RELATION_TAGS = {
+    "Wife": ("wife",), "Husband": ("husband",), "Son": ("son",),
+    "Daughter": ("daughter",), "Grandchild": ("grandson", "granddaughter", "grandchild"),
+    "Relative": (),
+}
+_SPOUSE_TAGS = {"Wife", "Husband"}
+_NAME_STOP = {
+    "Left", "Said", "Says", "Answered", "Called", "Call", "Is", "The", "She", "He",
+    "Not", "No", "Vm", "VM", "Wants", "Will", "Was", "Has", "Had", "And", "But",
+    "Picked", "Hung", "Texted", "Number", "Phone", "Cell", "Mom", "Dad", "Owner",
+}
+
+
+def _tag_names(obj: dict) -> set:
+    return {
+        (t.get("title") or t.get("name") or t.get("tag")) if isinstance(t, dict) else str(t)
+        for t in (obj.get("tags") or [])
+    }
+
+
+def _name_from_notes(texts: list, words: tuple, avoid: str) -> str:
+    """A first name a caller wrote next to the relationship word, or ""."""
+    if not words:
+        return ""
+    alt = "|".join(words)
+    pats = [
+        re.compile(r"(?i:\b(?:" + alt + r")\b)(?:'s name is|'s name|\s+is named|\s+named|\s+is|\s*[:,-])?\s+([A-Z][a-z]{1,14})\b"),
+        re.compile(r"\b([A-Z][a-z]{1,14})\s*\(\s*(?i:(?:the\s+)?(?:" + alt + r"))\s*\)"),
+        re.compile(r"\b([A-Z][a-z]{1,14}),?\s+(?i:(?:his|her|the)\s+(?:" + alt + r"))\b"),
+    ]
+    for text in texts:
+        for pat in pats:
+            for m in pat.finditer(text or ""):
+                name = m.group(1)
+                if name not in _NAME_STOP and name.lower() != (avoid or "").lower():
+                    return name
+    return ""
+
+
+# Not "probate": there the CRM owner is the living PR, not the decedent.
+DECEASED_TAGS = {"deceased", "owner deceased", "obituary"}
+
+
+def dead_name(rec: dict, first: str, run: Optional[dict] = None) -> bool:
+    """Would greeting `first` risk naming a dead person on this record?
+
+    True when the first name belongs to anyone a deep prospect found dead, or
+    when the record is tagged deceased/obituary and the name is the
+    primary owner's (the owner of record on such a record is the decedent).
+    """
+    f = re.sub(r"[^a-z]", "", (first or "").lower())
+    if not f:
+        return False
+    if f in dp_numbers.dead_first_names(run):
+        return True
+    owner = rec.get("owner") if isinstance(rec.get("owner"), dict) else {}
+    # A deep prospect that could not rule out the owner's death: never the
+    # owner's name, whoever's number it is.
+    if (run or {}).get("owner_dead") and re.sub(r"[^a-z]", "", (owner.get("first_name") or "").lower()) == f:
+        return True
+    tags = {(t.get("title") or t.get("name") or "") if isinstance(t, dict) else str(t)
+            for t in (rec.get("tags") or [])}
+    if {t.strip().lower() for t in tags} & DECEASED_TAGS:
+        if re.sub(r"[^a-z]", "", (owner.get("first_name") or "").lower()) == f:
+            return True
+    return False
+
+
+def relation_addressee(record_uuid: str, phone: str) -> Optional[str]:
+    """Who a relationship-tagged number belongs to, by first name.
+
+    None  -> the number carries no relationship tag: greet the owner as usual.
+    ""    -> it does, but no name was found: greet nobody by name.
+    name  -> the relative's first name (second owner for a spouse, else the board).
+    """
+    _, obj = crm.find_phone_object(record_uuid, phone)
+    if not obj:
+        return None
+    tags = _tag_names(obj)
+    rel = next((t for t in RELATION_TAGS if t in tags), None)
+    if not rel:
+        return None
+    rec = crm.get_record(record_uuid) or {}
+    owner = rec.get("owner") if isinstance(rec.get("owner"), dict) else {}
+    primary = (owner.get("first_name") or "").strip()
+    if rel in _SPOUSE_TAGS:
+        for so in rec.get("secondary_owners") or []:
+            first = (so.get("first_name") or "").strip() if isinstance(so, dict) else ""
+            if first and first.lower() != primary.lower() and not touches.is_entity(first):
+                return first
+    words = RELATION_TAGS[rel] + (("spouse",) if rel in _SPOUSE_TAGS else ())
+    events = crm.activity_log(record_uuid) or []
+    texts = [t for t in (_hand_note(ev) for ev in events) if t]
+    return _name_from_notes(texts, words, primary)
+
+
+_STICKY_TTL = 300
+_sticky_cache: dict = {}
+
+
+def sticky_correct_numbers(events: list) -> set:
+    """Numbers whose status history says Correct, where NO_ANSWER never wins.
+
+    Jeff, 2026-10-05: "No answer never trumps Correct." A no-answer call
+    disposition overwrites the phone status in DataSift (8518 N 102nd East Ave:
+    UNKNOWN -> CORRECT -> NO_ANSWER), which silently dropped the Correct-number
+    rule. Replayed oldest first; WRONG / DEAD / DNC still override Correct,
+    because a person judged the number.
+    """
+    rows = []
+    for i, ev in enumerate(events or []):
+        if ev.get("event_type") != "owner.phone.status.updated":
+            continue
+        owner = (ev.get("payload") or {}).get("owner") or {}
+        change = owner.get("status") or []
+        if len(change) != 2:
+            continue
+        rows.append((_event_time(ev), -i, store.clean_phone(owner.get("phone")),
+                     (change[1] or "").upper()))
+    # Oldest first. Without timestamps fall back to the log's newest-first order.
+    rows.sort(key=lambda r: (r[0] is None, r[0] or datetime.min.replace(tzinfo=timezone.utc), r[1]))
+    effective: dict = {}
+    for _, _, phone, new in rows:
+        if new == "NO_ANSWER" and effective.get(phone) == "CORRECT":
+            continue
+        effective[phone] = new
+    return {p for p, s in effective.items() if s == "CORRECT"}
+
+
+def _sticky_for(record_uuid: str) -> set:
+    hit = _sticky_cache.get(record_uuid)
+    now_ts = datetime.now(timezone.utc).timestamp()
+    if hit and now_ts - hit[0] < _STICKY_TTL:
+        return hit[1]
+    events = crm.activity_log(record_uuid)
+    found = sticky_correct_numbers(events) if events else set()
+    if events is not None:
+        _sticky_cache[record_uuid] = (now_ts, found)
+    return found
+
+
+def correct_phones(rec: dict) -> list[dict]:
+    """The number(s) that make the record a one-number record: marked Correct
+    AND set as the owner's primary phone.
+
+    Jeff, 2026-10-29: Correct alone is not enough. He marks a number Correct
+    but not primary when he is unsure he can reach them on it, or when it is a
+    family member's/associate's correct number rather than the owner's. Only
+    Correct + Primary means he is confident, so only then do the record's
+    other numbers stop. A Correct-but-not-primary number is texted (or not)
+    by the normal rules, alongside every other textable number.
+    """
+    owner = rec.get("owner") if isinstance(rec.get("owner"), dict) else {}
+    primary = store.clean_phone(owner.get("primary_phone") or "")
+    if not primary:
+        return []
+    phones = [p for p in owner.get("phones") or [] if isinstance(p, dict)
+              and store.clean_phone(p.get("number")) == primary]
+    out = [p for p in phones if (p.get("status") or "").upper() == "CORRECT"]
+    no_answer = [p for p in phones if (p.get("status") or "").upper() == "NO_ANSWER"]
+    if no_answer and rec.get("uuid"):
+        sticky = _sticky_for(rec["uuid"])
+        out += [p for p in no_answer if store.clean_phone(p.get("number")) in sticky]
+    return out
+
+
+def _correct_number_verdict(record_uuid: str, phone: str,
+                            obj: dict) -> Optional[tuple[Optional[bool], str]]:
+    """Send-time rule. None = no Correct number on the record (normal rules apply)."""
+    rec = crm.get_record(record_uuid) or {}
+    correct = correct_phones(rec)
+    if not correct:
+        return None
+    target = store.clean_phone(phone)
+    if target not in {store.clean_phone(p.get("number")) for p in correct}:
+        return False, "a different number on the record is marked Correct"
+    # The tier is irrelevant once a person has confirmed the number.
+    ok, why = textable_line(obj.get("type"), "Dial First")
+    if not ok:
+        return False, why
+    events = crm.activity_log(record_uuid)
+    if events is None:
+        return None, "could not read the call log / board"
+    spoke = spoken_on(events, target)
+    if spoke:
+        return False, f"already spoke with them: {spoke}"
+    return True, ""
+
+
+CORRECT_DNC_REASON = "Correct number is flagged do-not-call"
+
+
+def correct_dnc_note(row: dict) -> str:
+    """Board note for a record skipped because its Correct number is flagged."""
+    return (
+        "SMS agent: no automated text sent. The number marked Correct on this "
+        "record (and set as primary) is flagged do-not-call in DataSift, so the "
+        "agent will not text it, and it does not text the record's other "
+        "numbers while one is marked Correct and primary. Call it, or decide by hand whether to text it."
+    )
+
+
+def post_skip_notes(notes: list) -> dict:
+    """Post each (record_uuid, text) board note ONCE per record, ever.
+
+    Under DRY_RUN nothing is posted and nothing is marked, so the first real
+    run still posts. A failed post is not marked either, so it retries tomorrow.
+    """
+    posted, skipped, failed = 0, 0, 0
+    for record_uuid, text in notes:
+        key = f"skip-note:{record_uuid}"
+        if not record_uuid or store.get_meta(key):
+            skipped += 1
+            continue
+        if config.DRY_RUN:
+            log.info("DRY_RUN board note on %s: %s", record_uuid, text[:80])
+            skipped += 1
+            continue
+        res = crm.post_note(record_uuid, text)
+        if isinstance(res, dict) and res.get("error"):
+            log.warning("board note on %s failed: %s", record_uuid, res["error"])
+            failed += 1
+            continue
+        store.set_meta(key, store.now())
+        posted += 1
+    return {"posted": posted, "skipped": skipped, "failed": failed}
+
+
+OLD_CORRECT_REASON = "only an old (pre-deep-prospect) number is marked Correct"
+
+
+def apply_correct_number(row: dict, dnc_numbers: set,
+                         only_numbers: Optional[frozenset] = None) -> tuple[Optional[dict], str]:
+    """Build-time rule. Returns (row, "") with the row UNCHANGED when the record
+    has no Correct number, so a record's touch sequence never hops numbers;
+    (row on the Correct number, "") when it should be texted there; or
+    (None, why) when the record gets no text at all.
+
+    `only_numbers` (deep-prospected records, Jeff 2026-10-26): only those
+    numbers may be texted. A new number marked Correct wins as usual; when the
+    only Correct number is an OLD one the record is held for Jeff to look at.
+    """
+    uuid = row.get("uuid") or ""
+    rec = crm.get_record(uuid) if uuid else None
+    if not rec:
+        return None, "could not read the record"
+    correct = correct_phones(rec)
+    if only_numbers is not None and correct:
+        mine = [p for p in correct if store.clean_phone(p.get("number")) in only_numbers]
+        if not mine:
+            if uuid in config.DP_ALLOW_RECORDS:
+                # Jeff cleared this record: the old Correct number is simply
+                # not texted, and its new numbers go ahead as normal.
+                return row, ""
+            return None, OLD_CORRECT_REASON
+        correct = mine
+    best, flagged = None, []
+    for p in correct:
+        number = store.clean_phone(p.get("number"))
+        if len(number) != 10:
+            continue
+        ok, _ = textable_line(p.get("type"), "Dial First")
+        if not ok:
+            continue
+        if number in dnc_numbers and not config.IGNORE_DNC_FLAG:
+            flagged.append(number)
+            continue
+        rank = 0 if (p.get("type") or "").upper() == "MOBILE" else 1
+        if best is None or rank < best[0]:
+            best = (rank, number)
+    if not correct:
+        return row, ""
+    if best is None and flagged:
+        # Already talked to them: nothing for a human to decide, so no note.
+        events = crm.activity_log(uuid)
+        if events is None:
+            return None, "could not read the call log / board"
+        if any(spoken_on(events, n) for n in flagged):
+            return None, "already spoke with them on the Correct number"
+        return None, CORRECT_DNC_REASON
+    if best is None:
+        return None, "Correct number is not textable (landline or VoIP)"
+    if not config.IGNORE_DNC_FLAG and crm.phone_is_dnc(best[1]):
+        return None, CORRECT_DNC_REASON
+    events = crm.activity_log(uuid)
+    if events is None:
+        return None, "could not read the call log / board"
+    if spoken_on(events, best[1]):
+        return None, "already spoke with them on the Correct number"
+    out = dict(row)
+    out.pop("_needs_best_phone", None)
+    out["phone"] = best[1]
+    out["dial_tier"] = "Correct"
+    return out, ""
 
 
 def from_preset(title: str, limit: int = 0, keep_unresolved: bool = False,
@@ -167,17 +714,31 @@ def from_preset(title: str, limit: int = 0, keep_unresolved: bool = False,
         phone = rec.get("phone") if isinstance(rec.get("phone"), dict) else {}
         number = store.clean_phone(phone.get("number") or "")
 
+        # Jeff 2026-10-29: a Mail Only / DNC / dead lead status never gets a
+        # text, whatever the preset's own filters say. Dropped outright, never
+        # kept for a deeper look.
+        if lead_status_blocks(rec.get("status")):
+            counts["lead status blocks texting"] = counts.get("lead status blocks texting", 0) + 1
+            continue
+
         # The DNC flag lives ONLY on this search row: the full record comes back
         # with the field absent, not false (verified live 2026-08-28). So this
         # is the one place it can be seen, and the caller needs the number even
         # when the row is kept for a deeper look.
-        if phone.get("doNotCall"):
+        if phone.get("doNotCall") and not config.IGNORE_DNC_FLAG:
             if number:
                 counts.setdefault("_dnc_numbers", set()).add(number)
-            drop("phone flagged do-not-call")
-            continue
+            # Tulsa fork: the flag belongs to THIS number, not the owner. Keep
+            # the record for a look at its other numbers; resolve_best_phone
+            # skips every number in the collected DNC set.
+            if not (config.DNC_TRY_OTHER_NUMBERS and keep_unresolved):
+                drop("phone flagged do-not-call")
+                continue
+            flagged_dnc = True
+        else:
+            flagged_dnc = False
 
-        deferred = None
+        deferred = "phone flagged do-not-call" if flagged_dnc else None
         # Tier filtered here, on the search payload, so it costs nothing. Doing
         # it per candidate meant one record fetch each, which is tolerable for
         # 300 records and impossible for the 9,000 the cadences actually hold.
@@ -231,6 +792,76 @@ def from_preset(title: str, limit: int = 0, keep_unresolved: bool = False,
 
 
 _TIER_RANK = {"Dial First": 0, "Dial Second": 1}
+
+
+def correct_spoken_reason(record_uuid: str, p: dict, events_cache: dict) -> str:
+    """For a number marked CORRECT that does NOT narrow the record (not the
+    primary phone; Jeff 2026-10-29): why it must not get a cold text, or "".
+
+    It is texted by the normal rules like any other number, except when we
+    already spoke with whoever answers it (often a relative or associate),
+    where a "is this your house?" touch would read as if nobody remembered the
+    call. An unreadable call log is a skip, never a pass.
+    """
+    if (p.get("status") or "").upper() != "CORRECT" or not config.CORRECT_NUMBER_FIRST:
+        return ""
+    if record_uuid not in events_cache:
+        events_cache[record_uuid] = crm.activity_log(record_uuid)
+    events = events_cache[record_uuid]
+    if events is None:
+        return "could not read the call log / board for a Correct number"
+    spoke = spoken_on(events, store.clean_phone(p.get("number")))
+    return f"already spoke with them on this Correct number: {spoke}" if spoke else ""
+
+
+def all_textable_rows(row: dict, dnc_numbers: set,
+                      only_numbers: Optional[frozenset] = None) -> list[dict]:
+    """Tulsa fork (config.TEXT_ALL_BEST): one row per qualifying number on the
+    record, best first. Same rules as resolve_best_phone, minus the "only one".
+    `only_numbers` limits it to those numbers (deep-prospected records).
+    """
+    rec = crm.get_record(row.get("uuid") or "") if row.get("uuid") else None
+    if not rec:
+        return []
+    owner = rec.get("owner") if isinstance(rec.get("owner"), dict) else {}
+    found = []
+    events_cache: dict = {}
+    for p in owner.get("phones") or []:
+        if not isinstance(p, dict):
+            continue
+        number = store.clean_phone(p.get("number"))
+        if len(number) != 10:
+            continue
+        if only_numbers is not None and number not in only_numbers:
+            continue
+        if number in dnc_numbers and not config.IGNORE_DNC_FLAG:
+            continue
+        if (p.get("status") or "").upper() in SKIP_PHONE_STATUSES:
+            continue
+        if correct_spoken_reason(row.get("uuid") or "", p, events_cache):
+            continue
+        tier = ""
+        for tag in (p.get("tags") or []):
+            name = (tag.get("title") or tag.get("name") or tag.get("tag")
+                    if isinstance(tag, dict) else str(tag))
+            if name in ALLOWED_DIAL_TIERS:
+                tier = name
+                break
+        if not tier:
+            continue
+        ok, _ = textable_line(p.get("type"), tier)
+        if not ok:
+            continue
+        rank = (_TIER_RANK.get(tier, 9),
+                0 if (p.get("type") or "").upper() == "MOBILE" else 1, number)
+        found.append((rank, number, tier))
+    out = []
+    for _, number, tier in sorted(found):
+        r = dict(row)
+        r.pop("_needs_best_phone", None)
+        r["phone"], r["dial_tier"], r["_expanded"] = number, tier, True
+        out.append(r)
+    return out
 
 
 def resolve_best_phone(row: dict, dnc_numbers: set) -> tuple[Optional[dict], str]:
@@ -300,7 +931,7 @@ def resolve_best_phone(row: dict, dnc_numbers: set) -> tuple[Optional[dict], str
     # A real opt-out is not affected either way: that writes DNC / CORRECT_DNC
     # / WRONG_DNC into the phone STATUS, which is on every phone and was
     # already refused above. This governs the registry scrub alone.
-    flagged = crm.phone_is_dnc(best[1])
+    flagged = False if config.IGNORE_DNC_FLAG else crm.phone_is_dnc(best[1])
     if flagged:
         return None, "best phone is flagged do-not-call"
     if flagged is None and config.REQUIRE_VISIBLE_DNC:
@@ -336,6 +967,14 @@ def build(rows: Iterable[dict], touch: int, sender_fallback: str = "",
         if len(phone) != 10:
             out.append(cand.hold("no usable phone"))
             continue
+        if row.get("_dp_new") is not None:
+            cand.dp_new = frozenset(row["_dp_new"])
+            if phone not in cand.dp_new:
+                # Belt and braces: campaign already limits DP rows to the new
+                # numbers. An old number reaching here is the one mistake this
+                # whole feature exists to prevent.
+                out.append(cand.hold("old number on a deep-prospected record"))
+                continue
         if not cand.street:
             out.append(cand.hold("no street address"))
             continue
@@ -354,7 +993,9 @@ def build(rows: Iterable[dict], touch: int, sender_fallback: str = "",
         #
         # The first live run went out without this check: 24 of 84 sends landed
         # on Third, Fourth or Drop, and 7 more on untagged numbers.
-        if cand.record_uuid and crm.client():
+        # Tulsa fork: a number a person marked Correct skips the tier gate
+        # (apply_correct_number already checked line type and do-not-call).
+        if cand.record_uuid and crm.client() and row.get("dial_tier") != "Correct":
             tier, checked = crm.dial_tier_checked(cand.record_uuid, phone)
             if not checked:
                 # Could not read the record. Held rather than sent, but named
@@ -388,6 +1029,23 @@ def build(rows: Iterable[dict], touch: int, sender_fallback: str = "",
             # conversation is the same failure as two people texting at once.
             out.append(cand.hold("already replied; touch would interrupt a live thread"))
             continue
+        if cand.dp_new and config.STOP_ON_ANY_REPLY and not new_deal and _record_replied(cand.record_uuid):
+            # Deep-prospected record (Jeff, 2026-10-26): a reply on one of the
+            # NEW numbers stops the record as usual. One that settled it from
+            # an OLD number, before the deep prospect, is a judgment call, so
+            # the record is held and shown rather than texted or dropped.
+            replied_by = store.get_meta(f"record_replied:{cand.record_uuid}")
+            if replied_by in cand.dp_new:
+                out.append(cand.hold("another number on this record already replied"))
+                continue
+            if cand.record_uuid not in config.DP_ALLOW_RECORDS:
+                out.append(cand.hold("an old number settled this record before the deep prospect"))
+                continue
+        if not cand.dp_new and config.STOP_ON_ANY_REPLY and not new_deal and _record_replied(cand.record_uuid):
+            # Any line on this record answered. The owner replying from their
+            # second number is still the owner replying.
+            out.append(cand.hold("another number on this record already replied"))
+            continue
 
         # Entities and initials-only owners get owner-of-the-address wording.
         # Only a real owner FIRST NAME may become a greeting. Falling back to
@@ -400,6 +1058,46 @@ def build(rows: Iterable[dict], touch: int, sender_fallback: str = "",
         else:
             cand.first = touches.clean_first(cand.owner_full)
 
+        # Deep-prospected record: the SmartSkip export says whose number this
+        # is. Their own first name, owner copy for an owner of record, heir
+        # copy for anyone else (Jeff, 2026-10-26).
+        variant = "owner"
+        heir_namesake = False
+        if cand.dp_new:
+            rec = crm.get_record(cand.record_uuid) or {}
+            run = dp_numbers.run_for(cand.record_uuid)
+            first, variant = dp_numbers.addressee(rec, run, phone)
+            cand.first = touches.clean_first(first) if first else ""
+            heir_namesake = bool(cand.first) and dp_numbers.heir_namesake_ok(run, phone)
+        # A number tagged Wife / Son / ... belongs to that relative, so the
+        # greeting is their name, or no name; never the primary owner's.
+        elif cand.record_uuid and crm.client():
+            rel_name = relation_addressee(cand.record_uuid, phone)
+            if rel_name is not None:
+                cand.first = touches.clean_first(rel_name) if rel_name else ""
+        # Tier 2 SMS Prospecting (round2.py, Jeff 2026-11-13): "known" copy for
+        # a Correct number (no "is this yours?"), heir copy for an old number on
+        # a record whose owner died. A relative's DP number keeps heir copy.
+        forced = row.get("_variant")
+        if forced == "heir" or (forced == "known" and variant == "owner"):
+            variant = forced
+
+        # Jeff, 2026-10-26: NEVER put a dead person's name in a text. Name
+        # only when we are confident that person is alive; otherwise no name.
+        # Exception (Jeff 2026-10-28): the dead owner's name is fine when it is
+        # also the living heir's name and the heir's own number is texted.
+        if cand.first and cand.record_uuid and crm.client() and not heir_namesake:
+            if dead_name(crm.get_record(cand.record_uuid) or {}, cand.first,
+                         dp_numbers.run_for(cand.record_uuid)):
+                cand.first = ""
+        # Every source on the record (both Message Boards, notes, tags, the
+        # activity log, the deep prospect's research): a name any of them ties
+        # to a death never goes in a text, and an unreadable source means no
+        # name at all (Jeff 2026-10-26, 2719 S 80th E Ave).
+        if cand.first and not death_check.name_allowed(cand.record_uuid, cand.first,
+                                                       heir_namesake=heir_namesake):
+            cand.first = ""
+
         if cand.record_uuid and not cand.county:
             cand.county = crm.deal_context(cand.record_uuid).get("county", "")
         cand.sender = _resolve_sender(row, cand.record_uuid, sender_fallback)
@@ -407,16 +1105,33 @@ def build(rows: Iterable[dict], touch: int, sender_fallback: str = "",
             out.append(cand.hold("no assigned caller name; a touch is signed or it is not sent"))
             continue
 
-        cand.message = touches.render(
-            touch,
-            seed=f"{cand.street}|{cand.owner_full}".lower(),
-            first=cand.first,
-            addr=cand.street,
-            city=cand.city,
-            sender=cand.sender,
-        )
+        if config.TOUCH_SOURCE == "fields":
+            # Send the reviewed copy on the record, verbatim. Never fall back
+            # to the pool: an unreviewed text is exactly what this mode exists
+            # to prevent, so a blank or unreadable field holds the record.
+            copy, why = crm.text_touch(cand.record_uuid, touch)
+            if not copy:
+                out.append(cand.hold(why))
+                continue
+            cand.message = copy
+        else:
+            cand.message = touches.render(
+                touch,
+                seed=f"{cand.street}|{cand.owner_full}".lower(),
+                first=cand.first,
+                addr=cand.street,
+                city=cand.city,
+                sender=cand.sender,
+                variant=variant,
+            )
 
-        ok, problems = respond.validate(cand.message, max_questions=2)
+        # The record's own street line is exempt from the zip check: Tulsa
+        # house numbers run to five digits ("16547 E 2nd Pl"), and without the
+        # exemption every such owner was silently held (15 of 78 FTM records,
+        # 2026-10-03). A zip anywhere else in the text is still blocked.
+        ok, problems = respond.validate(
+            cand.message, max_questions=2,
+            allowed_address=touches.fix_ordinals(cand.street))
         if not ok:
             out.append(cand.hold("copy failed the human-voice check: " + "; ".join(problems)))
             continue
@@ -426,15 +1141,31 @@ def build(rows: Iterable[dict], touch: int, sender_fallback: str = "",
     return out
 
 
+def _record_replied(record_uuid: str) -> bool:
+    """True when a reply on any line stopped this whole record.
+
+    Set by engine._stop_on_reply. An opt-out or wrong-number reply does not
+    set it: those stop only their own line, which the per-phone checks above
+    already hold."""
+    return bool(record_uuid and store.get_meta(f"record_replied:{record_uuid}"))
+
+
 def _resolve_sender(row: dict, record_uuid: str, fallback: str) -> str:
     """Whose name signs this touch: the person assigned to the record."""
+    if getattr(config, "FORCE_SENDER_NAME", ""):
+        return config.FORCE_SENDER_NAME
     assigned = (row.get("assigned") or "").strip()
     if assigned:
-        mapped = config.senders().get(assigned)
+        known = config.senders()
+        mapped = known.get(assigned)
         if mapped:
             return str(mapped).split()[0]
-        # An export's "Assigned To" is usually already a human name.
-        if "@" not in assigned and len(assigned.split()) <= 3:
+        # An export's "Assigned To" is usually already a human name. A user
+        # uuid is not (it once signed a text "B3923Cfc-44Ac-..."), nor is a
+        # sender whose start date has not come yet.
+        looks_uuid = assigned.count("-") == 4 and len(assigned) == 36
+        if (assigned not in known and not looks_uuid
+                and "@" not in assigned and len(assigned.split()) <= 3):
             return assigned.split()[0].title()
     if record_uuid:
         name = crm.deal_context(record_uuid).get("assigned_name") or ""
@@ -469,6 +1200,8 @@ def schedule(candidates: list[Candidate]) -> list[tuple[Candidate, str, str]]:
     pool_by_owner: dict[str, list[str]] = {}
     last_used: dict[str, datetime] = {}
     sticky: dict[str, str] = {}  # phone -> number, held for this run
+    spread_load: dict[str, int] = {}  # number -> texts given to it in this run (DP split)
+    by_record: dict[str, str] = {}  # record -> number, held for this run
     now = datetime.now(timezone.utc)
     cursor = now
     out: list[tuple[Candidate, str, str]] = []
@@ -491,12 +1224,46 @@ def schedule(candidates: list[Candidate]) -> list[tuple[Candidate, str, str]]:
         # person wins over the pool's least-recently-used pick, because two
         # numbers texting one owner about one house reads as a spam farm to the
         # person receiving it, which matters more than balancing the pool.
-        existing = (store.get_conversation(cand.phone) or {}).get("from_number") or ""
+        #
+        # ONE NUMBER PER RECORD (Jeff, 2026-10-05). With TEXT_ALL_BEST a record
+        # gets a text on each good phone; spread across the pool, one owner saw
+        # three of Diego's numbers text the same thing within 13 seconds. So
+        # after the phone's own thread, the record's number wins: one already
+        # used on any of its phones, else the one picked earlier in this batch.
+        # Only a number that actually TEXTED this phone is sticky (Jeff,
+        # 2026-10-12); a staged-but-never-sent assignment is not.
+        existing = store.phone_sent_from(cand.phone)
+        rec = cand.record_uuid or ""
+        # A deep-prospected record starts over (Jeff, 2026-10-26): only a
+        # number that texted one of its NEW phones counts, so it lands on the
+        # day's clean number instead of the old FTM one.
+        if rec and cand.dp_new:
+            rec_number = by_record.get(rec) or store.record_from_number(rec, cand.dp_new)
+        else:
+            rec_number = (by_record.get(rec) or store.record_from_number(rec)) if rec else ""
         if existing in numbers:
             from_number = existing
+        elif rec_number in numbers:
+            from_number = rec_number
+        elif (cand.dp_new and config.DP_SPREAD_NUMBERS) or getattr(config, "SPREAD_NEW_STARTS", False):
+            # Jeff, 2026-10-26: DP restarts are split across every healthy,
+            # clean number, least loaded first. The record then stays on
+            # whichever number it got (by_record / record_from_number).
+            from_number = sender_pool.spread_number(numbers, spread_load)
+            if not from_number:
+                continue
+        elif config.ONE_NUMBER_PER_DAY:
+            # Jeff, 2026-10-06: every new record today starts on the day's
+            # cleanest number, so callers can dial from the number they texted.
+            from_number = sender_pool.daily_number(numbers)
+            if not from_number:
+                continue
         else:
             from_number = min(numbers, key=lambda n: (ready_at(n), last_used.get(n, now)))
         sticky[cand.phone] = from_number
+        spread_load[from_number] = spread_load.get(from_number, 0) + 1
+        if rec:
+            by_record.setdefault(rec, from_number)
 
         slot = max(cursor, ready_at(from_number))
 
@@ -507,12 +1274,20 @@ def schedule(candidates: list[Candidate]) -> list[tuple[Candidate, str, str]]:
         if not sender_pool.within_quiet_hours(cand.phone, send_at):
             send_at = sender_pool.next_send_window(cand.phone, send_at)
 
-        last_used[from_number] = send_at
+        # A deferred text waits on its own (see reschedule_held).
+        if send_at == slot:
+            last_used[from_number] = send_at
         cursor = slot + timedelta(
             seconds=random.randint(config.SEND_SPACING_MIN, config.SEND_SPACING_MAX)
         )
         out.append((cand, from_number, send_at.isoformat(timespec="seconds")))
     return out
+
+
+def _touch_of(intent: Optional[str]) -> int:
+    """Touch number from an outbox intent ("seed_touch_4" -> 4), else 0."""
+    tail = (intent or "").rsplit("_", 1)[-1]
+    return int(tail) if tail.isdigit() else 0
 
 
 def reschedule_held() -> dict:
@@ -530,11 +1305,19 @@ def reschedule_held() -> dict:
     rows = [
         dict(r)
         for r in store._conn().execute(
-            "SELECT id, phone, from_number FROM outbox WHERE status='held' ORDER BY id"
+            "SELECT id, phone, from_number, intent FROM outbox WHERE status='held' ORDER BY id"
         )
     ]
     if not rows:
         return {"rescheduled": 0}
+
+    # Highest touch first (Jeff, 2026-10-07). He calls from the most call
+    # attempts down, so touch 4s land first, then 3s, 2s and 1s, and each group
+    # has its texts before he reaches it. Ties keep queue order (campaign
+    # source order). A row with no touch number goes last.
+    # Tier 2 round texts (touches 5-10) go AFTER every touch 1-4: those
+    # records are not being called, so they do not need the early slots.
+    rows.sort(key=lambda r: (_touch_of(r.get("intent")) >= 5, -_touch_of(r.get("intent")), r["id"]))
 
     now = datetime.now(timezone.utc)
     cursor = now
@@ -573,7 +1356,13 @@ def reschedule_held() -> dict:
         send_at = space_out(send_at)
 
         assigned.append(send_at)
-        last_used[number] = send_at
+        # Only a text that goes out in its slot starts the number's rest. A
+        # text deferred to its recipient's own morning waits on its own: with
+        # one number per day, letting it set the rest held every text behind a
+        # Nevada number until 10am (2026-10-07). The worker still enforces the
+        # real gap between actual sends (sender_pool.available).
+        if send_at == slot:
+            last_used[number] = send_at
 
         # Advance from the SLOT, never from a quiet-hours deferral. Otherwise a
         # single out-of-state recipient drags the entire day behind them: one
@@ -656,7 +1445,7 @@ def queue(candidates: list[Candidate], touch: int, new_deal: bool = False) -> di
     pending = {
         store.clean_phone(r["phone"])
         for r in store._conn().execute(
-            "SELECT phone FROM outbox WHERE status IN ('held','queued')"
+            "SELECT phone FROM outbox WHERE status IN ('held','queued','sending')"
         )
     }
     # Schedule first: spacing, rotation and per-number rest are decided for the

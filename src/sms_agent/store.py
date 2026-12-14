@@ -15,7 +15,7 @@ import threading
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Iterator, Optional
+from typing import Any, Iterable, Iterator, Optional
 
 from . import config
 
@@ -285,6 +285,89 @@ def addressed_first_name(phone: str) -> str:
 def get_conversation(phone: str) -> Optional[dict]:
     row = _conn().execute("SELECT * FROM conversations WHERE phone=?", (clean_phone(phone),)).fetchone()
     return dict(row) if row else None
+
+
+def record_from_number(record_uuid: str, phones: Optional[Iterable[str]] = None) -> str:
+    """The sending number already used for ANY phone on this record.
+
+    Jeff, 2026-10-05: every phone on one record is texted from the same
+    smrtPhone number. Oldest send wins so the answer is stable.
+
+    Only a number that ACTUALLY sent counts (Jeff, 2026-10-12). A conversation
+    row is written at staging time, so a batch staged and never sent (Ready to
+    Call, 10/8) used to pin its phones to that day's number for good: 91 touch
+    1s came back on a number that had since been carrier-flagged.
+
+    `phones` limits it to those phones (Jeff, 2026-10-26): a deep-prospected
+    record starts over on the day's clean number, so only the number that
+    texted its NEW SmartSkip phones counts, never the old FTM one. An empty
+    `phones` means nothing has been texted yet.
+    """
+    if not record_uuid:
+        return ""
+    if phones is None:
+        row = _conn().execute(
+            "SELECT s.from_number FROM sends s JOIN phone_map p ON p.phone = s.phone "
+            "WHERE p.record_uuid=? ORDER BY s.sent_at LIMIT 1",
+            (record_uuid,),
+        ).fetchone()
+        return row[0] if row else ""
+    wanted = sorted({clean_phone(p) for p in phones} - {""})
+    if not wanted:
+        return ""
+    row = _conn().execute(
+        "SELECT from_number FROM sends WHERE phone IN (%s) ORDER BY sent_at LIMIT 1"
+        % ",".join("?" * len(wanted)),
+        wanted,
+    ).fetchone()
+    return row[0] if row else ""
+
+
+def phone_sent_from(phone: str) -> str:
+    """The number that first actually texted this phone, or "" if none ever did."""
+    row = _conn().execute(
+        "SELECT from_number FROM sends WHERE phone=? ORDER BY sent_at LIMIT 1",
+        (clean_phone(phone),),
+    ).fetchone()
+    return row[0] if row else ""
+
+
+def last_sent_touch(phone: str) -> int:
+    """Touch number of the last outreach text actually sent to this phone, or 0."""
+    row = _conn().execute(
+        "SELECT intent FROM outbox WHERE phone=? AND status='sent' "
+        "AND intent LIKE 'seed_touch_%' ORDER BY sent_at DESC LIMIT 1",
+        (clean_phone(phone),),
+    ).fetchone()
+    try:
+        return int(row[0].rsplit("_", 1)[1]) if row else 0
+    except (ValueError, IndexError):
+        return 0
+
+
+def record_texted_from(record_uuid: str, from_number: str) -> bool:
+    """True once this record has actually been SENT a text from this number.
+
+    Jeff, 2026-10-06: after touch 1, every later touch to the record goes out
+    from the same number regardless of that number's health later in the week.
+    A conversation row exists from staging time, so only a real send counts.
+    """
+    if not record_uuid or not from_number:
+        return False
+    row = _conn().execute(
+        "SELECT 1 FROM sends s JOIN phone_map p ON p.phone = s.phone "
+        "WHERE p.record_uuid=? AND s.from_number=? LIMIT 1",
+        (record_uuid, from_number),
+    ).fetchone()
+    return bool(row)
+
+
+def sends_since(from_number: str, since_iso: str) -> int:
+    row = _conn().execute(
+        "SELECT COUNT(*) AS n FROM sends WHERE from_number=? AND sent_at>=?",
+        (from_number, since_iso),
+    ).fetchone()
+    return int(row["n"]) if row else 0
 
 
 def ensure_conversation(phone: str, from_number: str = "", record_uuid: str = "") -> dict:
@@ -743,6 +826,42 @@ def due_outbox(limit: int = 25) -> list[dict]:
         (now(), limit),
     )
     return [dict(r) for r in rows]
+
+
+def claim_outbox(row_id: int) -> bool:
+    """Take a queued row for sending. True only for the one caller that flips it.
+
+    queued -> sending in one statement, so two processes can never both send the
+    same row (the 10/8 double sends). mark_outbox() moves it on afterwards.
+    """
+    with tx() as c:
+        cur = c.execute("UPDATE outbox SET status='sending' WHERE id=? AND status='queued'",
+                        (row_id,))
+        return cur.rowcount == 1
+
+
+def recover_interrupted_sends() -> int:
+    """Rows left in 'sending' by a worker that died mid-send. The text may or may
+    not have gone out, so they are FAILED, never retried: a missed touch is
+    cheaper than the same text twice."""
+    with tx() as c:
+        cur = c.execute(
+            "UPDATE outbox SET status='failed', error='interrupted mid-send; check smrtPhone"
+            " before resending' WHERE status='sending'")
+        return cur.rowcount
+
+
+def already_sent_text(phone: str, body: str) -> bool:
+    """Has this exact text already gone out to this number?"""
+    row = _conn().execute(
+        "SELECT 1 FROM messages WHERE phone=? AND direction='out' AND body=? LIMIT 1",
+        (phone, body)).fetchone()
+    if row:
+        return True
+    row = _conn().execute(
+        "SELECT 1 FROM outbox WHERE phone=? AND body=? AND status='sent' LIMIT 1",
+        (phone, body)).fetchone()
+    return row is not None
 
 
 def mark_outbox(row_id: int, status: str, error: str = "") -> None:

@@ -20,7 +20,7 @@ import threading
 import time
 from datetime import datetime, timezone
 
-from . import config, engine, sender_pool, store, transport
+from . import config, engine, escalate, sender_pool, store, transport
 
 log = logging.getLogger(__name__)
 
@@ -49,9 +49,55 @@ def drain_events(limit: int = 50) -> int:
 
 # ------------------------------------------------------------------ outbox
 
+REPLY_CHECK_KEY = "reply_check_ok_at"
+_last_blind_alert = 0.0
+
+
+def reply_check_stale() -> str:
+    """Why sending must wait, or "" when replies were seen recently enough.
+
+    Only active with SMS_AGENT_REPLY_CHECK_MAX_AGE. Never having had a good
+    poll counts as stale: the first pass of the day proves the session works
+    before anything goes out.
+    """
+    limit = config.REPLY_CHECK_MAX_AGE_MINUTES
+    if not limit:
+        return ""
+    last = store.get_meta(REPLY_CHECK_KEY)
+    if not last:
+        return "no successful smrtPhone reply check yet"
+    try:
+        age = (datetime.now(timezone.utc) - datetime.fromisoformat(last)).total_seconds() / 60
+    except ValueError:
+        return f"unreadable reply-check timestamp {last!r}"
+    if age > limit:
+        return f"last successful smrtPhone reply check was {age:.0f} min ago (limit {limit})"
+    return ""
+
+
+def _warn_blind(reason: str) -> None:
+    """Log every time, alert at most hourly: a stuck session is one problem."""
+    global _last_blind_alert
+    log.warning("SENDING HELD: %s", reason)
+    if time.time() - _last_blind_alert >= 3600:
+        _last_blind_alert = time.time()
+        from . import escalate
+
+        escalate.alert("SMS sending is HELD", f"{reason}. Texts wait until the smrtPhone "
+                       "login works again (re-run kpi-engine/smrtphone_login.bat).")
+
+
 def drain_outbox(limit: int = 25) -> dict:
     """Send what is due. Every guard lives here and nowhere else."""
     sent = held = skipped = failed = 0
+
+    blind = reply_check_stale()
+    if blind:
+        # Cannot see replies, so cannot know who must not be texted.
+        # Hold everything; the next good poll releases it unchanged.
+        _warn_blind(blind)
+        return {"sent": 0, "held": len(store.due_outbox(limit)), "skipped": 0,
+                "failed": 0, "blind": blind}
 
     for row in store.due_outbox(limit):
         phone = row["phone"]
@@ -85,6 +131,43 @@ def drain_outbox(limit: int = 25) -> dict:
             skipped += 1
             continue
 
+        if config.SEND_TIME_PHONE_CHECK:
+            from . import seed
+
+            rec_uuid = (conv.get("record_uuid")
+                        or (store.lookup_phone(phone) or {}).get("record_uuid") or "")
+            if not rec_uuid:
+                store.mark_outbox(row["id"], "cancelled", "no record to re-check the number against")
+                skipped += 1
+                continue
+            ok, why = seed.phone_still_textable(rec_uuid, phone)
+            if ok is None:
+                log.info("holding outbox %s: %s", row["id"], why)
+                held += 1
+                continue
+            if not ok:
+                store.mark_outbox(row["id"], "cancelled", f"send-time check: {why}")
+                log.info("cancelled outbox %s -> %s: %s", row["id"], phone, why)
+                skipped += 1
+                continue
+
+        # Tier 2 SMS Prospecting (touches 5-10): the record must still carry the
+        # round status, nobody replied, nobody talked to them. Checked here
+        # because the batch is built in the morning and sent through the day.
+        from . import round2
+        if round2.touch_of(row.get("intent")) >= 5:
+            rec_uuid = (conv.get("record_uuid")
+                        or (store.lookup_phone(phone) or {}).get("record_uuid") or "")
+            ok, why = round2.still_ok(rec_uuid, phone)
+            if ok is None:
+                log.info("holding round outbox %s: %s", row["id"], why)
+                held += 1
+                continue
+            if not ok:
+                store.mark_outbox(row["id"], "cancelled", f"round check: {why}")
+                skipped += 1
+                continue
+
         if not sender_pool.within_quiet_hours(phone):
             nb = sender_pool.next_send_window(phone).isoformat(timespec="seconds")
             with store.tx() as c:
@@ -117,10 +200,39 @@ def drain_outbox(limit: int = 25) -> dict:
             failed += 1
             continue
 
-        ok, why = sender_pool.available(from_number)
+        rec_for_number = ((conv or {}).get("record_uuid")
+                          or (store.lookup_phone(phone) or {}).get("record_uuid") or "")
+        committed = store.record_texted_from(rec_for_number, from_number)
+        ok, why = sender_pool.available(from_number, committed=committed)
         if not ok:
             log.info("holding outbox %s: %s (%s)", row["id"], why, from_number)
             held += 1
+            if why.startswith("daily cap") and store.mark_notified(
+                    f"cap-{from_number}-{datetime.now(timezone.utc).date()}", "cap_hit"):
+                # Jeff, 2026-10-26: never a silent cap. Once per number per day.
+                try:
+                    escalate.alert(
+                        "SMS: a sending number hit its daily cap",
+                        f"...{from_number[-4:]}: {why}. Texts still queued "
+                        "on it are HELD until tomorrow. Your call: raise the cap or let them roll.",
+                        kind="campaign")
+                except Exception as exc:  # noqa: BLE001 - an alert must not stop sending
+                    log.warning("cap alert failed: %s", exc)
+            continue
+
+        # Never the same text to the same number twice (Jeff, 2026-10-09: on 10/8
+        # 11 numbers got a touch twice). Checked against what actually went out.
+        if store.already_sent_text(phone, row["body"]):
+            store.mark_outbox(row["id"], "cancelled", "this exact text already went to this number")
+            log.warning("cancelled outbox %s -> %s: same text already sent", row["id"], phone)
+            skipped += 1
+            continue
+
+        # Claim the row in one statement. If another process got there first,
+        # it is theirs to send; we do nothing.
+        if not store.claim_outbox(row["id"]):
+            log.warning("outbox %s already claimed by another sender, skipping", row["id"])
+            skipped += 1
             continue
 
         if config.DRY_RUN:
@@ -166,6 +278,18 @@ def drain_outbox(limit: int = 25) -> dict:
                 store.mark_outbox(row["id"], "cancelled", result.error)
                 skipped += 1
                 log.info("suppressed %s: on smrtPhone's do-not-text list", phone)
+                continue
+
+            # Same idea for a landline. DataSift often reads a line type as
+            # UNKNOWN, which our rules allow at Dial First/Second, but smrtPhone
+            # knows the real type and refuses. Remember it so the next touch
+            # does not queue the same number and fail again (2026-10-05, ..7819).
+            if "landline type" in (result.error or "").lower():
+                store.suppress(phone, "smrtphone says landline")
+                store.cancel_queued(phone, "landline, cannot take sms")
+                store.mark_outbox(row["id"], "cancelled", result.error)
+                skipped += 1
+                log.info("suppressed %s: smrtPhone says landline", phone)
                 continue
 
             store.mark_outbox(row["id"], "queued" if row["attempts"] < 3 else "failed", result.error)
@@ -278,10 +402,16 @@ def run_once(with_reconcile: bool = True) -> dict:
     # writer at a time) so the two loops do not corrupt each other.
     _start_campaign_thread()
 
+    # Fail-closed installs read replies BEFORE sending: with no webhook the
+    # log poll is the only way a reply is seen, and a send that runs ahead
+    # of it can text someone who answered minutes ago.
+    early: dict = {}
+    if config.REPLY_CHECK_MAX_AGE_MINUTES:
+        _reconcile_pass(early, with_reconcile)
     events = drain_events()
     handoffs = flush_escalations()
     outbox = drain_outbox()
-    result = {"events": events, "handoffs": handoffs, **outbox}
+    result = {"events": events, "handoffs": handoffs, **outbox, **early}
     if _campaign_result.get("released"):
         result["campaign_released"] = _campaign_result.pop("released")
 
@@ -298,6 +428,14 @@ def run_once(with_reconcile: bool = True) -> dict:
         except Exception:  # noqa: BLE001 - a bookkeeping sweep must not stop sends
             log.exception("handoff re-pin sweep failed")
 
+    if not config.REPLY_CHECK_MAX_AGE_MINUTES:
+        _reconcile_pass(result, with_reconcile)
+    return result
+
+
+def _reconcile_pass(result: dict, with_reconcile: bool) -> None:
+    """The smrtPhone log backstop (moved verbatim out of run_once so the
+    fail-closed mode can run it BEFORE the outbox drains)."""
     # Backstop poll. smrtPhone gives no delivery guarantee, so a dropped
     # webhook is a lost reply with nothing to notice it. This catches those.
     global _last_reconcile
@@ -316,8 +454,23 @@ def run_once(with_reconcile: bool = True) -> dict:
                     result["takeovers_recovered"] = rec["outbound_replayed"]
                 if rec.get("error"):
                     log.warning("reconcile failed: %s", rec["error"])
+                else:
+                    store.set_meta(REPLY_CHECK_KEY, store.now())
             except Exception:  # noqa: BLE001 - never let the backstop stop the loop
                 log.exception("reconcile pass failed")
+
+            # Did the texts actually arrive? (Jeff, 2026-10-09: a wording carriers
+            # blocked as spam went out for days while every report said "sent".)
+            try:
+                from . import delivery
+
+                dl = delivery.run(pages=2)
+                if dl.get("new_failures"):
+                    result["undelivered"] = dl["new_failures"]
+                elif dl.get("error"):
+                    log.warning("delivery check failed: %s", dl["error"])
+            except Exception:  # noqa: BLE001 - never let the backstop stop the loop
+                log.exception("delivery pass failed")
 
             # The dialer is how this team mostly works, and a connected call
             # emits no SMS event at all. Same cadence, same session, same
@@ -334,7 +487,23 @@ def run_once(with_reconcile: bool = True) -> dict:
                     log.warning("call takeover failed: %s", calls["error"])
             except Exception:  # noqa: BLE001 - never let the backstop stop the loop
                 log.exception("call takeover pass failed")
-    return result
+
+
+STOP_HOUR = 19  # local; sends end at 18:00, replies get one more hour
+
+
+def _stop_time(started: datetime) -> datetime:
+    """7 PM business time on the day the worker started. Started after 7 PM
+    (a manual evening run): 7 AM the next morning, before the 8 AM build."""
+    from datetime import timedelta
+    from zoneinfo import ZoneInfo
+
+    tz = ZoneInfo(config.CAMPAIGN_TZ)
+    local = started.astimezone(tz)
+    stop = local.replace(hour=STOP_HOUR, minute=0, second=0, microsecond=0)
+    if local >= stop:
+        stop = (local + timedelta(days=1)).replace(hour=7, minute=0, second=0, microsecond=0)
+    return stop.astimezone(timezone.utc)
 
 
 def run_forever(interval: int = 20) -> None:
@@ -342,10 +511,21 @@ def run_forever(interval: int = 20) -> None:
         level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
     )
     store.init()
+    stuck = store.recover_interrupted_sends()
+    if stuck:
+        log.warning("%d outbox row(s) were mid-send when the last worker stopped;"
+                    " marked failed, not resent", stuck)
     log.info(
         "worker up | phase=%s dry_run=%s pool=%s", config.PHASE, config.DRY_RUN, len(sender_pool.pool())
     )
+    stop_at = _stop_time(datetime.now(timezone.utc))
+    log.info("worker will stop itself at %s", stop_at.isoformat(timespec="minutes"))
     while True:
+        if datetime.now(timezone.utc) >= stop_at:
+            # Jeff, 2026-10-09: a worker must never run into the next day on
+            # yesterday's settings. The 8 AM task starts a fresh one.
+            log.info("end of day: worker stopping itself")
+            return
         try:
             result = run_once()
             if any(result.values()):

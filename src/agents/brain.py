@@ -66,6 +66,9 @@ def _startup() -> None:
     if config.SLACK_APP_TOKEN:
         _worker["socket"], _worker["socket_stop"] = slack_socket.start_thread(_slack_body)
         log.info("slack socket mode on: events arrive over a connection the brain opens")
+    # Stonebridge (Quinn step 3): the SMS agent + Number health post, off unless AGENTS_SMS_KEEPER says so.
+    from . import sms_keeper
+    _worker["sms"], _worker["sms_stop"] = sms_keeper.start_thread()
     first_hello()
     if slack_app.mode() == "bot" and not store.kv_get(DEAF_KEY).startswith("heard"):
         # Until the hello has landed AND Slack has been heard from, something is still to check.
@@ -73,6 +76,13 @@ def _startup() -> None:
         _worker["hello"] = threading.Thread(target=slack_watch, args=(_worker["hello_stop"],),
                                             name="slack-watch", daemon=True)
         _worker["hello"].start()
+
+
+def _sms_status() -> dict:
+    from . import sms_keeper
+    st = sms_keeper.KEEPER.status()
+    st["thread_alive"] = bool(_worker.get("sms") and _worker["sms"].is_alive())
+    return st
 
 
 def _slack_body(body: dict, retry: bool) -> dict:
@@ -229,6 +239,7 @@ def health() -> dict:
             "people_worker_alive": bool(_worker.get("people") and _worker["people"].is_alive())
             if config.PEOPLE_WORKER else None,
             "clock_alive": bool(_worker.get("clock") and _worker["clock"].is_alive()),
+            "sms_keeper": _sms_status(),
             "datasift_webhook_tests": {slug: store.kv_get("datasift:webhook_test:%s" % slug)
                                        for slug in router.routes(roster)},
             "kpi_sources": _kpi_sources_health(),

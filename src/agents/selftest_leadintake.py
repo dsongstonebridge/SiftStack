@@ -667,6 +667,40 @@ def _tulsa(check) -> None:
     check(abs(l1.usd - en.SOLVE_USD) < 1e-9 and p1.usd == 0,
           "a live run books its captcha solve as spend")
     check(len([e for e in ledger.events(action="encumbrance")]) == 3, "each checked lead is in the ledger")
+
+    # Russell step 35 (Jeff 2026-12-14): back taxes on request, one house, the cost said first.
+    import uuid as _uuid
+    from .autopilot import stages as _stages
+    answers["5 Llc St"] = {"amount": 100.0, "years": ["2025"], "account": "R5"}
+
+    def one_ctx(live):
+        st_ = pol.stage("t_lead")
+        return _stages.Ctx(policy=pol, stage=st_, crm=crm, run_id=_uuid.uuid4().hex[:8], now=NOW + h, live=live,
+                           out=_stages.Summary(stage=st_.id, kind=st_.kind, owner=st_.owner, mode=st_.mode, live=live),
+                           sources={"county_tax": roll})
+    n_calls, n_notes = len(calls), len(crm.notes)
+    dry = en.check_one(one_ctx(False), "t5", call_county=False)
+    check(dry["ok"] and not dry["ran"] and dry["say"].startswith("Would read the county tax bill for 5 Llc St")
+          and len(calls) == n_calls and len(crm.notes) == n_notes,
+          "a back taxes ask on a box that is not live calls nobody, spends nothing and says what it would do")
+    c1 = one_ctx(True)
+    got = en.check_one(c1, "t5")
+    check(got["ok"] and got["ran"] and "$100 delinquent county tax for 2025" in got["say"]
+          and "Note posted on the property board" in got["say"] and dict(crm.notes).get("t5", "").startswith("Back taxes check, checked on request ("),
+          "asked by a person, a company-owned house is checked too, and the note goes on its property board")
+    keep_mode, keep_lw = config.MODE, config.LIVE_WORKFLOWS
+    try:
+        config.MODE, config.LIVE_WORKFLOWS = "free", frozenset({"back_taxes"})
+        check(config.task_live({"workflow": "back_taxes", "source": "agent:sales"})
+              and not config.task_live({"workflow": "quick_screen", "source": "agent:sales"}),
+              "AGENTS_LIVE_WORKFLOWS makes only the named command live on a free box")
+    finally:
+        config.MODE, config.LIVE_WORKFLOWS = keep_mode, keep_lw
+    from . import team as _team
+    wf = _team.load().workflows.get("back_taxes") if hasattr(_team, "load") else None
+    if wf is not None:
+        check("$0.0015" in wf.ask_first and wf.spend == "paid" and wf.live,
+              "the back taxes command carries its cost warning, said before it is queued")
     config.MODE = "dry"
 
 

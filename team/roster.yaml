@@ -286,6 +286,16 @@ workflows:
     inputs: {record: "Record uuid or full street line", when: "Day and time of the walkthrough as the person said it (tomorrow 2 PM, Tuesday 2:30 PM, Dec 15 2 PM), business-local", who: "First name of the person taking the walkthrough (Diego, Jeff); leave out to use the record's assignee"}
     manual: In DataSift, an appointment task on the record (start, end and outcome).
     sources: [agents.autopilot.appointments]
+  back_taxes:
+    owner: sales
+    summary: One house's county back taxes read from the Tulsa County Treasurer's bills and posted as a "Back taxes check" note on its property board. On request only, one house per ask.
+    status: live
+    spend: paid
+    triggers: [slack]
+    inputs: {record: "Record uuid or full street line"}
+    ask_first: "This costs about $0.0015 per house (up to $0.003 if the Treasurer asks twice): a 2Captcha solve to get past the Tulsa County Treasurer's robot check so the tax bill can be read. The result goes on the property board as a note. Go ahead?"
+    manual: The Tulsa County Treasurer's site, by parcel, then a note on the property board.
+    sources: [agents.autopilot.encumbrance, agents.autopilot.tulsatax]
   quick_screen:
     owner: sales
     summary: New lead screened (the record, comps inside a pasted boundary or a radius, a rough value and rehab, the most we could pay, a go or no-go); a note on the record when live.

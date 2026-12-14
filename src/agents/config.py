@@ -182,6 +182,11 @@ def stage_live(spend: str, stage_id: str = "") -> bool:
     return MODE == "free" and (spend == "free" or bool(stage_id and stage_id in LIVE_STAGES))
 
 
+# Workflows a person may run live on a free box (Jeff 2026-12-14: back_taxes, the command that
+# replaced the scheduled back-taxes stage). A comma list of roster workflow names.
+LIVE_WORKFLOWS = frozenset(s.strip() for s in (os.environ.get("AGENTS_LIVE_WORKFLOWS") or "").split(",") if s.strip())
+
+
 def task_live(task: dict | None) -> bool:
     """May this workflow task spend and write back? On a live box, yes. On a free box, only a task a
     stage named in AGENTS_LIVE_STAGES queued (its source reads "autopilot:<stage id>"), so a record a
@@ -190,5 +195,7 @@ def task_live(task: dict | None) -> bool:
         return True
     if MODE != "free" or not task:
         return False
+    if str(task.get("workflow") or "") in LIVE_WORKFLOWS:
+        return True
     source = str(task.get("source") or "")
     return source.startswith("autopilot:") and source.split(":", 1)[1] in LIVE_STAGES

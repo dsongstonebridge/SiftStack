@@ -29,6 +29,7 @@ import importlib
 
 REGISTRY: dict[str, str] = {
     "book_appointment": "book_appointment",
+    "back_taxes": "back_taxes",          # one house's county back taxes on request, cost said first (Jeff 2026-12-14)
     "release_batch": "release_batch",    # queued only by a named person's confirm in Slack (agents/release.py)
     # Scripts from Slack (2026-11-13)
     "run_script": "run_script",  # any src/*.py command line: run here, or staged for a named person (commands.py)

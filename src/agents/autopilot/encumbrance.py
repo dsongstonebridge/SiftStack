@@ -395,12 +395,13 @@ def encumbrances(rec: dict, custom: dict, tax: dict, keys=ORDER) -> list[dict]:
     return [got[k] for k in ORDER if k in set(keys)]
 
 
-def note_text(items: list[dict], now: datetime, tz: str, head: str = NOTE_HEAD) -> str:
+def note_text(items: list[dict], now: datetime, tz: str, head: str = NOTE_HEAD,
+              why: str = "filled when this became a lead") -> str:
     """The note in its one fixed format: a head line, then one line per item, always in the same order.
     A checked item says what was found, its source and the day it was read; one that was not checked
     says Unknown and why."""
     day = _day(now, tz)
-    lines = ["%s, filled when this became a lead (%s):" % (head, day)]
+    lines = ["%s, %s (%s):" % (head, why, day)]
     for it in items:
         if it["known"]:
             lines.append("%s: %s. Source: %s, %s." % (it["label"], it["value"], it["source"], day))
@@ -523,7 +524,7 @@ def _write_note(ctx: Ctx, st: dict, u: str, items: list[dict]) -> list[str]:
     """The note on the property message board (crm.message posts to /property/{uuid}/message/)."""
     if not st["note"]:
         return []
-    text = note_text(items, ctx.now, ctx.policy.tz, st["note_head"])
+    text = note_text(items, ctx.now, ctx.policy.tz, st["note_head"], st.get("note_why") or "filled when this became a lead")
     ctx.change(u, "note", None, {"text": text})
     try:
         ctx.write("encumbrance note", ctx.crm.message, u, text)
@@ -645,6 +646,53 @@ def _one(ctx: Ctx, st: dict, u: str, entry: str, memo: dict, state: dict, leads_
     ctx.out.line(summary_line(rec, items))
     state["filled"] += 1
     return "done"
+
+
+def check_one(ctx: Ctx, u: str, call_county: bool = True) -> dict:
+    """The back taxes on one house a person named (the back_taxes command, Jeff 2026-12-14). No lead
+    status needed and companies are not skipped: a person asked. The gate still holds a record that
+    must not be worked. `call_county` False (a dry box) reads the record and calls nobody, so it
+    costs nothing. Returns {"ok", "ran", "street", "say"}."""
+    st = dict(settings(ctx.stage), note_why="checked on request", note=True)
+    try:
+        rec = ctx.crm.record(u)
+    except budget.BudgetExhausted:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "ran": False, "say": "The record could not be read (%s)." % str(exc)[:80]}
+    if not rec or not rec.get("uuid"):
+        return {"ok": False, "ran": False, "say": "The record could not be read."}
+    street = addr(rec)
+    v = ctx.verdict(rec, "research", allow={"lead", "deceased", "unknown_status", "in_research", "research_tag",
+                                             "exhausted", "listed"})
+    if not v.ok:
+        return {"ok": False, "ran": False, "street": street, "say": "Not checked: %s." % v.reason()}
+    if not call_county:
+        return {"ok": True, "ran": False, "street": street,
+                "say": "Would read the county tax bill for %s and post a \"%s\" note on its property board. "
+                       "Nothing was looked up and nothing was spent (this box is not live for this command)."
+                       % (street, st["note_head"])}
+    try:
+        custom = ctx.crm.custom_fields(u) or {}
+    except budget.BudgetExhausted:
+        raise
+    except Exception:  # noqa: BLE001  (the note needs no fields: back taxes only)
+        custom = {}
+    state = {"county_down": "", "fields": None, "fields_failed": False, "missing": [], "filled": 0}
+    tax = _tax(ctx, rec, state)
+    items = encumbrances(rec, custom, tax, st["items"])
+    wrote = _write(ctx, st, rec, custom, items, state)
+    ledger.event(ctx.run_id, "back_taxes", u, "encumbrance", {"tax": tax.get("status"), "wrote": wrote, "asked": True},
+                 now=ctx.now, tz=ctx.policy.tz)
+    item = next((it for it in items if it["key"] == "tax"), {})
+    if tax.get("status") == "ok":
+        say = "%s. Source: %s." % (item.get("value"), item.get("source"))
+    else:
+        say = "Back taxes Unknown: %s." % (tax.get("why") or "not checked")
+    say += " Note posted on the property board." if "note" in wrote else " No note was posted."
+    if ctx.out.problems:
+        say += " " + "; ".join(ctx.out.problems[:2])
+    return {"ok": tax.get("status") == "ok", "ran": True, "street": street, "tax": tax.get("status"), "say": say}
 
 
 def run_encumbrance(ctx: Ctx) -> None:

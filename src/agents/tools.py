@@ -284,7 +284,7 @@ def script_tools(ctx: RunContext) -> list[Tool]:
 def workflow_tool(ctx: RunContext, wf) -> Tool:
     props: dict = {k: {"type": "string", "description": str(v)} for k, v in (wf.inputs or {}).items()}
     props["details"] = {"type": "string", "description": "Anything else the job needs to know"}
-    if wf.spend == "records":
+    if wf.spend == "records" or getattr(wf, "ask_first", ""):
         props["approved"] = {"type": "boolean", "description": "True only after the operator said yes in this thread"}
     required = [k for k in (wf.inputs or {})]
     on_box = getattr(wf, "on_box", False)
@@ -307,6 +307,9 @@ def workflow_tool(ctx: RunContext, wf) -> Tool:
         if wf.spend == "outreach":
             return _text("Outreach is staged by a person and released by a person; the team never sends it.",
                          error=True)
+        if getattr(wf, "ask_first", "") and not args.get("approved"):
+            return _text("NOT QUEUED YET. Tell the person this, word for word, and wait for their yes in this thread: "
+                         "\"%s\" Call again with approved=true only after they say yes." % wf.ask_first, error=True)
         if wf.spend == "records" and not args.get("approved"):
             return _text("This spends the account's record allowance. Ask the operator first (with the count), "
                          "then call again with approved=true.", error=True)

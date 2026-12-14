@@ -54,6 +54,7 @@ class Workflow:
     model: str = ""
     covers: list[str] = field(default_factory=list)   # org-chart agent ids (docs/agents.json) this runs
     autopilot: bool = False
+    ask_first: str = ""        # said to the person, and a yes waited for, before the job is queued
 
     @property
     def live(self) -> bool:
@@ -207,7 +208,8 @@ def parse(data: dict, skills_dir: Path | None = None) -> Roster:
                       triggers=[str(t) for t in _list(w.get("triggers"))], inputs=dict(w.get("inputs") or {}),
                       manual=str(w.get("manual") or ""), sources=[str(s) for s in _list(w.get("sources"))],
                       model=str(w.get("model") or ""), covers=[str(c) for c in _list(w.get("covers"))],
-                      autopilot=bool(w.get("autopilot")))
+                      autopilot=bool(w.get("autopilot")),
+                      ask_first=" ".join(str(w.get("ask_first") or "").split()))
         dup = sorted({c for c in wf.covers if wf.covers.count(c) > 1})
         if dup:
             problems.append("workflow %s lists %s in covers more than once" % (name, dup))

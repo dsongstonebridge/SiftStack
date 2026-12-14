@@ -89,6 +89,7 @@ The whole team also listens in #ai-team.
 | Workflow | What it does | Runs on | Spend | Status |
 |---|---|---|---|---|
 | book_appointment | A walkthrough booked on a lead's record as an appointment task, with its day and time and who takes it. | ask in Slack | free | live |
+| back_taxes | One house's county back taxes read from the Tulsa County Treasurer's bills and posted as a "Back taxes check" note on its property board. On request only, one house per ask. | ask in Slack | paid, inside the caps | live |
 | quick_screen | New lead screened (the record, comps inside a pasted boundary or a radius, a rough value and rehab, the most we could pay, a go or no-go); a note on the record when live. | DataSift sequence (quick-screen), ask in Slack | paid, inside the caps | live |
 | underwrite | The post-walkthrough package for one house; with a walk and no comps asked for, the rehab on its own (photo findings, one number, repair detail); with comps, value, exits and the one-tab offer sheet. | ask in Slack | paid, inside the caps | live |
 | walkthrough_video | A walkthrough video posted in Slack (or a Google Drive or Dropbox link for a big one) read into the one repair number, with the narration transcribed, frames read room by room and underwrite run on that walk, and the video kept for buyers with a room-by-room index. | ask in Slack | paid, inside the caps | live |

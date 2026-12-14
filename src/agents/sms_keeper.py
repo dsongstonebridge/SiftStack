@@ -136,7 +136,10 @@ class Keeper:
     def _tick_worker(self, now: datetime, m: str) -> None:
         today = now.date().isoformat()
         alive = self.worker is not None and self.worker.poll() is None
-        if now.weekday() >= 5 or not (8 <= now.hour < 19):
+        # Practice starts 30 minutes after the PC's 8 AM build: the PC and the practice run share one
+        # DataSift key and the account's request limit, and the practice must never slow the real texts.
+        start = (8, 30) if m == "practice" else (8, 0)
+        if now.weekday() >= 5 or not (start <= (now.hour, now.minute) and now.hour < 19):
             return
         if alive and self.worker_day == today:
             return

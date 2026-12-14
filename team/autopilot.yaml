@@ -1787,7 +1787,7 @@ stages:
   morning_callbacks:
     kind: callbacks
     owner: sales
-    mode: "plan"     # ships in plan; CLAUDE.md, Demo, plan, live, says how to turn a job on
+    mode: "live"     # Stonebridge (Jeff 2026-12-14): live; read only, posts the list to the pipeline channel
     # Three times a day, not once (measured 2026-11-15 over 30 days of the log): about 15 owners a day
     # call in and miss us, mostly between 2 and 5pm, and 80% had no call back by 1pm the next
     # business day. Each run lists everyone still waiting since the end of the last business day.

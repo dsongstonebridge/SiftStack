@@ -187,7 +187,7 @@ def enqueue(agent: str, workflow: str, record_uuid: str = "", subject: str = "",
                 "(status IN ('queued','running') OR (status='done' AND finished>=?)) ORDER BY id DESC LIMIT 20",
                 (workflow, record_uuid, cutoff)).fetchall()
             for row in rows:
-                if not same_ask(asked, dict(row)):
+                if not same_ask(asked, dict(row), person=person_asked(source)):
                     continue
                 return row["id"], False
         cur = c.execute(
@@ -200,11 +200,18 @@ def enqueue(agent: str, workflow: str, record_uuid: str = "", subject: str = "",
         return cur.lastrowid, True
 
 
-def same_ask(asked: dict, prior: dict) -> bool:
+def person_asked(source: str) -> bool:
+    """A task a person asked for: a Slack ask, or an agent acting on one. Clock, autopilot, webhook
+    and workflow tasks are not, so a failed paid run of theirs is never retried by a repeat."""
+    s = str(source or "")
+    return s == "slack" or s.startswith("agent:")
+
+
+def same_ask(asked: dict, prior: dict, person: bool = False) -> bool:
     """True when an earlier task is the same ask, so a new one would only repeat it. Inputs that
-    differ are a new ask. A person's ask (it carries inputs) that finished not ok is done with, so
-    asking again retries it; an event (no inputs) stays held, so a webhook delivered twice after a
-    failure still runs once."""
+    differ are a new ask. A person's ask (Slack or an agent, with inputs) that finished not ok is
+    done with, so asking again retries it; anything the clock, a stage or a webhook queued stays
+    held after a failure, so a paid run is never repeated by a second delivery."""
     try:
         before = json.loads(prior.get("payload") or "{}").get("inputs") or {}
     except (ValueError, AttributeError):
@@ -212,7 +219,7 @@ def same_ask(asked: dict, prior: dict) -> bool:
     norm = lambda d: {str(k): str(v).strip().lower() for k, v in (d or {}).items() if v not in (None, "")}
     if norm(before) != norm(asked):
         return False
-    if asked and prior.get("status") == "done":
+    if person and asked and prior.get("status") == "done":
         try:
             res = json.loads(prior.get("result") or "{}")
         except ValueError:

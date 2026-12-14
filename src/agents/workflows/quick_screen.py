@@ -827,6 +827,13 @@ def rehab_pick(pack: dict, key: str) -> tuple[int, str]:
     return int(pick.get("grand") or 0), str(pick.get("label") or "")
 
 
+def price_label() -> str:
+    """What every rehab number is priced on, said beside the number. The materials list is the
+    Knoxville one until a Tulsa list is added (Jeff's rule, team/sales/CLAUDE.md), so the number is
+    labeled "Knoxville prices"; AGENTS_REHAB_PRICE_LABEL changes it when a local list lands."""
+    return str(setting("AGENTS_REHAB_PRICE_LABEL", "Knoxville prices"))
+
+
 def materials_line() -> str:
     import sku_pricing
     st = sku_pricing.status()
@@ -895,8 +902,8 @@ def verdict(*, value: int, n_comps: int, rehab: int, rule: float, fee: float, es
     ceiling = buyer_max - fee
     no, look = [], []
     if ceiling <= 0:
-        no.append("%d%% of %s less %s of rehab and the %s fee leaves nothing to offer" % (
-            round(rule * 100), usd(value), usd(rehab), usd(fee)))
+        no.append("%d%% of %s less %s of rehab (%s) and the %s fee leaves nothing to offer" % (
+            round(rule * 100), usd(value), usd(rehab), price_label(), usd(fee)))
     if dead == 0:
         no.append("dead area: no investor bought a house within %g mi in %d months, so it will be hard to sell"
                   % (radius, dead_months))
@@ -921,8 +928,8 @@ def verdict(*, value: int, n_comps: int, rehab: int, rule: float, fee: float, es
 
 def _note_text(r: dict) -> str:
     why = (r["no"] or r["look"] or ["the numbers work"])[0]
-    return ("Quick screen %s: value about %s from %d comps, rough rehab %s, most we could pay %s. Call: %s, %s."
-            % (date.today().isoformat(), usd(r["value"]), r["comps_n"], usd(r["rehab"]), usd(r["ceiling"]),
+    return ("Quick screen %s: value about %s from %d comps, rough rehab %s (%s), most we could pay %s. Call: %s, %s."
+            % (date.today().isoformat(), usd(r["value"]), r["comps_n"], usd(r["rehab"]), price_label(), usd(r["ceiling"]),
                r["call"].lower(), why))
 
 
@@ -1106,8 +1113,9 @@ def render(task: dict, r: dict) -> str:
     lines = [head, "Call: *%s*. %s" % (r["call"], cap1(reasons[0]) if reasons else
                                         "The numbers work at the most we could pay.")]
     if r.get("value"):
-        lines.append("Value about %s from %d comp(s) (%s) | rough rehab %s (%s, sight unseen%s)" % (
-            usd(r["value"]), r["comps_n"], r.get("value_how") or "deeds", usd(r["rehab"]), r.get("rehab_label") or "",
+        lines.append("Value about %s from %d comp(s) (%s) | rough rehab %s, %s (%s, sight unseen%s)" % (
+            usd(r["value"]), r["comps_n"], r.get("value_how") or "deeds", usd(r["rehab"]), price_label(),
+            r.get("rehab_label") or "",
             ", " + r["held"] if r.get("held") else ""))
         bits = ["Most we could pay %s (%d%% rule, %s fee)" % (usd(r["ceiling"]), round(r["rule"] * 100), usd(r["fee"]))]
         if r.get("ask"):

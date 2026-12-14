@@ -419,17 +419,96 @@ def run_appointments(ctx: Ctx) -> None:
 
 
 # ---------------------------------------------------------------------- booking (for Roma)
-def local_time(text, tz: str) -> datetime | None:
+_DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+_MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
+_CLOCK = re.compile(r"(?:\bat\s+)?\b(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)?(?![\d/:])", re.I)
+
+
+def _clock(text: str) -> tuple[int, int] | None:
+    """The time of day in a phrase: 2pm, 2 PM, 2:30 p.m., 14:00. A bare 1-7 with no am/pm is the
+    afternoon (nobody books a walkthrough at 2 in the morning); 8-11 is the morning."""
+    for m in _CLOCK.finditer(text):
+        h, mi, ap = int(m.group(1)), int(m.group(2) or 0), (m.group(3) or "").lower().replace(".", "")
+        if not ap and not m.group(2):
+            continue                          # a bare number is a date part, not a time ("Dec 15")
+        if mi > 59 or h > 23 or (ap and not 1 <= h <= 12):
+            return None
+        if ap == "pm" and h != 12:
+            h += 12
+        elif ap == "am" and h == 12:
+            h = 0
+        elif not ap and 1 <= h <= 7:
+            h += 12
+        return h, mi
+    return None
+
+
+def _day(text: str, today) -> object | None:
+    """The calendar day in a phrase: today, tomorrow, a weekday (the next one, never today),
+    Dec 15, December 15, 12/15. A month and day already past this year means next year."""
+    t = text.lower()
+    if "today" in t or "tonight" in t:
+        return today
+    if "tomorrow" in t:
+        return today + timedelta(days=1)
+    for i, name in enumerate(_DAYS):
+        if re.search(r"\b(%s|%s)\b" % (name, name[:3]), t):
+            ahead = (i - today.weekday()) % 7 or 7
+            return today + timedelta(days=ahead)
+    m = re.search(r"\b(%s)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?\b" % "|".join(_MONTHS), t)
+    mo_day = (_MONTHS.index(m.group(1)) + 1, int(m.group(2))) if m else None
+    if not mo_day:
+        m = re.search(r"\b(\d{1,2})/(\d{1,2})(?:/(\d{2,4}))?\b", t)
+        if m:
+            mo_day = (int(m.group(1)), int(m.group(2)))
+            if m.group(3):
+                y = int(m.group(3))
+                try:
+                    return today.replace(year=y + 2000 if y < 100 else y, month=mo_day[0], day=mo_day[1])
+                except ValueError:
+                    return None
+    if not mo_day:
+        return None
+    try:
+        d = today.replace(month=mo_day[0], day=mo_day[1])
+    except ValueError:
+        return None
+    return d if d >= today else d.replace(year=d.year + 1)
+
+
+def local_time(text, tz: str, now: datetime | None = None) -> datetime | None:
     """A day and time as a person gives it. With no zone on it, it is business-local time: "2pm
-    Tuesday" said in Knoxville is 2pm Eastern, and reading it as UTC books the visit for 9am."""
-    s = str(text or "").strip().replace(" ", "T")
+    Tuesday" said in Knoxville is 2pm Eastern, and reading it as UTC books the visit for 9am.
+    Takes 2026-11-20 14:00, and the way people say it: "tomorrow 2 PM", "Tuesday at 2:30pm",
+    "Dec 15 2pm", "12/15 at 2 pm". A day with no time, or a time with no day, is not a booking."""
+    raw = str(text or "").strip()
+    s = raw.replace(" ", "T")
     if s.endswith(("Z", "z")):
         s = s[:-1] + "+00:00"
     try:
         d = datetime.fromisoformat(s)
+        return d if d.tzinfo else d.replace(tzinfo=ZoneInfo(tz))
     except ValueError:
+        pass
+    zone = ZoneInfo(tz)
+    today = (now or datetime.now(timezone.utc)).astimezone(zone).date()
+    day, clock = _day(raw, today), _clock(raw)
+    if day is None or clock is None:
         return None
-    return d if d.tzinfo else d.replace(tzinfo=ZoneInfo(tz))
+    return datetime(day.year, day.month, day.day, clock[0], clock[1], tzinfo=zone)
+
+
+def who_name(crm, user_uuid: str) -> str:
+    """The first name on a DataSift user, for a reply a person reads."""
+    if not user_uuid:
+        return "nobody (the record has no assignee)"
+    try:
+        for u in crm.users() or []:
+            if str(u.get("uuid") or "") == user_uuid:
+                return str(u.get("first_name") or "").strip() or user_uuid[:8]
+    except Exception:  # noqa: BLE001  (a name is a nicety; the booking stands without it)
+        pass
+    return user_uuid[:8]
 
 
 def book(crm, record_uuid: str, start, *, minutes: int = 60, assignee: str = "", booked_by: str = "",
@@ -441,9 +520,9 @@ def book(crm, record_uuid: str, start, *, minutes: int = 60, assignee: str = "",
     litigator and a sold house still refuse it, with the reason."""
     now = now or datetime.now(timezone.utc)
     tz = getattr(pol, "tz", None) or ledger.BUSINESS_TZ
-    when = start if isinstance(start, datetime) else local_time(start, tz)
+    when = start if isinstance(start, datetime) else local_time(start, tz, now)
     if when is None:
-        return {"ok": False, "say": "Give the day and time like 2026-11-20 14:00."}
+        return {"ok": False, "say": "Not booked: I could not read the day and time. Say it like \"tomorrow 2 PM\", \"Tuesday 2:30 PM\" or \"Dec 15 2 PM\"."}
     if when.tzinfo is None:
         when = when.replace(tzinfo=ZoneInfo(tz))
     if when < now - timedelta(minutes=5):
@@ -462,7 +541,7 @@ def book(crm, record_uuid: str, start, *, minutes: int = 60, assignee: str = "",
             "days_out": out_days, "assignee": assignee or assignee_of(rec)}
     if not (commit and config.live()):
         return {"ok": True, "dry": True, "would_book": plan,
-                "say": "Would book a walkthrough at %s for %s." % (street, plan["when"])}
+                "say": "Would book a walkthrough at %s for %s, taken by %s." % (street, plan["when"], who_name(crm, plan["assignee"]))}
     run_id = "book-%s" % uuid.uuid4().hex[:8]          # one id per booking, so undo takes back exactly this one
     ledger.change(run_id, "appointments", record_uuid, "task_create", None, {"title": "Walkthrough: %s" % street})
     r = routes.create_appointment(crm, record_uuid, "Walkthrough: %s" % street, when, when + timedelta(minutes=int(minutes)),
@@ -471,13 +550,41 @@ def book(crm, record_uuid: str, start, *, minutes: int = 60, assignee: str = "",
     ledger.event(run_id, "appointments", record_uuid, "appointment",
                  {"appt": tid, "task": tid, "step": "booked", "start": routes.iso_z(when), "by": booked_by}, now=now, tz=tz)
     return {"ok": bool(tid), "booked": plan, "task": tid,
-            "say": "Booked: %s, %s%s." % (street, plan["when"], " (today)" if out_days == 0 else "")}
+            "say": "Booked: %s, %s%s, taken by %s." % (street, plan["when"], " (today)" if out_days == 0 else "",
+                                                     who_name(crm, plan["assignee"]))}
+
+
+def user_for(crm, name: str) -> tuple[str, str]:
+    """(user uuid, problem) for the person a booking names: a DataSift first name (Diego), a full
+    name (Diego Hoemann) or a user uuid. One active match or nothing: a walkthrough is never handed
+    to a guess."""
+    want = str(name or "").strip()
+    if not want:
+        return "", ""
+    low = want.lower()
+    try:
+        users = crm.users() or []
+    except Exception as exc:  # noqa: BLE001
+        return "", "could not read the team list (%s)" % str(exc)[:120]
+    def full(u):
+        return ("%s %s" % (u.get("first_name") or "", u.get("last_name") or "")).strip().lower()
+    hits = [u for u in users if str(u.get("uuid") or "") == want or full(u) == low
+            or (u.get("first_name") or "").strip().lower() == low.split()[0]]
+    if len(low.split()) > 1:
+        hits = [u for u in hits if str(u.get("uuid") or "") == want or full(u) == low] or hits
+    active = [u for u in hits if u.get("is_active", True)]
+    if not active:
+        return "", "no active DataSift user named %s" % want
+    if len(active) > 1:
+        return "", "more than one DataSift user is named %s; give the full name" % want
+    return str(active[0].get("uuid") or ""), ""
 
 
 def book_run(task: dict, crm=None, pol=None, now: datetime | None = None) -> dict:
     """The booking as a team workflow (the run half of the workflows/__init__.py contract). The
     record is the task's record; the inputs are `when` (a day and time, business-local unless it
-    carries a zone) and optionally `minutes`. On a box that is not live it says what it would book."""
+    carries a zone), optionally `minutes`, and optionally `who` takes it (a DataSift first name; left
+    out, the record's assignee takes it). On a box that is not live it says what it would book."""
     payload = store.payload_of(task)
     inputs = payload.get("inputs") or {}
     record = task.get("record_uuid") or ""
@@ -496,7 +603,10 @@ def book_run(task: dict, crm=None, pol=None, now: datetime | None = None) -> dic
     if crm is None:
         from .crm import CRM
         crm = CRM()
-    return book(crm, record, str(inputs["when"]), minutes=minutes, pol=pol, now=now,
+    who, why = user_for(crm, inputs.get("who") or "")
+    if why:
+        return {"ok": False, "say": "Not booked: %s." % why}
+    return book(crm, record, str(inputs["when"]), minutes=minutes, pol=pol, now=now, assignee=who,
                 booked_by=str(payload.get("requested_by") or ""), commit=True)
 
 

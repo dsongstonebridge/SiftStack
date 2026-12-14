@@ -28,7 +28,7 @@ from typing import Any, Awaitable, Callable
 
 from datasift_links import record_url      # src/ is on the path: PYTHONPATH in the image, cli.py locally
 
-from . import bus, router, store
+from . import bus, config, router, store
 from .team import SPEND_LABEL
 
 CRM = None      # injected by the selftest; otherwise crm_key_client.from_env() on first use
@@ -332,8 +332,13 @@ def workflow_tool(ctx: RunContext, wf) -> Tool:
         ctx.tickets.append(tid)
         if not created:
             prior = store.task(tid) or {}
-            return _text("Already %s as task %d inside the dedupe window, so it was not queued again." % (
-                prior.get("status", "queued"), tid))
+            st = prior.get("status", "queued")
+            said = str(store.result_of(prior).get("say") or "").strip() if st == "done" else ""
+            return _text("NOT DONE NOW: the same request is already %s as task %d (asked within the last %d hours), "
+                         "so nothing new was queued and nothing new happened. Tell the person exactly that; do not "
+                         "report it as done or booked.%s" % (
+                             st, tid, config.DEDUPE_HOURS,
+                             (" That earlier task's own result was: %s" % said[:300]) if said else ""))
         return _text("Queued %s for %s as task %d. It posts its result in this thread when it finishes." % (
             wf.name, subject or "this request", tid))
 

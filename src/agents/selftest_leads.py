@@ -1697,10 +1697,38 @@ def _run(check, tmp, store, policy, registry) -> None:
     wf = appointments.book_run(asked, crm=cbk, pol=pol, now=now)
     made_wf = cbk.tasks.get(wf.get("task") or "") or {}
     check(wf["ok"] and made_wf.get("start_time") == "2026-11-12T15:30:00Z" and made_wf.get("end_time") == "2026-11-12T16:15:00Z"
-          and appointments.book_render(asked, wf) == "Booked: 111 Book St, Knoxville, Thu Nov 12 10:30 AM.",
+          and appointments.book_render(asked, wf).startswith("Booked: 111 Book St, Knoxville, Thu Nov 12 10:30 AM, taken by "),
           "told the record, the day and the time, the booking workflow makes the appointment and says so in one line")
     check(not appointments.book_run({"record_uuid": "b1", "payload": "{}"}, crm=cbk, pol=pol, now=now)["ok"],
           "and with no time given it books nothing")
+    # Russell step 32: the day and time as a person says it, and who takes the walkthrough.
+    lt = lambda text: appointments.local_time(text, "America/New_York", now)   # now = Wed Nov 11, 3:10 PM Eastern
+    said = {"tomorrow 2 PM": "2026-11-12 14:00", "Friday at 10:30am": "2026-11-13 10:30",
+            "wednesday 2pm": "2026-11-18 14:00", "Dec 15 2pm": "2026-12-15 14:00", "11/20 at 2:00 p.m.": "2026-11-20 14:00",
+            "today at 4:30": "2026-11-11 16:30", "2026-11-19 09:00": "2026-11-19 09:00", "Jan 5 at 11am": "2027-01-05 11:00"}
+    got = {k: (lt(k).strftime("%Y-%m-%d %H:%M") if lt(k) else None) for k in said}
+    check(got == said, "a day and time said the way people say it is read right (a weekday is the next one, never today; "
+                       "a date already past is next year): %s" % {k: v for k, v in got.items() if v != said[k]})
+    check(all(lt(k) is None for k in ("tomorrow", "2 PM", "next week sometime", "Dec 15", "13pm tomorrow")),
+          "a day with no time, a time with no day, or nonsense is not a booking")
+    cbk.users_ = [{"uuid": "u-diego", "first_name": "Diego", "last_name": "Hoemann"},
+                  {"uuid": "u-jeff", "first_name": "Jeff", "last_name": "Song"},
+                  {"uuid": "u-old", "first_name": "Eric", "last_name": "X", "is_active": False}]
+    asked_who = {"record_uuid": "b1", "payload": '{"requested_by": "Russell", "inputs": {"when": "tomorrow 3 PM", "who": "diego"}}'}
+    w2 = appointments.book_run(asked_who, crm=cbk, pol=pol, now=now)
+    made_w2 = cbk.tasks.get(w2.get("task") or "") or {}
+    check(w2["ok"] and (made_w2.get("assigned_to_user") or {}).get("uuid") == "u-diego" and made_w2.get("start_time") == "2026-11-12T20:00:00Z"
+          and w2["say"].endswith("taken by Diego."),
+          "told who takes it, the booking goes to that person, not the record's assignee, and says so")
+    for who, bit in (("Eric", "no active DataSift user named Eric"), ("Bob", "no active DataSift user named Bob")):
+        before = len(cbk.tasks)
+        r_who = appointments.book_run({"record_uuid": "b1", "payload": '{"inputs": {"when": "tomorrow 4 PM", "who": "%s"}}' % who},
+                                      crm=cbk, pol=pol, now=now)
+        check(not r_who["ok"] and bit in r_who["say"] and len(cbk.tasks) == before,
+              "a name that is not one active team member books nothing and says why (%s)" % who)
+    r_bad = appointments.book_run({"record_uuid": "b1", "payload": '{"inputs": {"when": "sometime soon"}}'}, crm=cbk, pol=pol, now=now)
+    check(not r_bad["ok"] and r_bad["say"].startswith("Not booked:") and "tomorrow 2 PM" in r_bad["say"],
+          "a time it cannot read says Not booked, with an example of how to say it")
 
     # ------------------------------------------------------------------ clean exits
     print("  clean exits")

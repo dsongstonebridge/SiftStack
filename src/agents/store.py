@@ -175,15 +175,20 @@ def enqueue(agent: str, workflow: str, record_uuid: str = "", subject: str = "",
             slack_thread: str = "", session_id: str = "", not_before: str = "") -> tuple[int, bool]:
     """(task id, created). A record already queued, running, or finished inside the dedupe window
     is not queued again: one status flip that DataSift delivers twice must not pay twice. Tasks
-    with no record (a Slack ask) are never deduped this way."""
+    with no record (a Slack ask) are never deduped this way. A person's ask is held back only by
+    the SAME ask (same inputs) that has not failed: a booking that failed on its time, asked again
+    with a new time, runs (Russell step 32: it was held back and read as "Booked")."""
     cutoff = (datetime.now(timezone.utc) - timedelta(hours=config.DEDUPE_HOURS)).isoformat(timespec="seconds")
+    asked = (payload or {}).get("inputs") or {}
     with _LOCK, _db() as c:
         if record_uuid and not force:
-            row = c.execute(
-                "SELECT id FROM tasks WHERE workflow=? AND record_uuid=? AND "
-                "(status IN ('queued','running') OR (status='done' AND finished>=?)) ORDER BY id DESC LIMIT 1",
-                (workflow, record_uuid, cutoff)).fetchone()
-            if row:
+            rows = c.execute(
+                "SELECT id, status, payload, result FROM tasks WHERE workflow=? AND record_uuid=? AND "
+                "(status IN ('queued','running') OR (status='done' AND finished>=?)) ORDER BY id DESC LIMIT 20",
+                (workflow, record_uuid, cutoff)).fetchall()
+            for row in rows:
+                if not same_ask(asked, dict(row)):
+                    continue
                 return row["id"], False
         cur = c.execute(
             "INSERT INTO tasks (created, agent, workflow, record_uuid, subject, status, event_id, thread_id, "
@@ -193,6 +198,28 @@ def enqueue(agent: str, workflow: str, record_uuid: str = "", subject: str = "",
              hop, source, mode, json.dumps(payload or {}, default=str), slack_channel, slack_thread, session_id,
              not_before))
         return cur.lastrowid, True
+
+
+def same_ask(asked: dict, prior: dict) -> bool:
+    """True when an earlier task is the same ask, so a new one would only repeat it. Inputs that
+    differ are a new ask. A person's ask (it carries inputs) that finished not ok is done with, so
+    asking again retries it; an event (no inputs) stays held, so a webhook delivered twice after a
+    failure still runs once."""
+    try:
+        before = json.loads(prior.get("payload") or "{}").get("inputs") or {}
+    except (ValueError, AttributeError):
+        before = {}
+    norm = lambda d: {str(k): str(v).strip().lower() for k, v in (d or {}).items() if v not in (None, "")}
+    if norm(before) != norm(asked):
+        return False
+    if asked and prior.get("status") == "done":
+        try:
+            res = json.loads(prior.get("result") or "{}")
+        except ValueError:
+            res = {}
+        if isinstance(res, dict) and res.get("ok") is False:
+            return False
+    return True
 
 
 def later(seconds: float) -> str:

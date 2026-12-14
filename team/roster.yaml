@@ -283,7 +283,7 @@ workflows:
     status: live
     spend: free
     triggers: [slack]
-    inputs: {record: "Record uuid or full street line", when: "Day and time of the walkthrough, business-local"}
+    inputs: {record: "Record uuid or full street line", when: "Day and time of the walkthrough as the person said it (tomorrow 2 PM, Tuesday 2:30 PM, Dec 15 2 PM), business-local", who: "First name of the person taking the walkthrough (Diego, Jeff); leave out to use the record's assignee"}
     manual: In DataSift, an appointment task on the record (start, end and outcome).
     sources: [agents.autopilot.appointments]
   quick_screen:

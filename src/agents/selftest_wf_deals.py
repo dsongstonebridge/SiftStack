@@ -583,6 +583,8 @@ def _quick_screen(check, qs, crm, fake_map) -> None:
     text = qs.render(t, r)
     check(_clean(text) and "Zillow: 9 call(s), $0.09" in text and "Call:" in text,
           "the screen posts its call and its cost, with no phone number and no long dash")
+    check("rough rehab %s, Knoxville prices" % qs.usd(r["rehab"]) in text and "Knoxville prices" in qs._note_text(r),
+          "every rehab number says it is Knoxville prices, in the post and in the record's note (Russell step 32)")
     r2 = qs.run(_task("quick_screen", U_SUBJ, {"record": U_SUBJ}))
     check(zillow.calls == 9 and r2["zillow"]["cached_from"] == TODAY.isoformat(),
           "a second ask for the same ZIP and window reuses the pull instead of buying it again")

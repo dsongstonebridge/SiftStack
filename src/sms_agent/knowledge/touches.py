@@ -139,6 +139,9 @@ HEIR_TOUCH3_NONAME = [
     "Hi, {sender} here in {city}. If {addr} is ever something your family wants to sell as is, would a number be useful?",
     # RETIRED 2026-12-14 (Jeff): "Hello! I buy houses around {city} as they sit" was
     # spam-blocked 3 of 3 sends. Now in RETIRED[3].
+    # Added 2026-12-14 (Jeff): no-name versions of the two new named wordings.
+    "Hi, {sender} here. Would your family ever consider selling {addr}? No rush at all, just curious.",
+    "Hey, {sender} again. If you or your family ever think about selling {addr}, would you be open to a quick chat about it?",
 ]
 HEIR_TOUCH4 = [
     "Hi {first}, {sender} here. I'll stop texting after this one. If {addr} ever comes up down the road, I'm around. Take care!",

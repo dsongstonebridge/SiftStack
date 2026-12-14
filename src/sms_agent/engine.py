@@ -351,12 +351,6 @@ def _do_opt_out(phone: str, record_uuid: str, matches: Optional[list] = None,
     store.update_conversation(phone, state="opted_out", paused_reason="opt-out")
     cancelled = store.cancel_queued(phone, "opt-out")
     acts.append(f"suppressed locally (cancelled {cancelled} queued)")
-    # A stranger's "not Amy, stop texting" is not the owner saying stop: that
-    # line only (Jeff, 2026-10-19). Anyone else's STOP covers their other numbers.
-    if body and classify.classify_rules_wrong_number(body):
-        acts.append("stop came with a wrong-number reply: only this number stopped")
-    else:
-        acts += _stop_same_person(phone, record_uuid)
 
     ok, detail = smrtphone.add_to_dnt(phone)
     acts.append(f"smrtPhone DNT: {'added' if ok else 'FAILED - ' + detail}")
@@ -399,99 +393,6 @@ def _do_opt_out(phone: str, record_uuid: str, matches: Optional[list] = None,
             f"(no API route), so add it there by hand if you want its inbox blocked too.\n{detail}",
             record_uuid,
         )
-    return acts
-
-
-# Reason written on the other numbers of a person who said stop. Its own word,
-# not "opt_out": the digest counts opt-outs by that reason, and one person
-# saying stop is one opt-out, not four.
-SAME_PERSON_STOP = "same person opted out"
-
-
-def _same_person_numbers(phone: str, record_uuid: str) -> tuple[Optional[str], list[str], list[str]]:
-    """(who, their other numbers on this record, numbers left alone with why).
-
-    Jeff, 2026-12-14: one STOP stops every number of THAT person, never the
-    numbers of other family members. who is None when the record cannot be
-    read (nothing is stopped then, and the caller says so).
-      * a deep-prospect record whose number SmartSkip lists under a living
-        relative: that relative's own numbers; a number also listed under
-        someone else is left alone;
-      * any other number (the owner's): every number on the record except the
-        ones SmartSkip lists under a relative;
-      * a number whose only holder in the run is dead: nothing (whoever
-        answered is not that person, and we cannot tell who they are).
-    """
-    from . import dp_numbers
-    target = store.clean_phone(phone)
-    run = dp_numbers.run_for(record_uuid)
-    person = dp_numbers.person_for(run, target) if run else None
-    if person and not dp_numbers._is_subject(person):
-        if dp_numbers.is_dead(run, person):
-            return "", [], []
-        _, only, shared = dp_numbers.person_only_numbers(run, target)
-        name = " ".join(x for x in (person.get("first"), person.get("last")) if x).strip() or "this relative"
-        return name, only, [f"{n} (also listed for {', '.join(v)})" for n, v in shared.items()]
-    if person and dp_numbers.is_dead(run, person):
-        return "", [], []
-    rec = crm.get_record(record_uuid, fresh=True) if record_uuid else None
-    if not rec:
-        return None, [], []
-    owner = rec.get("owner") if isinstance(rec.get("owner"), dict) else {}
-    relatives: dict = {}
-    for p in (run or {}).get("people") or []:
-        if dp_numbers._is_subject(p):
-            continue
-        name = " ".join(x for x in (p.get("first"), p.get("last")) if x).strip() or "a relative"
-        for n in p.get("phones") or []:
-            relatives.setdefault(n, []).append(name)
-    mine, left = [], []
-    for p in owner.get("phones") or []:
-        n = store.clean_phone(p.get("number"))
-        if not n or n == target or n in mine:
-            continue
-        if n in relatives:
-            left.append(f"{n} ({', '.join(relatives[n])}'s)")
-        else:
-            mine.append(n)
-    return "the owner", mine, left
-
-
-def _stop_same_person(phone: str, record_uuid: str) -> list[str]:
-    """Stop texting every other number of the person who opted out, on the
-    record we texted. Local only: each number goes on the do-not-text list and
-    anything queued to it is cancelled. Phone statuses in DataSift are not
-    changed (callers may still dial them), and other records sharing a number
-    are other owners, so they are left alone."""
-    if not record_uuid:
-        return []
-    who, numbers, left = _same_person_numbers(phone, record_uuid)
-    if who is None:
-        escalate.alert(
-            "Opt-out: other numbers NOT stopped",
-            f"{phone} opted out, but record {record_uuid} could not be read, so that person's "
-            f"other numbers are still textable. Stop them by hand.", record_uuid)
-        return ["could not read the record: the person's other numbers were NOT stopped (alerted)"]
-    if not who:
-        return ["opt-out came from a number listed only for someone who died: other numbers left alone"]
-    stopped = []
-    for n in numbers:
-        if store.is_suppressed(n):
-            continue
-        store.suppress(n, f"{SAME_PERSON_STOP} on {store.clean_phone(phone)}")
-        store.cancel_queued(n, f"{who} opted out on {store.clean_phone(phone)}")
-        stopped.append(n)
-    acts = []
-    if stopped:
-        acts.append(f"{who}'s other number(s) no longer texted: {', '.join(stopped)}")
-    if stopped or left:
-        lines = [f"{who[0].upper() + who[1:]} opted out by text on {store.clean_phone(phone)}."]
-        if stopped:
-            lines.append("Their other number(s) will not be texted either: " + ", ".join(stopped) + ".")
-        if left:
-            lines.append("Still textable (other family members): " + "; ".join(left) + ".")
-        crm.post_note(record_uuid, " ".join(lines))
-        acts.append("board note posted")
     return acts
 
 

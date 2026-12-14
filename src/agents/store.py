@@ -203,8 +203,7 @@ def enqueue(agent: str, workflow: str, record_uuid: str = "", subject: str = "",
 def person_asked(source: str) -> bool:
     """A task a person asked for: a Slack ask, or an agent acting on one. Clock, autopilot, webhook
     and workflow tasks are not, so a failed paid run of theirs is never retried by a repeat."""
-    s = str(source or "")
-    return s == "slack" or s.startswith("agent:")
+    return config.person_asked(source)
 
 
 def same_ask(asked: dict, prior: dict, person: bool = False) -> bool:

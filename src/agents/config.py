@@ -2,6 +2,8 @@
 workstation), so one image serves every install."""
 from __future__ import annotations
 
+import contextlib
+import contextvars
 import os
 
 import model_registry
@@ -155,7 +157,9 @@ DP_COLUMN = os.environ.get("AGENTS_DP_COLUMN") or "Check Relatives"
 
 
 def live() -> bool:
-    return MODE == "live"
+    """Is this box live? Also True inside a person's ask for a command on AGENTS_LIVE_WORKFLOWS on a free
+    box (task_scope), so every write and spend gate inside that one command acts, and nothing else does."""
+    return MODE == "live" or _SCOPE_LIVE.get()
 
 
 def demo() -> bool:
@@ -195,7 +199,34 @@ def task_live(task: dict | None) -> bool:
         return True
     if MODE != "free" or not task:
         return False
-    if str(task.get("workflow") or "") in LIVE_WORKFLOWS:
-        return True
     source = str(task.get("source") or "")
+    if str(task.get("workflow") or "") in LIVE_WORKFLOWS and person_asked(source):
+        return True
     return source.startswith("autopilot:") and source.split(":", 1)[1] in LIVE_STAGES
+
+
+def person_asked(source: str) -> bool:
+    """A person's ask: typed in Slack, or passed on by an employee from one. A webhook, the clock or a
+    stage is not, so a command on AGENTS_LIVE_WORKFLOWS never spends or writes on its own (Jeff
+    2026-12-14: the paid things are by command, never automatic)."""
+    s = str(source or "")
+    return s == "slack" or s.startswith("agent:")
+
+
+# Set for the length of one task by task_scope; read by live(). A ContextVar, so the brain's two worker
+# threads (the schedule's and the people's) never see each other's task.
+_SCOPE_LIVE: contextvars.ContextVar[bool] = contextvars.ContextVar("agents_scope_live", default=False)
+
+
+@contextlib.contextmanager
+def task_scope(task: dict | None):
+    """Run one task with live() True when it is a person's ask for a command on AGENTS_LIVE_WORKFLOWS
+    (Jeff 2026-12-14: "Russell only"). Only those commands; a stage-queued task keeps its own task_live
+    checks and is not widened here."""
+    on = bool(MODE == "free" and task and str(task.get("workflow") or "") in LIVE_WORKFLOWS
+              and person_asked(task.get("source")))
+    token = _SCOPE_LIVE.set(on)
+    try:
+        yield on
+    finally:
+        _SCOPE_LIVE.reset(token)

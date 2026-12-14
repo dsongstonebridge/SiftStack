@@ -330,6 +330,7 @@ workflows:
     summary: A walkthrough video posted in Slack (or a Google Drive or Dropbox link for a big one) read into the one repair number, with the narration transcribed, frames read room by room and underwrite run on that walk, and the video kept for buyers with a room-by-room index.
     status: live
     spend: paid
+    ask_first: "Reading this video costs about $0.003 per minute of narration plus $0.0005 per frame looked at, through OpenRouter: a 10-minute walk is usually under 10 cents, and it stops at $1 a video and $3 a day. The repair number goes in the thread. Go ahead?"
     triggers: [slack]
     inputs:
       address: "The record uuid or the house's street line; a house not in DataSift yet works when the notes give its square footage; empty reads the video for the index and findings with no repair number"
@@ -359,6 +360,7 @@ workflows:
     summary: The top buyers for one contracted house, with the decision maker and how many numbers are on file; SmartSkip and Real Contact only on a live box inside the caps.
     status: live
     spend: paid
+    ask_first: "This can cost up to $3 for this house: SmartSkip at $0.15 for each buyer's decision maker it traces, then Trestle Real Contact at $0.03 for each phone number it checks, so you know which numbers are real. Nothing is texted or called. Go ahead?"
     triggers: [datasift:under-contract, slack]
     inputs:
       address: "The record uuid or the house's street line"

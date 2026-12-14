@@ -248,6 +248,11 @@ def _agent(task: dict, roster) -> dict | None:
 
 
 def run_task(task: dict) -> dict | None:
+    with config.task_scope(task):      # a person's ask for a command on AGENTS_LIVE_WORKFLOWS runs live
+        return _run_task(task)
+
+
+def _run_task(task: dict) -> dict | None:
     roster = _roster()
     if task.get("mode") == "hello" or task["workflow"] == "introduce_self":
         return _hello(task, roster)

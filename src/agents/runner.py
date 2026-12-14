@@ -34,6 +34,15 @@ NEVER = ["Bash", "Write", "Edit", "NotebookEdit"]
 _SDK = None
 
 
+
+def live_cmds_line() -> str:
+    """Which commands act for real when a person asks, on a free box (config.task_scope)."""
+    if config.MODE != "free" or not config.LIVE_WORKFLOWS:
+        return ""
+    return ("LIVE COMMANDS on this box: %s. When a person asks for one of these, it really writes to DataSift "
+            "and spends what its warning says; never call its result a dry run. Everything else you run is dry."
+            % ", ".join(sorted(config.LIVE_WORKFLOWS)))
+
 def sdk():
     """The Claude Agent SDK module, imported on first real use (the selftest injects a fake)."""
     global _SDK
@@ -136,6 +145,7 @@ def prompt_for(task: dict, roster, emp, files: list | None = None) -> str:
               "its own $%.0f a day; $%.2f of it spent today." % (
         config.MODE, config.RUN_CAP_USD, config.DAILY_CAP_USD, team_spent_today(),
         config.RESEARCH_DAILY_CAP_USD, store.spent(day=store.today(), research=True)),
+        live_cmds_line(),
         "Dry mode means nothing is written to DataSift and nothing is sent. Demo mode is dry mode with nothing "
         "running on its own: no stage and no scheduled workflow fires until the operator moves the team to plan mode "
         "(AGENTS_MODE=dry), so a quiet channel in demo is expected. Free mode is the same as dry for everything "

@@ -397,7 +397,7 @@ def run(check, tmp: Path) -> None:
         job = store.task(ctx_r.tickets[0])
         check("Queued deep_prospect" in q1 and job["mode"] == "direct" and job["record_uuid"] == U3 and
               job["thread_id"] == th["thread_id"], "a live workflow queues a direct job on the same thread")
-        check("Already" in q2 and len(set(ctx_r.tickets)) == 1, "the same record is not queued twice")
+        check("NOT DONE NOW" in q2 and "already" in q2 and len(set(ctx_r.tickets)) == 1, "the same record is not queued twice")
         gated = team.Workflow(name="pull_test", owner="analysis", summary="s", status="live", spend="records", triggers=[])
         g = tools.workflow_tool(tools.RunContext(task=ta, roster=roster, employee=roster.employees["analysis"]), gated)
         check(asyncio.run(g.handler({})).get("is_error"), "a record-allowance job needs the operator's yes first")

@@ -694,6 +694,23 @@ def _tulsa(check) -> None:
         check(config.task_live({"workflow": "back_taxes", "source": "agent:sales"})
               and not config.task_live({"workflow": "quick_screen", "source": "agent:sales"}),
               "AGENTS_LIVE_WORKFLOWS makes only the named command live on a free box")
+        # 2026-12-14 "Russell only": a listed command is live only when a person asked for it.
+        check(not config.task_live({"workflow": "back_taxes", "source": "autopilot:lead_encumbrances"})
+              and not config.task_live({"workflow": "back_taxes", "source": "webhook"})
+              and config.task_live({"workflow": "back_taxes", "source": "slack"}),
+              "a listed command queued by a stage or a webhook stays dry; a person's ask runs live")
+        with config.task_scope({"workflow": "back_taxes", "source": "agent:sales"}) as on:
+            inside = config.live()
+        with config.task_scope({"workflow": "back_taxes", "source": "schedule"}):
+            sched = config.live()
+        with config.task_scope({"workflow": "quick_screen", "source": "agent:sales"}):
+            other = config.live()
+        check(on and inside and not sched and not other and not config.live(),
+              "inside a person's ask for a listed command every live() gate opens; nothing else, and it closes after")
+        config.MODE = "dry"
+        with config.task_scope({"workflow": "back_taxes", "source": "agent:sales"}):
+            dry_box = config.live()
+        check(not dry_box, "a dry box never runs a listed command live")
     finally:
         config.MODE, config.LIVE_WORKFLOWS = keep_mode, keep_lw
     from . import team as _team
@@ -701,6 +718,10 @@ def _tulsa(check) -> None:
     if wf is not None:
         check("$0.0015" in wf.ask_first and wf.spend == "paid" and wf.live,
               "the back taxes command carries its cost warning, said before it is queued")
+        wfs = _team.load().workflows
+        check("$0.15" in wfs["deal_buyers"].ask_first and "$0.03" in wfs["deal_buyers"].ask_first
+              and "$0.003 per minute" in wfs["walkthrough_video"].ask_first,
+              "deal buyers and walkthrough video say their cost and wait for a yes")
     config.MODE = "dry"
 
 

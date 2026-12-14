@@ -1726,6 +1726,20 @@ def _run(check, tmp, store, policy, registry) -> None:
                                       crm=cbk, pol=pol, now=now)
         check(not r_who["ok"] and bit in r_who["say"] and len(cbk.tasks) == before,
               "a name that is not one active team member books nothing and says why (%s)" % who)
+    # Russell step 33: the same walkthrough asked twice (worded differently) books once.
+    n_before = len([t for t in cbk.tasks.values() if t["event_type"] == "appointment" and not t["completed"]])
+    again = appointments.book_run({"record_uuid": "b1", "payload": '{"inputs": {"when": "Nov 12 3pm", "who": "Diego"}}'},
+                                  crm=cbk, pol=pol, now=now)
+    n_after = len([t for t in cbk.tasks.values() if t["event_type"] == "appointment" and not t["completed"]])
+    check(again["ok"] and again.get("already") == w2["task"] and again["say"].startswith("Not booked again")
+          and n_after == n_before, "the same walkthrough asked again in other words is not booked twice, and says so")
+    near = appointments.book_run({"record_uuid": "b1", "payload": '{"inputs": {"when": "Nov 12 3:20pm"}}'},
+                                 crm=cbk, pol=pol, now=now)
+    check(near.get("already") == w2["task"], "a time inside 30 minutes of a booked walkthrough counts as the same one")
+    later_b = appointments.book_run({"record_uuid": "b1", "payload": '{"inputs": {"when": "Nov 12 5pm"}}'},
+                                    crm=cbk, pol=pol, now=now)
+    check(later_b["ok"] and not later_b.get("already") and later_b.get("task") and later_b["task"] != w2["task"],
+          "a different time on the same record is a new walkthrough and is booked")
     r_bad = appointments.book_run({"record_uuid": "b1", "payload": '{"inputs": {"when": "sometime soon"}}'}, crm=cbk, pol=pol, now=now)
     check(not r_bad["ok"] and r_bad["say"].startswith("Not booked:") and "tomorrow 2 PM" in r_bad["say"],
           "a time it cannot read says Not booked, with an example of how to say it")

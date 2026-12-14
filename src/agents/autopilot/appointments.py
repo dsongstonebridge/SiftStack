@@ -511,6 +511,35 @@ def who_name(crm, user_uuid: str) -> str:
     return user_uuid[:8]
 
 
+def already_booked(crm, record_uuid: str, when: datetime, window_min: int = 30) -> dict | None:
+    """An open appointment already on this record within `window_min` minutes of `when`, or None.
+    Russell step 33: the same walkthrough asked twice (worded differently each time, so the repeat
+    check saw two asks) must not book two. Looks at the appointments this box booked (ledger) and
+    the ones the activity log shows (made in the app), then reads each task for its real start."""
+    ids = []
+    for e in ledger.events(record_uuid=record_uuid, action="appointment"):
+        a = (e.get("detail") or {}).get("appt")
+        if (e.get("detail") or {}).get("step") == "booked" and a and a not in ids:
+            ids.append(a)
+    try:
+        for t in routes.open_tasks(record_uuid):
+            if t.get("kind") == "appointment" and t.get("task") and t["task"] not in ids:
+                ids.append(t["task"])
+    except Exception:  # noqa: BLE001  (no log copy: the ledger's own bookings still count)
+        pass
+    for a in ids:
+        try:
+            t = routes.get_task(crm, a)
+        except Exception:  # noqa: BLE001  (deleted in the app: nothing booked there now)
+            continue
+        if not t or t.get("completed") or str(t.get("event_type") or "appointment") != "appointment":
+            continue
+        start = routes.parse_dt(t.get("start_time") or t.get("due_date"))
+        if start is not None and abs((start - when).total_seconds()) <= window_min * 60:
+            return {"task": a, "start": start}
+    return None
+
+
 def book(crm, record_uuid: str, start, *, minutes: int = 60, assignee: str = "", booked_by: str = "",
          kind: str = "property_walkthrough", where: str = "in_person", notes: str = "", pol=None,
          now: datetime | None = None, commit: bool = False) -> dict:
@@ -535,6 +564,11 @@ def book(crm, record_uuid: str, start, *, minutes: int = 60, assignee: str = "",
     if not v.ok:
         return {"ok": False, "say": "Not booked: %s." % v.reason()}
     street = addr(rec)
+    dup = already_booked(crm, record_uuid, when)
+    if dup:
+        return {"ok": True, "already": dup["task"],
+                "say": "Not booked again: %s already has a walkthrough at %s. Nothing new was made."
+                       % (street, routes.nice_time(dup["start"], tz))}
     zone = ZoneInfo(tz)
     out_days = (when.astimezone(zone).date() - now.astimezone(zone).date()).days
     plan = {"record": record_uuid, "street": street, "when": routes.nice_time(when, tz), "minutes": int(minutes),

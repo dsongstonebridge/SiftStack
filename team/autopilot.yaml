@@ -1375,7 +1375,7 @@ stages:
     texts_per_line_day: 25
     text_lines: 10              # how many sending numbers carry the day's texts: 25 x 10 = 250 a day
     lines_per_caller: 0         # off, for the same reason
-    monthly_texts: 20000
+    monthly_texts: 0            # Stonebridge (Jeff): NO text cap, ever. 0 = off. (This check only reads Ty's own text ledger, which is off for Tulsa)
     owner_texts_day: 1
     owner_texts_week: 5
     owner_dials_number_day: 1   # one call per owner a day: a number is not dialed twice

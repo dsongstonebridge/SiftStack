@@ -17,7 +17,7 @@ Weekdays only. Each slot posts at most once a day (remembered on the volume, so 
 twice); a slot more than 45 minutes late is skipped, never posted stale.
 
 AGENTS_KPI_CHECKINS: off (default) | practice (posts in #quinn-ops only) | live (posts in the team channel).
-AGENTS_KPI_CHECKIN_TIMES  default "11:00,14:00,19:15" (the last one is the wrap)
+AGENTS_KPI_CHECKIN_TIMES  default "12:00,16:00,20:00" (the last one is the wrap)
 AGENTS_KPI_ROTATE_TIMES   default "09:00,11:00,13:00,15:00,17:00" ("" = no reminders)
 AGENTS_KPI_CHECKIN_CHANNEL default "ai-team"; practice always goes to "quinn-ops".
 """
@@ -64,7 +64,7 @@ def _times(var: str, default: str) -> list[dtime]:
 
 
 def checkin_times() -> list[dtime]:
-    return _times("AGENTS_KPI_CHECKIN_TIMES", "11:00,14:00,19:15")
+    return _times("AGENTS_KPI_CHECKIN_TIMES", "12:00,16:00,20:00")
 
 
 def rotate_times() -> list[dtime]:

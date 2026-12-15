@@ -1366,6 +1366,33 @@ def post_numbers(res: dict, texts: dict | None) -> dict:
     return out
 
 
+def write_json(res: dict, bench: dict, texts: tuple, path: Path) -> None:
+    """The same numbers the post shows, as JSON, for Quinn's daytime check-ins (2026-12-15).
+    Counting is untouched: this only writes out what pull/add_smrtphone/finalize produced."""
+    a = res["account_totals"]
+    callers = []
+    for email, c in sorted(res["callers"].items(), key=lambda kv: -kv[1]["dials"]):
+        callers.append({"name": res["names"].get(email, email), "days": len(c["days"]),
+                        "dials": c["dials"], "reached": c["reached"], "voicemails": c["voicemails"],
+                        "conversations": c["conversations"], "correct": c["correct_numbers"],
+                        "leads": c["leads"], "not_interested": c["not_interested"],
+                        "dial_seconds": c["dial_seconds"], "talk_seconds": c["talk_seconds"],
+                        "missed_callbacks": c.get("missed_callbacks", 0),
+                        "missed_not_returned": c.get("missed_not_returned", 0)})
+    out = {"from": res["from"], "to": res["to"],
+           "taken_at": datetime.datetime.now(ZoneInfo("America/Chicago")).isoformat(timespec="seconds"),
+           "numbers": post_numbers(res, texts[0]), "callers": callers,
+           "dials": a["dials"], "log_dials": res.get("log_dials"), "sp_outbound": res.get("sp_outbound"),
+           "missed_not_returned": a.get("missed_not_returned", 0),
+           "contact": {k: v for k, v in (res.get("contact") or {}).items() if isinstance(v, (int, float, bool))},
+           "texts_note": texts[1] or "",
+           "bench": {"dials_floor_per_caller": bench["dials_floor_per_caller"],
+                     "conversations_floor_per_caller": bench.get("conversations_floor_per_caller", 5),
+                     "leads_per_caller_day": bench["leads_per_caller_day"]}}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(out, indent=1, default=str), encoding="utf-8")
+
+
 SNAPSHOT_GLOB = "kpi_snapshot_*.json"
 
 
@@ -1438,6 +1465,9 @@ def main() -> int:
                     help="the Monday-to-DATE week (the Friday weekly summary)")
     ap.add_argument("--snapshot-only", action="store_true",
                     help="only remember today's numbers for kpi_recheck.py (when GitHub made the post)")
+    ap.add_argument("--json-out", metavar="PATH",
+                    help="write the day's numbers as JSON to PATH and stop: no post, no snapshot, no reports "
+                         "(Quinn's daytime check-ins use this so they count exactly like the 7 AM post)")
     args = ap.parse_args()
 
     bench = load_benchmarks()
@@ -1464,6 +1494,10 @@ def main() -> int:
     add_smrtphone(res, day_from, day_to, bench)
     texts = text_stats(day_from, day_to)
     finalize(res, token, texts[0])
+    if args.json_out:
+        write_json(res, bench, texts, Path(args.json_out))
+        log(f"wrote {args.json_out}")
+        return 0
     if args.snapshot_only:
         log(f"remembered the numbers in {save_snapshot(res, texts[0], note=args.note).name}")
         return 0

@@ -2289,7 +2289,34 @@ def digest_extras(ctx: Ctx, counts: dict) -> None:
         from . import top1000
         return top1000.digest_lines(ctx.policy, ctx.now)
     add("tracks", tracks, limit=2)
+    add("reports", lambda: report_lines(ctx), limit=60)
     add("plans", lambda: plan_lines(ctx), limit=7)
+
+
+def report_lines(ctx: Ctx) -> list[str]:
+    """Stonebridge (Jeff 2026-12-15): the read-only report jobs post nothing on their own; their findings
+    ride in this one morning post. Per job listed under report_stages: its last run's headline and up to
+    report_problems of its problems, when the run is fresher than report_hours."""
+    ids = [str(x) for x in (ctx.stage.get("report_stages") or [])]
+    if not ids:
+        return []
+    since = ctx.now - timedelta(hours=float(ctx.stage.get("report_hours", 26)))
+    keep = int(ctx.stage.get("report_problems", 2))
+    out = []
+    for sid in ids:
+        try:
+            last = json.loads(store.kv_get("autopilot:last:%s" % sid) or "{}")
+            at = datetime.fromisoformat(last.get("at") or "")
+        except ValueError:
+            continue
+        if at < since:
+            continue
+        head = (last.get("head") or "").strip()
+        if not head:
+            continue
+        out.append("%s: %s" % (sid.replace("_", " ").capitalize(), head))
+        out += ["   ! %s" % str(p).strip() for p in (last.get("problems") or [])[:keep]]
+    return out
 
 
 def plan_lines(ctx: Ctx, hours: int = 24, limit: int = 6) -> list[str]:
@@ -2298,7 +2325,7 @@ def plan_lines(ctx: Ctx, hours: int = 24, limit: int = 6) -> list[str]:
     since = ctx.now - timedelta(hours=hours)
     rows = []
     for s in (getattr(ctx.policy, "stages", None) or {}).values():
-        if s.mode != "plan" or s.kind == "digest":
+        if s.mode != "plan" or s.kind == "digest" or s.id in (ctx.stage.get("report_stages") or []):
             continue
         try:
             last = json.loads(store.kv_get("autopilot:last:%s" % s.id) or "{}")

@@ -20,6 +20,12 @@ AGENTS_KPI_CHECKINS: off (default) | practice (posts in #quinn-ops only) | live 
 AGENTS_KPI_CHECKIN_TIMES  default "12:00,16:00,20:00" (the last one is the wrap)
 AGENTS_KPI_ROTATE_TIMES   default "09:00,11:00,13:00,15:00,17:00" ("" = no reminders)
 AGENTS_KPI_CHECKIN_CHANNEL default "ai-team"; practice always goes to "quinn-ops".
+
+Jeff, 2026-12-15: only while a COLD CALLER is actively dialing. Diego and Jeff are not cold callers
+(AGENTS_KPI_CHECKIN_NOT_CALLERS, default "Diego,Jeff"). A check-in posts only when a cold caller has dials
+today; a number-switch reminder only when one dialed today or on the last weekday. The first day a new
+name shows up dialing, Quinn says so once ("have Quinn remind me if I've forgotten"), so a new hire is
+never left without check-ins.
 """
 from __future__ import annotations
 
@@ -69,6 +75,30 @@ def checkin_times() -> list[dtime]:
 
 def rotate_times() -> list[dtime]:
     return _times("AGENTS_KPI_ROTATE_TIMES", "09:00,11:00,13:00,15:00,17:00")
+
+
+def not_callers() -> set[str]:
+    raw = os.environ.get("AGENTS_KPI_CHECKIN_NOT_CALLERS")
+    raw = "Diego,Jeff" if raw is None else raw
+    return {x.strip().lower() for x in raw.split(",") if x.strip()}
+
+
+def cold_callers(res: dict) -> list[dict]:
+    """The callers with dials today who are not the lead manager or the owner."""
+    skip = not_callers()
+    out = []
+    for c in res.get("callers") or []:
+        n = _name(c).strip()
+        if int(c.get("dials") or 0) and n and n.split()[0].lower() not in skip and n.lower() not in skip:
+            out.append(c)
+    return out
+
+
+def _last_weekday(d: date) -> date:
+    d -= timedelta(days=1)
+    while d.weekday() >= 5:
+        d -= timedelta(days=1)
+    return d
 
 
 def channel() -> str:
@@ -250,17 +280,40 @@ class Checkins:
         st = _load()
         today = now.date().isoformat()
         if st.get("day") != today:
-            st = {"day": today, "done": []}
+            st = {"day": today, "done": [], "known": st.get("known") or [], "cold_last": st.get("cold_last") or ""}
         done = set(st["done"])
         for kind, t in due_slots(now, done):
             key = "%s %s" % (kind, t.strftime("%H:%M"))
             if kind == "rotate":
+                if (st.get("cold_last") or "") < _last_weekday(now.date()).isoformat():
+                    done.add(key)          # no cold caller dialing: no reminder (Jeff 2026-12-15)
+                    st["done"] = sorted(done)
+                    _save(st)
+                    continue
                 text = rotate_text(now)
             else:
                 res, err = pull_today(now.date())
                 if res is None:
                     text = "*Quinn:* the %s check-in could not be worked out: %s" % (_clock(t), err)
                 else:
+                    cold = cold_callers(res)
+                    if not cold:
+                        done.add(key)      # nobody cold calling today: no check-in
+                        st["done"] = sorted(done)
+                        _save(st)
+                        continue
+                    st["cold_last"] = today
+                    known = {x.lower() for x in st.get("known") or []}
+                    new = [_name(c) for c in cold if _name(c).lower() not in known]
+                    if new:
+                        note = ("*Quinn:* %s %s making dials today. Check-ins (12, 4 and 8 PM) and number-switch "
+                                "reminders are on while a cold caller is dialing. If %s a new hire, add them to the "
+                                "new-hire coaching so their calls get graded." % (
+                                    " and ".join(new), "is" if len(new) == 1 else "are",
+                                    "this is" if len(new) == 1 else "these are"))
+                        if not _post(note):
+                            st["known"] = sorted(set(st.get("known") or []) | set(new))
+                            _save(st)
                     text = render(res, now, wrap=(kind == "wrap"))
             err = _post(text)
             self.last = {"slot": key, "at": now.isoformat(timespec="minutes"), "error": err}

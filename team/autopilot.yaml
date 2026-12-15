@@ -433,7 +433,7 @@ stages:
     kind: leadcheck
     owner: ops
     mode: "plan"     # ships in plan; CLAUDE.md, Demo, plan, live, says how to turn a job on
-    schedule: "08:10 Mon-Fri"
+    schedule: "07:50 Mon-Fri"   # Stonebridge: before the 08:00 digest that carries its findings
     summary: Every lead checked for an open task, an assignee and a confirmed number; what is missing goes to the lead manager.
     # Plan 2.7 and 2.12. The missing task itself is created by lead_tasks five minutes earlier; this
     # check names what could not be fixed. A record that gained a list (a new lien, notice or
@@ -836,9 +836,15 @@ stages:
     # (Russell's own login) and the search ignores per-person task filters, so overdue tasks are counted per
     # person off the task list instead (task_lines, digesttasks.py).
     collapse_zero: true
-    max_lines: 40             # Ty's cap is 12; the call rungs, tasks, speed to lead and plan jobs need more
+    max_lines: 80   # Stonebridge: presets + the report jobs' findings (report_stages)
     pacing: false             # Ty's rule about which lists go live first; not how Stonebridge rolls out
     capture_lines: false      # Stonebridge (Quinn step 5e): calls come from the KPI post + check-ins, not Ty's daily capture
+    # Stonebridge (Jeff 2026-12-15): the read-only report jobs post nothing on their own (plan mode,
+    # AGENTS_PLAN_POSTS=off); their headline and top problems ride in this one morning post.
+    report_stages: [lead_check, account_checks, sequence_watchdog, touch_audit, outreach_limits, contact_rate,
+                    cadence_tuner, research_results, lead_weekly]
+    report_hours: 26
+    report_problems: 2
     task_lines:
       - {label: "Overdue tasks"}
       - {label: "Call New Lead overdue", title: "Call New Lead"}
@@ -992,7 +998,7 @@ stages:
   lead_clock:
     kind: leadclock
     owner: ops
-    mode: "plan"     # ships in plan; CLAUDE.md, Demo, plan, live, says how to turn a job on
+    mode: "live"   # Stonebridge (Jeff 2026-12-15): live
     schedule: "07:40 Mon-Fri"
     summary: Lead cards moved between phases on time, measured from the last real conversation, never from time in a column.
     # Plan 2.5, decision D15. A real conversation is an answered call of a minute or more, an inbound
@@ -1060,8 +1066,8 @@ stages:
   lead_tasks:
     kind: leadtasks
     owner: ops
-    mode: "plan"     # ships in plan; CLAUDE.md, Demo, plan, live, says how to turn a job on
-    schedule: "08:05 Mon-Fri"   # five minutes ahead of lead_check, so the check lists what could not be fixed
+    mode: "live"   # Stonebridge (Jeff 2026-12-15): live
+    schedule: "07:45 Mon-Fri"   # five minutes ahead of lead_check
     summary: A lead with no open task gets the task its column's own sequence would have created.
     # Plan 2.7. A ghosting lead with a drip step ahead of it already has its next action.
     gate_allow: [lead]
@@ -1132,7 +1138,7 @@ stages:
   lead_exits:
     kind: exits
     owner: ops
-    mode: "plan"     # ships in plan; CLAUDE.md, Demo, plan, live, says how to turn a job on
+    mode: "live"   # Stonebridge (Jeff 2026-12-15): live
     schedule: "1st 07:10"
     summary: Dead and Not Interested cards leave the board after 30 days with the status kept; a dead lead returns to marketing after 180 days if the house has not sold.
     # Plan 2.14, decision D27 (yours). remarket_dead false keeps dead leads dead.
@@ -1542,7 +1548,7 @@ stages:
   deal_sources:
     kind: dealsource
     owner: ops
-    mode: "plan"     # ships in plan; CLAUDE.md, Demo, plan, live, says how to turn a job on
+    mode: "live"   # Stonebridge (Jeff 2026-12-15): live
     schedule: "03:10 daily"        # the night list
     summary: Each closed deal recorded with its lane, list, channel, days from first touch and three names; each month, deals by source and cost per deal.
     # Plan 6.5. The deal rows are the autopilot's own record. Live, it also fills seven custom fields
@@ -2401,7 +2407,7 @@ stages:
   call_screen:
     kind: callscreen
     owner: ops
-    mode: "plan"     # ships in plan; CLAUDE.md, Demo, plan, live, says how to turn a job on
+    mode: "live"   # Stonebridge (Jeff 2026-12-15): live
     schedule: ["19:45 Mon-Fri"]   # after the daily capture (19:15) and the coaching picks (19:30)
     summary: Each evening every answered call of a minute or more is read for a price given on the phone, a soft yes nothing followed, a Not Interested or Dead Lead with no real refusal, and, on a lead that went quiet or a contract that fell apart, the objection nobody asked about; every flag quotes the call, and the owner reads them first.
     # C9.39, C8.12, C9.37 with L10.37 and L10.38, A13.1. Claude Haiku 5.5, thinking off: well under a

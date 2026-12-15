@@ -774,6 +774,10 @@ def cmd_finish(a) -> int:
         state.update(finished=True, primary=a.primary, basis=research.get("basis"),
                      owner_status=status_line, tiers=tiers)
         _save(run, state)
+        # The SMS agent runs in the cloud and reads this folder for new numbers and dead
+        # names: copy it up now (Jeff, 2026-12-14). A failed copy never fails the finish.
+        import dp_cloud_sync
+        dp_cloud_sync.push_after_finish(run)
     print(("DRY RUN - nothing written, nothing billed. " if dry else "") + json.dumps(res))
     print(f"PDF: {pdf}" + ("" if dry else f" (uploaded: {doc.get('filename') or doc})"))
     return 0 if res.get("ok", True) else 2

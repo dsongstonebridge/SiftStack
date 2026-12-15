@@ -998,7 +998,7 @@ stages:
   lead_clock:
     kind: leadclock
     owner: ops
-    mode: "plan"   # Stonebridge (Jeff 2026-12-15): HELD. It reads the board card; Jeff works statuses on the records page and the STATUS is the boss, so cards can be stale
+    mode: "live"   # Stonebridge (Jeff 2026-12-15): live after the 42 call/mail presets got Nurture New Lead in their status exclusions
     # Stonebridge (Jeff 2026-12-15): the STATUS drives it, never the card. Status set by a person with no
     # conversation logged in the 2 hours before = ask first (staged for release). The card follows the status.
     drive: status
@@ -1071,7 +1071,7 @@ stages:
   lead_tasks:
     kind: leadtasks
     owner: ops
-    mode: "plan"   # Stonebridge (Jeff 2026-12-15): HELD. It reads the board card; Jeff works statuses on the records page and the STATUS is the boss, so cards can be stale
+    mode: "live"   # Stonebridge (Jeff 2026-12-15): live after the 42 call/mail presets got Nurture New Lead in their status exclusions
     # Stonebridge (Jeff 2026-12-15): the STATUS drives it, never the card. Status set by a person with no
     # conversation logged in the 2 hours before = ask first (staged for release). The card follows the status.
     drive: status

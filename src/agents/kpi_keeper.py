@@ -56,6 +56,45 @@ def mode() -> str:
     return m if m in ("off", "live") else "off"
 
 
+def via() -> str:
+    """Who sends the posts. Jeff 2026-12-15 (option A): "box" = the box runs the KPI steps itself and posts
+    them under Quinn's name in AGENTS_KPI_CHANNEL; GitHub is only the backup when the box run fails before
+    anything was posted. "github" (default) = the old way, GitHub posts through the webhook."""
+    v = (os.environ.get("AGENTS_KPI_VIA") or "github").strip().lower()
+    return v if v in ("github", "box") else "github"
+
+
+def kpi_channel() -> str:
+    return (os.environ.get("AGENTS_KPI_CHANNEL") or "").strip()
+
+
+def quinn_env() -> dict:
+    """What the KPI scripts need to post as Quinn (kpi-engine/pull_kpis.post_as_quinn). Empty unless via box."""
+    if via() != "box" or not kpi_channel():
+        return {}
+    from . import config, slack_app
+    from .autopilot import kpisinks
+    if not config.SLACK_BOT_TOKEN:
+        return {}
+    out = {"KPI_POST_BOT_TOKEN": config.SLACK_BOT_TOKEN, "KPI_POST_CHANNEL": kpi_channel()}
+    who = slack_app.identity(kpisinks._employee("ops"))
+    if who.get("username"):
+        out["KPI_POST_USERNAME"] = who["username"]
+    if who.get("icon_url"):
+        out["KPI_POST_ICON_URL"] = who["icon_url"]
+    return out
+
+
+def join_channel() -> bool:
+    """Quinn joins the KPI channel once (public channel, channels:join); a post there needs it."""
+    try:
+        from .autopilot import kpisinks
+        return bool(kpisinks._slack("conversations.join", {"channel": kpi_channel()}).get("ok"))
+    except Exception as exc:  # noqa: BLE001
+        _log("could not join the KPI channel: %s" % exc)
+        return False
+
+
 def _read_env(path: Path) -> dict:
     from .sms_keeper import read_env_file
     return read_env_file(path)
@@ -71,6 +110,7 @@ def child_env() -> dict:
         "KPI_POST_ARCHIVE": str(KPI / "archive"),
         "KPI_SERVICE_ACCOUNT_FILE": str(KPI / "service_account.json"),
     })
+    env.update(quinn_env())
     return env
 
 
@@ -214,11 +254,13 @@ def run_on_box(day: date, what: str, texts: str) -> bool:
 
     step("fill-sheet", "kpi-engine", ["fill_sheet.py", "--since", d])   # always an earlier day = catch-up
     if not step("daily-post", "kpi-engine",
-                ["pull_kpis.py", "--from", d, "--to", d, "--slack", "auto", "--ledger", ledger]):
+                ["pull_kpis.py", "--from", d, "--to", d, "--slack", "auto", "--ledger", ledger],
+                {"TEXT_KPIS": texts}):
         return False
     if what == "both":
         if not step("weekly-summary", "kpi-engine", ["pull_kpis.py", "--week-of", d, "--slack", "auto",
-                                                     "--ledger", ledger, "--note", "Weekly summary"]):
+                                                     "--ledger", ledger, "--note", "Weekly summary"],
+                    {"TEXT_KPIS": texts}):
             return False
         if not step("weekly-sheet-post", "kpi-bot", ["kpi_slack_bot.py"],
                     {"KPI_AS_OF": d, "TEXT_KPIS": texts}):
@@ -226,10 +268,27 @@ def run_on_box(day: date, what: str, texts: str) -> bool:
     return True
 
 
+def posted_any(day: date) -> bool:
+    """True once any Slack post step for that day finished on the box (a GitHub backup would repeat it)."""
+    done_f = KPI / "reports" / ("kpi_local_done_%s.txt" % day.isoformat())
+    done = set(done_f.read_text(encoding="ascii").split()) if done_f.exists() else set()
+    return bool(done & {"daily-post", "weekly-summary", "weekly-sheet-post"})
+
+
 def alert_once(msg: str, today: date) -> None:
     flag = KPI / ("kpi_alert_%s.txt" % today.isoformat())
     if flag.exists():
         return
+    if via() == "box" and kpi_channel():
+        try:
+            from .autopilot import kpisinks
+            ts, err = kpisinks._post(kpi_channel(), ":warning: " + msg, kpisinks._employee("ops"))
+            if ts:
+                flag.write_text(msg, encoding="utf-8")
+                return
+            _log("Slack alert as Quinn failed: %s" % err)
+        except Exception as exc:  # noqa: BLE001
+            _log("Slack alert as Quinn failed: %s" % exc)
     try:
         import requests
         hook = _read_env(KPI / "kpi.env").get("KPI_SLACK_WEBHOOK_URL", "")
@@ -280,6 +339,7 @@ class KpiKeeper:
         self.archive_until: datetime | None = None
         self.next_archive: datetime | None = None
         self.linked = False
+        self.joined = False
 
     def tick(self, now: datetime | None = None) -> None:
         if mode() == "off":
@@ -303,6 +363,22 @@ class KpiKeeper:
                 time.sleep(GAP_S)          # one run at a time: GitHub keeps only one waiting run
             what = "both" if day.weekday() == 4 else "daily"
             texts = text_stats(day, what)
+            if via() == "box":
+                if not self.joined:
+                    self.joined = join_channel()
+                if run_on_box(day, what, texts):
+                    _log("posted %s for %s from the box as Quinn" % (what, day))
+                    _set_last_posted(day)
+                    continue
+                if posted_any(day):
+                    # part of it is already in Slack: GitHub would post it twice, so the box finishes it
+                    _log("FAILED part of %s for %s on the box (see reports/kpi_local_%s.log); retry in an hour"
+                         % (what, day, day))
+                    alert_once("Part of the KPI post for %s did not go out. Quinn tries again every hour." % day,
+                               now.date())
+                    self.next_try = now + RETRY
+                    return
+                _log("box run for %s failed before posting; GitHub sends it instead" % day)
             status, detail = dispatch(day, what, texts)
             if status == "ok":
                 _log("started %s for %s%s" % (what, day, " (catch-up)" if now.date() > post_time(day).date() else ""))
@@ -325,7 +401,7 @@ class KpiKeeper:
 
     def status(self) -> dict:
         last = _last_posted()
-        return {"mode": mode(), "last_posted": last.isoformat() if last else "",
+        return {"mode": mode(), "via": via(), "last_posted": last.isoformat() if last else "",
                 "github_key": bool(os.environ.get("KPI_GITHUB_TOKEN")),
                 "settings_file": (KPI / "kpi.env").exists()}
 

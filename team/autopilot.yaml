@@ -998,7 +998,7 @@ stages:
   lead_clock:
     kind: leadclock
     owner: ops
-    mode: "live"   # Stonebridge (Jeff 2026-12-15): live
+    mode: "plan"   # Stonebridge (Jeff 2026-12-15): HELD. It reads the board card; Jeff works statuses on the records page and the STATUS is the boss, so cards can be stale
     schedule: "07:40 Mon-Fri"
     summary: Lead cards moved between phases on time, measured from the last real conversation, never from time in a column.
     # Plan 2.5, decision D15. A real conversation is an answered call of a minute or more, an inbound
@@ -1066,7 +1066,7 @@ stages:
   lead_tasks:
     kind: leadtasks
     owner: ops
-    mode: "live"   # Stonebridge (Jeff 2026-12-15): live
+    mode: "plan"   # Stonebridge (Jeff 2026-12-15): HELD. It reads the board card; Jeff works statuses on the records page and the STATUS is the boss, so cards can be stale
     schedule: "07:45 Mon-Fri"   # five minutes ahead of lead_check
     summary: A lead with no open task gets the task its column's own sequence would have created.
     # Plan 2.7. A ghosting lead with a drip step ahead of it already has its next action.

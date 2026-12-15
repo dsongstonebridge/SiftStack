@@ -447,6 +447,195 @@ def find_due(ctx: Ctx, ph: dict, lim: dict) -> tuple[list[dict], dict]:
     return keep, boards
 
 
+# ---------------------------------------------------------------------- Stonebridge: the STATUS drives the clock
+# Jeff, 2026-12-15: "The status is the top dog over any Siftline card or board." His team sets statuses on
+# the records page; every task comes from a sequence whose trigger is a status change; the cards do not
+# follow. So with `drive: status` the clock reads each lead's STATUS and when that status was set (the
+# log), never a card's column; it changes the STATUS (his status sequences clear the old task and make
+# the new one); and only then moves the card, if the lead has one, to match. The cadences are the same.
+# "Be careful not to override a status we set on purpose. If it's questionable (from the activity log),
+# ask us first": a status a PERSON set with no real conversation logged within two hours before it is a
+# decision the log cannot explain, so that move is staged for a person to approve, never made.
+STATUS_PHASES = ("new_lead", "no_contact", "nurture", "hot", "warm", "cold")
+ASK_HOURS = 2
+
+
+def drive(stage) -> str:
+    return "status" if str(stage.get("drive") or "").strip().lower() == "status" else "card"
+
+
+def _status_of_phase(ph: dict) -> dict:
+    """lower-case stored status -> phase, for the phases that have a status."""
+    return {str(ph[p]["status"]).lower(): p for p in STATUS_PHASES if ph[p].get("status")}
+
+
+def find_due_status(ctx: Ctx, ph: dict, lim: dict) -> tuple[list[dict], dict, list[str]]:
+    """(the leads due to change status, the boards, lines for what is due and not automated)."""
+    st = ctx.stage
+    tz = ctx.policy.tz
+    conv = int(st.get("conversation_seconds", 60))
+    phase_of = _status_of_phase(ph)
+    statuses = [ph[p]["status"] for p in STATUS_PHASES if ph[p].get("status")]
+    rows = {r["uuid"]: r for r in routes.status_rows(ctx, statuses, cap=int(st.get("max_scan", 2000)))}
+    boards: dict[str, routes.Board] = {}
+    lead = routes.stage_board(ctx, "lead", ph)
+    where: dict = {}
+    if lead.columns:
+        boards["lead"] = lead
+        cols = list(lead.phase_columns(ph, "lead").values())
+        where, _unknown = routes.cards_by_record(ctx.crm, cols, cap=int(st.get("max_cards", 500)), index=routes.card_index())
+    reach = log_floor()
+    reads = {"n": 0, "max": int(st.get("max_reads", 120))}
+    due, flags, not_dialed = [], [], []
+    for u, row in rows.items():
+        status = routes.stored_status(row) or ""
+        phase = phase_of.get(status.lower())
+        if not phase:
+            continue
+        ctx.out.found += 1
+        owner = (row.get("owner") or {}).get("uuid") or ""
+        sets = [e for e in activity.events("property.status.updated", resource=u)
+                if str(e["data"].get("to") or "").lower() == status.lower()]
+        set_ev = sets[-1] if sets else None
+        entered = set_ev["when"] if set_ev else reach
+        if entered is None:
+            ctx.out.tally["leads not timed: the log copy is empty"] += 1
+            continue
+        talked, _how = last_conversation(owner, u, seconds=conv)
+        dials = len(activity.dial_days(owner, since=entered, tz=tz)) if owner and phase in ("new_lead", "no_contact") else 0
+        touches = touch_days(owner, max(entered, talked) if talked else entered, tz) if owner and phase == "nurture" else 0
+        to, why = judge(phase, ctx.now, lim, entered=entered, conversation=talked,
+                        became=entered if phase == "new_lead" else None, dial_days=dials, touches=touches, reach=reach)
+        if why == "not dialed":
+            not_dialed.append(addr(row))
+            continue
+        if why.startswith("wait"):
+            ctx.out.tally["past their limit, waiting on the log to prove it"] += 1
+            continue
+        if not to:
+            continue
+        if not ph.get(to, {}).get("status") or not st.get("automate", {}).get(to, True):
+            flags.append("%s: %s, due to go to %s (not automated: %s)" % (
+                addr(row), why, LABEL.get(to, to), "no sequence for that status yet" if to == "ghosting" else "off"))
+            continue
+        ask = ""
+        if set_ev is not None and activity.by_person(set_ev):
+            gap = None if talked is None else (set_ev["when"] - talked).total_seconds() / 3600.0
+            if gap is None or gap > ASK_HOURS:
+                ask = ("a person set %s on %s with %s" % (
+                    LABEL.get(phase, status), routes.nice_day(set_ev["when"], tz),
+                    "no real conversation in the log" if talked is None else "no conversation in the %d hours before" % ASK_HOURS))
+        w = where.get(u) or {}
+        due.append({"record_uuid": u, "owner_uuid": owner, "street": addr(row), "from": phase, "to": to, "why": why,
+                    "status": status, "to_status": ph[to]["status"], "card": w.get("card") or "",
+                    "from_col": w.get("column") or "", "ask": ask, "_row": row})
+    if not_dialed:
+        ctx.out.problem("%d new lead(s) have waited a day and were never dialed: call them (%s)" % (
+            len(not_dialed), ", ".join(not_dialed[:3])))
+    keep = []
+    for c in due:
+        if reads["n"] >= reads["max"]:
+            ctx.out.tally["due, not checked this run (read cap, next run)"] += 1
+            continue
+        reads["n"] += 1
+        rec = ctx.crm.record(c["record_uuid"])
+        now_status = routes.stored_status(rec) or ""
+        if now_status.lower() != c["status"].lower():
+            ctx.out.tally["status changed since the search (left alone)"] += 1
+            continue
+        if not ctx.passes(rec, "task", row=c["_row"]):
+            continue
+        held = person_dated(ctx, c["record_uuid"], c["card"], None, reads)
+        if held:
+            ctx.out.tally["left as they are: %s" % ("a task a person re-dated" if " moved to " in held else held.split(" for ")[0])] += 1
+            ctx.out.line("%s: past its limit and not changed, it holds %s" % (c["street"], held))
+            continue
+        keep.append(c)
+    return keep, boards, flags
+
+
+def apply_status_move(ctx: Ctx, c: dict, ph: dict, boards: dict, state: dict) -> str:
+    """Set the new status (the account's status sequence clears the old task and makes the new one),
+    then move the card, if the lead has one, to the matching column. The first change is read back."""
+    st = ctx.stage
+    u = c["record_uuid"]
+    ctx.change(u, "status", c["status"], c["to_status"])
+    ctx.write("status", ctx.crm.set_status, u, c["to_status"])
+    if ctx.live and not state.get("verified"):
+        state["verified"] = True
+        if (routes.stored_status(ctx.crm.record(u)) or "").lower() != c["to_status"].lower():
+            state["broken"] = True
+            ctx.out.problem("the status on %s did not change to %s after the write; nothing more was changed" % (
+                c["street"], c["to_status"]))
+            return "failed"
+    if c.get("card") and c.get("from_col") and "lead" in boards:
+        dest = boards["lead"].find(ph[c["to"]]["column"])
+        if dest and dest != c["from_col"]:
+            ctx.change(u, "card_move", {"card": c["card"], "column": c["from_col"]}, {"card": c["card"], "column": dest})
+            ctx.write("move the card to match", routes.move_card, ctx.crm, c["from_col"], c["card"], dest, "")
+    if ctx.live:
+        ledger.event(ctx.run_id, st.id, u, "status_move", {"from": c["status"], "to": c["to_status"], "why": c["why"]},
+                     now=ctx.now, tz=ctx.policy.tz)
+        # The next run checks that the status sequence made its task, and makes it if not.
+        ledger.set_fact(u, "clock_move", {"to": c["to"], "from": c["from"], "at": ctx.now.isoformat(timespec="seconds"),
+                                          "street": c["street"]})
+    return "moved"
+
+
+def _status_line(c: dict) -> str:
+    return "%s: %s to %s, %s%s" % (c["street"], c["status"], c["to_status"], c["why"],
+                                  (". ASK FIRST: %s" % c["ask"]) if c.get("ask") else "")
+
+
+def run_status_moves(ctx: Ctx) -> None:
+    st = ctx.stage
+    ph = routes.phases(st)
+    if not sync_logs(ctx):
+        ctx.out.head = "The log is behind, so no lead was judged or changed this run."
+        return
+    cands, boards, flags = find_due_status(ctx, ph, limits(st))
+    if boards:
+        settle(ctx, ph, boards)
+    for x in flags:
+        ctx.out.line(x)
+    for c in cands:
+        ctx.out.line(_status_line(c))
+    if not cands:
+        ctx.out.head = "No lead is past its limit (%d on the clock)." % ctx.out.found
+        return
+    asks = [c for c in cands if c["ask"]]
+    clear = [c for c in cands if not c["ask"]]
+    mix = _mix(cands)
+    if not ctx.live:
+        ctx.out.acted = len(clear)
+        ctx.out.head = "Would change %d status(es): %s%s." % (len(clear), _mix(clear) or "none",
+                                                            ("; %d to ask first" % len(asks)) if asks else "")
+        return
+    staged = ledger.staged_record_uuids(st.id)
+    first = st.get("first_run", "staged") == "staged" and not store.kv_get(_approved_key(st.id))
+    to_stage = [c for c in (cands if first else asks) if c["record_uuid"] not in staged]
+    if to_stage:
+        bid = ledger.batch_create(st.id, "leadclock", [_item(c) for c in to_stage], 0)
+        ctx.out.batch = bid
+        ctx.out.line("Waiting for your OK, batch %d (%s): reply release batch %d, then confirm %d" % (
+            bid, _mix(to_stage), bid, bid))
+    if first:
+        ctx.out.acted = len(to_stage)
+        ctx.out.head = ("First run: %d lead(s) are past their limit (%s). Nothing was changed; they wait for your OK."
+                        % (len(cands), mix))
+        return
+    state: dict = {}
+    moved = []
+    for c in clear:
+        if state.get("broken") or len(moved) >= int(st.get("max_moves", 25)):
+            break
+        if apply_status_move(ctx, c, ph, boards, state) == "moved":
+            moved.append(c)
+    ctx.out.acted = len(moved)
+    ctx.out.head = ("Changed %d status(es): %s%s." % (len(moved), _mix(moved), ("; %d wait for your OK" % len(asks)) if asks else "")
+                    if moved else ("%d lead(s) wait for your OK." % len(asks) if asks else "No status was changed."))
+
+
 # ---------------------------------------------------------------------- the sequence's own work
 def _delete_if_there(crm, task_uuid: str) -> bool:
     """Delete a task that the log copy still shows as open. Somebody may have completed or deleted
@@ -619,6 +808,8 @@ def _item(c: dict) -> dict:
 
 def run_moves(ctx: Ctx) -> None:
     st = ctx.stage
+    if drive(st) == "status":
+        return run_status_moves(ctx)
     ph = routes.phases(st)
     lim = limits(st)
     synced = sync_logs(ctx)
@@ -702,7 +893,11 @@ def release(batch_id: int, *, crm=None, pol=None, commit: bool = False, now: dat
     ph = routes.phases(st)
     if not sync_logs(ctx):
         return {"batch": batch_id, "results": {}, "problems": out.problems + ["nothing was moved: the log is behind"]}
-    cands, boards = find_due(ctx, ph, limits(st))
+    by_status = drive(st) == "status"
+    if by_status:
+        cands, boards, _flags = find_due_status(ctx, ph, limits(st))
+    else:
+        cands, boards = find_due(ctx, ph, limits(st))
     by = {c["record_uuid"]: c for c in cands}
     state: dict = {}
     for it in items:
@@ -712,7 +907,7 @@ def release(batch_id: int, *, crm=None, pol=None, commit: bool = False, now: dat
         elif c is None or c["to"] != it.get("to"):
             res["no longer due"] += 1
         else:
-            res[apply_move(ctx, c, ph, boards, state)] += 1
+            res[(apply_status_move if by_status else apply_move)(ctx, c, ph, boards, state)] += 1
     ok = not state.get("broken")
     ledger.batch_set(batch_id, "sent" if ok else "failed", {"results": dict(res), "problems": out.problems})
     if ok:

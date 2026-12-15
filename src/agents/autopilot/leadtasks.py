@@ -129,7 +129,9 @@ def run_missing(ctx: Ctx) -> None:
             continue
         u, street = row["uuid"], addr(row)
         ctx.out.tally["leads with no open task"] += 1
-        phase = phase_of(u, status, ph, lead_board)
+        # Stonebridge (Jeff 2026-12-15): the STATUS is the boss; `drive: status` never reads the card.
+        phase = (routes.status_phase(status, ph) if leadclock.drive(st) == "status"
+                 else phase_of(u, status, ph, lead_board))
         if phase == "ghosting":
             if drips.scheduled(ctx.policy, u, ctx.now):
                 ctx.out.tally["ghosting leads whose next action is a drip step"] += 1

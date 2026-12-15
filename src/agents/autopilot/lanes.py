@@ -68,7 +68,7 @@ RETIRED = {"priority1": "top1000 or agency", "strong": "agency", "bulk": "agency
 
 # The statuses that mean "this owner is a lead", exactly as the account stores them (a search needs
 # the stored spelling; everything else compares in lower case).
-LEAD_STATUS_VALUES = ["new_lead", "No Contact New Lead", "Cold Lead", "Warm Lead", "Hot Lead", "Ghosting Lead",
+LEAD_STATUS_VALUES = ["new_lead", "No Contact New Lead", "Nurture New Lead", "Cold Lead", "Warm Lead", "Hot Lead", "Ghosting Lead",
                       "follow_up", "lead", "underwrite", "under_contract", "push_deal", "transactions", "refer_lead"]
 LEAD_STATUSES = {s.lower() for s in LEAD_STATUS_VALUES}
 # Finished for good, as stored: a record in one of these holds no lane.

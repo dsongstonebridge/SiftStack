@@ -999,6 +999,11 @@ stages:
     kind: leadclock
     owner: ops
     mode: "plan"   # Stonebridge (Jeff 2026-12-15): HELD. It reads the board card; Jeff works statuses on the records page and the STATUS is the boss, so cards can be stale
+    # Stonebridge (Jeff 2026-12-15): the STATUS drives it, never the card. Status set by a person with no
+    # conversation logged in the 2 hours before = ask first (staged for release). The card follows the status.
+    drive: status
+    follow_on: {nurture: {status: "Nurture New Lead"}}   # the status made 2026-12-15 (its sequence makes the weekly Nurture task)
+    automate: {ghosting: false}   # Ghosting waits for Jeff's drip; past-limit leads are only listed
     schedule: "07:40 Mon-Fri"
     summary: Lead cards moved between phases on time, measured from the last real conversation, never from time in a column.
     # Plan 2.5, decision D15. A real conversation is an answered call of a minute or more, an inbound
@@ -1067,6 +1072,10 @@ stages:
     kind: leadtasks
     owner: ops
     mode: "plan"   # Stonebridge (Jeff 2026-12-15): HELD. It reads the board card; Jeff works statuses on the records page and the STATUS is the boss, so cards can be stale
+    # Stonebridge (Jeff 2026-12-15): the STATUS drives it, never the card. Status set by a person with no
+    # conversation logged in the 2 hours before = ask first (staged for release). The card follows the status.
+    drive: status
+    follow_on: {nurture: {status: "Nurture New Lead"}}   # the status made 2026-12-15 (its sequence makes the weekly Nurture task)
     schedule: "07:45 Mon-Fri"   # five minutes ahead of lead_check
     summary: A lead with no open task gets the task its column's own sequence would have created.
     # Plan 2.7. A ghosting lead with a drip step ahead of it already has its next action.

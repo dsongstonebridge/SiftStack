@@ -57,7 +57,7 @@ from zoneinfo import ZoneInfo
 
 from .. import config, store
 import model_registry
-from . import activity, budget, kpi, lanes, ledger, leadnotes
+from . import activity, budget, kpi, lanes, ledger, leadnotes, smrtcalls
 from . import leadroutes as routes
 from .attemptlog import call_kind, transcript_of, turns
 from .stages import addr, assignee_of
@@ -115,6 +115,7 @@ DEFAULTS = {
     "max_flag_lines": 10,
     "sync": True,
     "sync_calls": 60,
+    "smrtphone_transcripts": False, # Stonebridge: read smrtPhone's own transcript (free) instead of buying one
 }
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS ap_callscreen (
@@ -586,6 +587,7 @@ class _Run:
         if it is None:
             it = self.items[cid] = {"call": cid, "owner": str(e.get("resource") or ""), "when": e["when"],
                                     "seconds": _int(d.get("duration")), "recording": str(d.get("recording") or ""),
+                                    "number": str(d.get("number") or ""),
                                     "caller": str(d.get("caller") or "").strip(), "today": False, "checks": [],
                                     "context": [], "triggers": []}
             self.order.append(cid)
@@ -716,7 +718,15 @@ class _Run:
                 self.no_after.append(it["street"])
         text = transcript_of(it["call"])
         est_t = 0.0
-        if not text:
+        if not text and st.get("smrtphone_transcripts") and self.live:
+            # Stonebridge (Jeff 2026-12-15): smrtPhone already transcribed the call for free; read that
+            # instead of paying OpenRouter. Plan mode reads nothing (it only counts, as Ty's does).
+            text, state = self.from_smrtphone(it, subject)
+            if state != "ok":
+                return state
+        if not text and st.get("smrtphone_transcripts") and not self.live and not it["recording"]:
+            return self.skip(subject, "no recording in the call log")
+        if not text and not (st.get("smrtphone_transcripts") and not self.live):
             why = self.cannot_buy(it)
             if why:
                 return self.skip(subject, why)
@@ -798,6 +808,33 @@ class _Run:
         self.set_mark(subject, "open", why=why, tries=tries)
         self.waiting["a try again (%s)" % why] += 1
         return "open"
+
+    def from_smrtphone(self, it: dict, subject: str) -> tuple[str, str]:
+        """smrtPhone's own transcript of the call (free, read only), kept in lead notes' store so no stage
+        reads or pays for it again. ("", state) when there is none this run."""
+        got = smrtcalls.transcript(it.get("number") or "", it.get("recording") or "") or {}
+        status = str(got.get("status") or "error")
+        if status == "ok":
+            text = leadnotes.tidy_transcript(str(got.get("text") or ""))
+            if not text:
+                return "", self.skip(subject, "smrtPhone's transcript was empty")
+            try:
+                f = leadnotes.transcript_file(it["call"])
+                f.parent.mkdir(parents=True, exist_ok=True)
+                f.write_text(text, encoding="utf-8")
+            except OSError as exc:
+                log.warning("call screen: could not keep a transcript (%s)", exc)
+            return text, "ok"
+        if status == "not_ready" and self.ctx.now - it["when"] < timedelta(hours=float(self.st["recording_grace_hours"])):
+            self.waiting["smrtPhone has not finished the transcript"] += 1
+            return "", "open"
+        if status == "login":
+            self.ctx.out.problem("The call screen could not read smrtPhone (%s); those calls wait" % (got.get("why") or "login"))
+            self.waiting["the smrtPhone login"] += 1
+            return "", "open"
+        if status == "no_link":
+            return "", self.skip(subject, "no smrtPhone recording link in the call log")
+        return "", self.bump(subject, "smrtPhone did not answer (%s)" % str(got.get("why") or status)[:60])
 
     def cannot_buy(self, it: dict) -> str:
         """Why a missing transcript cannot be bought, or "" when it can."""

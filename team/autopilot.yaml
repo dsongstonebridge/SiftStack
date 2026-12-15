@@ -2205,6 +2205,7 @@ stages:
     weeks: 6
     cohort: worked                # worked: first dialed or texted that week; signed_out: first assigned to a person that week
     count_correct: true           # a number marked CORRECT counts as reached (a short "yes it's me" is a contact)
+    rule: rpc                     # Stonebridge (Jeff 2026-12-15): right-party contact only (Correct AND primary), as the KPI post
 
   kpi_tracker:
     kind: kpitracker
@@ -2398,7 +2399,7 @@ stages:
     max_age_days: 7
     max_calls: 60
     max_reads: 120
-    transcribe: true
+    transcribe: false             # Stonebridge: never pay OpenRouter here (smrtphone_transcripts below)
     max_transcriptions: 8
     max_minutes: 30
     audio_per_min: 0.003
@@ -2412,10 +2413,15 @@ stages:
     closed_statuses: [closed, close_out, sold]
     quiet_calls: 2
     quiet_days: 45
-    follow_up_task: true          # 2026-11-20: D13 answered; the leads and their tasks are Emerson's now
+    # Stonebridge (Jeff 2026-12-15): no task until Jeff says yes (a soft yes nothing followed would get one).
+    follow_up_task: false
     task_due_days: 1
     sync: true
     sync_calls: 60
+    # Stonebridge (Jeff 2026-12-15): "should not cost money": smrtPhone's own transcript, never OpenRouter.
+    # Only the screening read itself costs (Claude, ~$0.002 a call). A call with no seller on it (voicemail,
+    # greeting) is skipped before that read.
+    smrtphone_transcripts: true
 
   top1000_refresh:
     kind: top1000

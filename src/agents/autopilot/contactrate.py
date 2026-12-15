@@ -42,7 +42,12 @@ GRACE = timedelta(minutes=10)          # an answered call can be logged a moment
 LANE_WORDS = {"lead": "leads", "heirs": "heirs", "hot_auction": "hot auction", "ftm": "first to market",
               "obituary": "obituary", "top1000": "Top 1,000", "agency": "agency and the rest"}
 DEFAULTS = {"weeks": 6, "cohort": "worked", "count_correct": True, "lanes_in_head": 3, "first_week_out": True,
-            "include_current": False, "sync": True}
+            "include_current": False, "sync": True,
+            # Stonebridge (Jeff 2026-12-15): "rpc" = right-party contact, the KPI post's rule. An owner is reached
+            # only when a number of theirs was marked Correct AND that number is the owner's primary. A relative's
+            # number marked Correct (deep prospecting) is not the owner. Text confirmations are marked Correct +
+            # primary by the team, so texts count. "ty" = Ty's rule (a 1-min call, a text reply or any Correct mark).
+            "rule": "ty", "max_owner_reads": 600}
 
 
 def settings(st) -> dict:
@@ -149,12 +154,43 @@ def reached(first: dict, until: datetime, cat, count_correct: bool = True) -> di
     return got
 
 
+def reached_rpc(first: dict, until: datetime, crm, max_reads: int = 600) -> tuple[dict, int]:
+    """Stonebridge: owner uuid -> when a number of theirs was marked Correct (at or after joining the cohort)
+    that is the owner's primary number now. (reached, owners not read because of the cap)."""
+    if not first:
+        return {}, 0
+    since = min(first.values()) - GRACE
+    marks: dict = {}
+    for e in activity.events(activity.PHONE_STATUS, since=since, until=until):
+        o, t = e["resource"], first.get(e["resource"])
+        if t is None or e["when"] < t - GRACE:
+            continue
+        if str(e["data"].get("to") or "").strip().upper() in REACHED_MARKS:
+            marks.setdefault(o, []).append((e["when"], str(e["data"].get("number") or "")[-10:]))
+    got, skipped, reads = {}, 0, 0
+    for o, rows in marks.items():
+        if reads >= max_reads:
+            skipped += 1
+            continue
+        reads += 1
+        try:
+            prim = "".join(ch for ch in str((crm.owner(o) or {}).get("primary_phone") or "") if ch.isdigit())[-10:]
+        except Exception:  # noqa: BLE001  (an owner that cannot be read is not counted, never guessed)
+            skipped += 1
+            continue
+        hits = [w for w, n in rows if prim and n == prim]
+        if hits:
+            got[o] = min(hits)
+    return got, skipped
+
+
 def _pct(n: int, d: int) -> str:
     return "%.1f%%" % (100.0 * n / d) if d else "-"
 
 
 def measure(now: datetime, tz: str, cat, *, weeks: int = 6, cohort: str = "worked", count_correct: bool = True,
-            first_week_out: bool = True, include_current: bool = False) -> dict:
+            first_week_out: bool = True, include_current: bool = False, rule: str = "ty", crm=None,
+            max_owner_reads: int = 600) -> dict:
     """The whole report as plain values (no request of any kind): weeks, lanes, totals and where the log
     copy starts. Shared by the stage and by a one-off read on the box."""
     zone = ZoneInfo(tz)
@@ -170,7 +206,11 @@ def measure(now: datetime, tz: str, cat, *, weeks: int = 6, cohort: str = "worke
     if first_week_out and reach:
         cut = reach + timedelta(days=7)          # an owner first seen in the copy's first week may be older work
         first = {o: t for o, t in first.items() if t >= cut}
-    got = reached(first, now, cat, count_correct)  # reached at ANY time since, up to now: each week is cumulative
+    unread = 0
+    if rule == "rpc" and crm is not None:
+        got, unread = reached_rpc(first, now, crm, max_owner_reads)
+    else:
+        got = reached(first, now, cat, count_correct)  # reached at ANY time since, up to now: each week is cumulative
     rows = []
     for y, w in wanted:
         start = week_start(y, w, zone)
@@ -193,7 +233,8 @@ def measure(now: datetime, tz: str, cat, *, weeks: int = 6, cohort: str = "worke
     total = sum(r["owners"] for r in rows)
     return {"weeks": rows, "lanes": sorted(lane_rows.values(), key=lambda r: order.index(r["lane"]) if r["lane"] in order else 99),
             "owners": total, "reached": sum(r["reached"] for r in rows), "cohort": cohort,
-            "log_starts": reach.isoformat(timespec="seconds") if reach else "", "unmapped": len(set(unmapped))}
+            "log_starts": reach.isoformat(timespec="seconds") if reach else "", "unmapped": len(set(unmapped)),
+            "unread": unread}
 
 
 # ---------------------------------------------------------------------- the stage
@@ -204,8 +245,12 @@ def run_contactrate(ctx: Ctx) -> None:
         kpi.sync_log(ctx, ["calls", "texts", "state"])
     m = measure(ctx.now, ctx.policy.tz, cat, weeks=st["weeks"], cohort=st["cohort"],
                 count_correct=bool(st["count_correct"]), first_week_out=bool(st["first_week_out"]),
-                include_current=bool(st["include_current"]))
+                include_current=bool(st["include_current"]), rule=str(st["rule"]).strip().lower(), crm=ctx.crm,
+                max_owner_reads=int(st["max_owner_reads"]))
     ctx.out.found = m["owners"]
+    if m.get("unread"):
+        ctx.out.problem("%d owner(s) could not be checked for a Correct primary number (read cap or a failed read); "
+                        "they are counted as not reached" % m["unread"])
     if not m["weeks"]:
         ctx.out.head = "Contact rate: the log copy does not reach back far enough yet to count a whole week."
         return
@@ -226,9 +271,14 @@ def run_contactrate(ctx: Ctx) -> None:
         if r["owners"]:
             ctx.out.line("%s: %s of %s reached (%s)" % (LANE_WORDS.get(r["lane"], "not on a lane today").capitalize(),
                                                         kpi.num(r["reached"]), kpi.num(r["owners"]), _pct(r["reached"], r["owners"])))
-    ctx.out.line("Reached means a conversation (an answered call of %s seconds or more, or a text reply)%s. Each week counts "
-                 "the owners first worked that week, once, and how many of them have been reached since." % (
-                     cat.definition("conversation")["min_seconds"], ", or a number marked correct" if st["count_correct"] else ""))
+    if str(st["rule"]).strip().lower() == "rpc":
+        ctx.out.line("Reached means a right-party contact: a number of the owner's marked Correct that is the owner's "
+                     "primary number (a relative's Correct number does not count). Each week counts the owners first "
+                     "worked that week, once, and how many of them have been reached since.")
+    else:
+        ctx.out.line("Reached means a conversation (an answered call of %s seconds or more, or a text reply)%s. Each week counts "
+                     "the owners first worked that week, once, and how many of them have been reached since." % (
+                         cat.definition("conversation")["min_seconds"], ", or a number marked correct" if st["count_correct"] else ""))
     if m["log_starts"]:
         ctx.out.line("The log copy starts %s; owners first seen in its first week are left out." % m["log_starts"][:10])
     if m["unmapped"]:

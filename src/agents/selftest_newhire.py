@@ -460,8 +460,10 @@ def _first_day(check, store, newhire, cc, claude, fake) -> None:
     check(not fake.posts, "the stage posts nothing itself: nothing reaches the new hire before the owner releases it")
     note = newhire._note(full["items"][0]["notes_id"])
     draft = note["draft"]
+    # Stonebridge (Quinn 2026-12-15): graded on Jeff's re-weighted cold-call rubric (team/rubrics, 12-04), so the
+    # scores and the 5.4 criterion name are the Stonebridge rubric's, not Ty's (63 -> 63.5, 66.5 -> 66.8).
     check(draft.startswith("Dana, here are the notes on your calls of Tue Nov 17, day 2 of your first week.")
-          and "Call 1, 9:12am, 4 min: 63 (Developing)" in draft and "Call 2, 3:15pm, 3 min: 70 (Developing)" in draft,
+          and "Call 1, 9:12am, 4 min: 63.5 (Developing)" in draft and "Call 2, 3:15pm, 3 min: 70 (Developing)" in draft,
           "each graded call carries its time, length and score")
     first_call = draft.split("Call 2,")[0]
     check(first_call.count("\n- ") == 6 and "Keep doing:" in first_call and "Change:" in first_call,
@@ -475,10 +477,10 @@ def _first_day(check, store, newhire, cc, claude, fake) -> None:
           "a phone number said on the call never reaches the notes")
     check("Maple Lane" in draft and "Birch Road" in draft, "a street stays: it is not a name")
     check("I can pay cash this week" not in draft, "a point quoting words the call does not hold is left out of the notes")
-    check("Your day" in draft and "2 calls graded, average 66.5 (Developing)." in draft
-          and "Best 70 at 3:15pm, lowest 63 at 9:12am." in draft and "1 more call was not graded: 1 voicemail." in draft,
+    check("Your day" in draft and "2 calls graded, average 66.8 (Developing)." in draft
+          and "Best 70 at 3:15pm, lowest 63.5 at 9:12am." in draft and "1 more call was not graded: 1 voicemail." in draft,
           "the day summary gives the count, the average, the best and the lowest, and what was not graded")
-    check("Keep doing: 1.1 Decision-maker confirmed first" in draft and "Focus tomorrow: 5.4 Specific either-or booking" in draft,
+    check("Keep doing: 1.1 Decision-maker confirmed first" in draft and "Focus tomorrow: 5.4 The right close for the tag" in draft,
           "the day ends on the strongest point to keep and the weakest to work on, by the rubric's own criteria")
     file_text = (Path(out.run_dir) / "files" / full["items"][0]["file"]).read_text(encoding="utf-8")
     check(file_text.startswith("For you first: Dana does not see this part.") and "I can pay cash this week" in file_text

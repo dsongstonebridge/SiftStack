@@ -10,7 +10,7 @@ import re
 # A number comes off only for what the CRM already knows: the agency runs its own DNC and litigator scrub.
 BAD_PHONE_STATUSES = {"WRONG", "DEAD", "DNC", "CORRECT_DNC", "WRONG_DNC"}
 LITIGATOR_TAG = "DNC"          # d4d_call_list's convention: a prior litigator hit tags the phone DNC
-LIVE_LEAD_STATUSES = {"new_lead", "No Contact New Lead", "Cold Lead", "Warm Lead",
+LIVE_LEAD_STATUSES = {"new_lead", "No Contact New Lead", "Nurture New Lead", "Cold Lead", "Warm Lead",
                       "Hot Lead", "Ghosting Lead", "follow_up"}
 MAX_PHONES = 10
 NAVY, LINE, SOFT = "0A1130", "D9DEE8", "F4F6FA"   # the workbook's header text, rule and fill

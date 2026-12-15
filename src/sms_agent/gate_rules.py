@@ -93,7 +93,7 @@ LANE_ORDER = ("lead", "heirs", "hot_auction", "ftm", "obituary", "top1000", "age
 DEFAULT_LANE = "agency"
 # Lanes retired on 2026-11-13 rank with the agency lane, where their records went.
 RETIRED = {"priority1": "top1000 or agency", "strong": "agency", "bulk": "agency"}
-LEAD_STATUS_VALUES = ["new_lead", "No Contact New Lead", "Cold Lead", "Warm Lead", "Hot Lead", "Ghosting Lead",
+LEAD_STATUS_VALUES = ["new_lead", "No Contact New Lead", "Nurture New Lead", "Cold Lead", "Warm Lead", "Hot Lead", "Ghosting Lead",
                       "follow_up", "lead", "underwrite", "under_contract", "push_deal", "transactions", "refer_lead"]
 LEAD_STATUSES = {s.lower() for s in LEAD_STATUS_VALUES}
 DEFAULT_MARKERS = {

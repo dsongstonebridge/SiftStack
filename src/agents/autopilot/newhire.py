@@ -53,7 +53,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from .. import config, slack, store
-from . import activity, budget, kpi, ledger
+from . import activity, budget, kpi, ledger, smrtcalls
 
 log = logging.getLogger(__name__)
 
@@ -98,7 +98,37 @@ def settings(st) -> dict:
     return {"days": int(g("first_week_days")), "max_calls": int(g("max_calls_per_day")),
             "daily_usd": float(g("daily_usd")), "min_seconds": int(g("min_seconds")), "catch_up": int(g("catch_up_days")),
             "points": int(g("points")), "log_calls": int(g("max_log_calls")), "inbound": bool(st.get("include_inbound", False)),
-            "probe": bool(st.get("probe", True)), "sync": bool(st.get("sync", True))}
+            "probe": bool(st.get("probe", True)), "sync": bool(st.get("sync", True)),
+            "smrtphone": bool(st.get("smrtphone_transcripts", False))}
+
+
+# Stonebridge (Jeff 2026-12-15): voicemails are never graded. smrtPhone labels every voice Agent or
+# Customer, so a voicemail greeting reads as a "customer". These are the words a greeting says and a
+# seller in a conversation almost never does; a call whose other side says one and never talks back
+# more than twice is a voicemail. Free: no model is asked.
+VM_RX = re.compile(r"\b(leave (me |us )?(a |your )?(brief |short )?message|at the (tone|beep)|after the (tone|beep)|"
+                   r"(voice ?mail|mailbox) (is full|has not been set up)|record your message|not available to take|"
+                   r"is not available|cannot take your call|can't take your call|unable to take your call|"
+                   r"please hang up|when you have finished recording|google (voice|subscriber)|"
+                   r"the (person|party|number) you (are trying to reach|have dialed|called))\b", re.I)
+
+
+def looks_like_voicemail(text: str) -> bool:
+    """True when smrtPhone's transcript is a greeting or a message left, not a conversation."""
+    seller = [ln.split(":", 1)[1] for ln in str(text or "").splitlines() if ln.upper().startswith("SELLER:")]
+    if not seller:
+        return True
+    greeting = any(VM_RX.search(t) for t in seller)
+    return greeting and len(seller) <= 2
+
+
+def free_transcript(c: dict) -> tuple[str, str]:
+    """(text, "") from smrtPhone's own transcript, or ("", why) with the status: free, read only."""
+    got = smrtcalls.transcript(c.get("number") or "", c.get("recording") or "") or {}
+    status = str(got.get("status") or "error")
+    if status == "ok":
+        return str(got.get("text") or "").strip(), ""
+    return "", "%s: %s" % (status, str(got.get("why") or "smrtPhone gave no transcript")[:80])
 
 
 def _norm(s) -> str:
@@ -169,7 +199,7 @@ def block_problems(st) -> list[str]:
         v = st.get(key)
         if v is not None and (isinstance(v, bool) or not isinstance(v, int) or not lo <= v <= hi):
             p.append("stage %s: %s must be a whole number from %d to %d" % (st.id, key, lo, hi))
-    for key in ("include_inbound", "probe", "sync"):
+    for key in ("include_inbound", "probe", "sync", "smrtphone_transcripts"):
         v = st.get(key)
         if v is not None and not isinstance(v, bool):
             p.append("stage %s: %s must be true or false" % (st.id, key))
@@ -287,7 +317,8 @@ def calls_of(person: dict, day: date, tz: str, cfg: dict) -> tuple[list[dict], C
             skipped["no recording in the call log"] += 1
             continue
         out.append({"call": cid, "caller": str(d.get("caller") or "").strip(), "owner": e["resource"], "when": e["when"],
-                    "at": e["when"].isoformat(timespec="seconds"), "seconds": secs, "recording": str(d["recording"])})
+                    "at": e["when"].isoformat(timespec="seconds"), "seconds": secs, "recording": str(d["recording"]),
+                    "number": str(d.get("number") or "")})
     return out, skipped
 
 
@@ -549,7 +580,7 @@ def write_notes(person: dict, day: date, n: int, cfg: dict, entries: list[dict],
     first, points = person["first"], cfg["points"]
     keep_names = person["name"].split()
     graded = [e for e in entries if e["final"] == "graded"]
-    out = ["%s, here are the notes on your calls of %s, day %d of your first week." % (first, _day_label(day), n), ""]
+    out = ["%s, here are the notes on your calls of %s, day %d of %d." % (first, _day_label(day), n, cfg["days"]), ""]
     owner_lines: list[str] = []
     totals, crit = [], defaultdict(list)
     for i, e in enumerate(graded, 1):
@@ -651,6 +682,72 @@ def owner_part(person: dict, batch_id: int, usd: float, lines: list[str]) -> str
     return "\n".join(out + list(lines))
 
 
+def trend_of(person: dict, upto: str) -> list[dict]:
+    """Each graded day of the new hire up to `upto`, oldest first: {day, graded, average, weakest}. Read
+    from the calls this stage kept and call coaching's stored grades; nothing is paid or fetched."""
+    with store._LOCK, store._db() as c:
+        rows = c.execute("SELECT day, call_id, status FROM ap_newhire_calls WHERE person=? AND day<=? ORDER BY day",
+                         (person["name"], upto)).fetchall()
+    days: dict = defaultdict(lambda: {"totals": [], "crit": defaultdict(list)})
+    for day, call_id, status in rows:
+        r = _stored(call_id)
+        if r.get("status") != "graded" or r.get("total") is None:
+            continue
+        days[day]["totals"].append(float(r["total"]))
+        for k, v in _criteria(r.get("report") or "").items():
+            days[day]["crit"][k].append(v)
+    names_of = _criterion_names(person["pipeline"])
+    out = []
+    for day in sorted(days):
+        t = days[day]["totals"]
+        avgs = {k: sum(v) / len(v) for k, v in days[day]["crit"].items()}
+        weak = min(avgs, key=lambda k: avgs[k]) if avgs else ""
+        out.append({"day": day, "graded": len(t), "average": sum(t) / len(t),
+                    "weakest": ("%s %s (%s of 5)" % (weak, names_of.get(weak, ""), _fmt(avgs[weak]))) if weak else ""})
+    return out
+
+
+def write_pdf(path: Path, person: dict, d: date, n: int, days: int, owner_text: str, draft: str, trend: list[dict]) -> bool:
+    """The evening PDF for the owner (Stonebridge, Jeff 2026-12-15): the owner-only lines, the trend
+    day over day, then the notes the new hire would get. False when the PDF cannot be made (the text
+    file still holds everything)."""
+    try:
+        from reportlab.lib import colors
+        from reportlab.lib.pagesizes import letter
+        from reportlab.lib.styles import getSampleStyleSheet
+        from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+    except ImportError:
+        return False
+    ss = getSampleStyleSheet()
+    esc = lambda t: html.escape(str(t or ""))
+    body = [Paragraph("%s: calls of %s (day %d of %d)" % (esc(person["name"]), esc(_day_label(d)), n, days), ss["Title"])]
+    body += [Paragraph(esc(x), ss["Normal"]) for x in owner_text.splitlines() if x.strip()]
+    body.append(Spacer(1, 10))
+    if trend:
+        body.append(Paragraph("Day by day", ss["Heading2"]))
+        data = [["Day", "Calls graded", "Average", "Weakest point"]]
+        data += [[t["day"], str(t["graded"]), _fmt(t["average"]), t["weakest"]] for t in trend]
+        tb = Table(data, colWidths=[80, 80, 60, 250])
+        tb.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#e8e8e8")),
+                                ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#bbbbbb")),
+                                ("FONTSIZE", (0, 0), (-1, -1), 9)]))
+        body += [tb, Spacer(1, 10)]
+    body.append(Paragraph("The notes %s gets" % esc(person["first"]), ss["Heading2"]))
+    for line in draft.splitlines():
+        if not line.strip():
+            body.append(Spacer(1, 6))
+            continue
+        style = ss["Heading3"] if (line.startswith("Call ") or line == "Your day") else ss["Normal"]
+        body.append(Paragraph(esc(line), style))
+    try:
+        SimpleDocTemplate(str(path), pagesize=letter, leftMargin=50, rightMargin=50, topMargin=45,
+                          bottomMargin=45).build(body)
+    except Exception as exc:  # noqa: BLE001  (the text file is the record; a PDF that fails is said, not fatal)
+        log.warning("new hire: the PDF could not be made (%s)", exc)
+        return False
+    return True
+
+
 def _slug(text: str) -> str:
     return "_".join("".join(ch if ch.isalnum() else " " for ch in text.lower()).split())[:40] or "new_hire"
 
@@ -741,7 +838,7 @@ def _plan_day(ctx, run: dict, person: dict, day: str, calls: list[dict], cfg: di
             out["stopped"] += 1
             continue
         est = cc.estimate(_pick(c, person, day), run["cc"])
-        cost = est["grade"] if (prior or {}).get("transcript") else est["total"]
+        cost = est["grade"] if ((prior or {}).get("transcript") or cfg["smrtphone"]) else est["total"]
         if tried + out["would"] >= cfg["max_calls"] or out["usd"] + cost > room + 1e-9:
             out["capped"] += 1
             continue
@@ -776,6 +873,18 @@ def _live_day(ctx, run: dict, person: dict, day: str, calls: list[dict], cfg: di
         if c["seconds"] > run["cc"]["max_minutes"] * 60:
             _keep(person["name"], day, c, "stopped", "longer than %d minutes, too long to send in one piece" % run["cc"]["max_minutes"])
             continue
+        if cfg["smrtphone"] and not (prior or {}).get("transcript"):
+            text, why = free_transcript(c)
+            if not text:
+                if why.startswith("login"):
+                    run["blocked"][host] = "smrtPhone login: " + why
+                _keep(person["name"], day, c, "stopped" if why.startswith("login") else "left",
+                      "no smrtPhone transcript yet (%s)" % why)
+                continue
+            if looks_like_voicemail(text):
+                _keep(person["name"], day, c, "not_gradeable", "a voicemail (smrtPhone's transcript), never graded")
+                continue
+            prior = dict(prior or {}, transcript=text)
         pick = _pick(c, person, day)
         roles["roles"] = {pick["caller"].lower(): person["pipeline"]}       # the role picks the rubric, not the triage
         r = cc.grade_one(pick, cc._row(pick), spend, roles, tz, prior)
@@ -824,8 +933,11 @@ def _stage_notes(ctx, run: dict, person: dict, d: date, n: int, cfg: dict, entri
         c.execute("UPDATE ap_newhire_notes SET batch_id=? WHERE id=?", (bid, nid))
     folder = Path(run["run_dir"]) / "files"
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / name).write_text(owner_part(person, bid, usd, notes["owner"]) + "\n\nThe notes %s gets:\n\n%s\n" % (
-        person["first"], notes["draft"]), encoding="utf-8")
+    head = owner_part(person, bid, usd, notes["owner"])
+    (folder / name).write_text(head + "\n\nThe notes %s gets:\n\n%s\n" % (person["first"], notes["draft"]), encoding="utf-8")
+    pdf = name[:-4] + ".pdf"
+    if write_pdf(folder / pdf, person, d, n, cfg["days"], head, notes["draft"], trend_of(person, day)):
+        name = pdf
     ctx.out.run_dir = run["run_dir"]
     _set_day(person["name"], day, True, "staged", bid, notes["graded"])
     ledger.event(ctx.run_id, ctx.stage.id, "", "newhire_notes", {"person": person["name"], "day": day, "batch": bid,

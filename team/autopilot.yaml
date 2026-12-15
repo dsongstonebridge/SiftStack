@@ -1930,10 +1930,14 @@ stages:
     #   - {name: "Rae Example", role: lead manager, start: "2026-11-23"}   # no Slack id: the team channel
     #   name: exactly as the call log names the caller (a DataSift user's first name); uuid: optional user id
     #   role: caller, lead manager or closer (picks the rubric); start: the first day, YYYY-MM-DD
-    first_week_days: 5             # business days graded every day, counted from the start
+    # Stonebridge (Jeff 2026-12-15): the first TWO weeks, calls of 90 seconds or more only, graded on the
+    # Stonebridge rubric (team/rubrics), smrtPhone's own transcript (free; never OpenRouter), voicemails cut
+    # by a free check before any grading, one PDF for Jeff each evening.
+    first_week_days: 10            # business days graded every day, counted from the start
     max_calls_per_day: 25          # calls sent to be graded, per new hire per day
-    daily_usd: 10                  # this stage's dollars a day, before the autopilot's and the brain's caps
-    min_seconds: 15                # a shorter answered call is a greeting or a hang-up and is never sent
+    daily_usd: 2                   # this stage's dollars a day (Claude grading only, about a penny a call)
+    min_seconds: 90                # Jeff: under 90 seconds is never graded
+    smrtphone_transcripts: true
     catch_up_days: 1               # an evening the box missed is written up the next evening
     include_inbound: false         # true grades the new hire's answered inbound calls too
     points: 3                      # things to keep and to change per call, 1 to 3

@@ -285,6 +285,25 @@ def run(check, tmp: Path) -> None:
     from . import slack_app, store
     from .autopilot import newhire
     from .workflows import call_coaching as cc
+
+    # Stonebridge (Jeff 2026-12-15): voicemails are never graded; smrtPhone labels a greeting "Customer".
+    vm = newhire.looks_like_voicemail
+    check(vm("AGENT: Hi, this is Sam\nSELLER: You've reached Bob, please leave a message after the tone.\nAGENT: Hi Bob, call me back")
+          and vm("SELLER: The person you are trying to reach is not available.")
+          and vm("AGENT: hello? anyone there?") and not vm(
+              "AGENT: Hi, is this Bob?\nSELLER: Yeah, who's this?\nAGENT: Sam, about the house on Elm\n"
+              "SELLER: I might sell, I can't take your call at work though, call me tonight\nAGENT: Sure\n"
+              "SELLER: Thanks\nAGENT: Talk soon"),
+          "a voicemail greeting or a call with no seller is a voicemail; a real conversation is not, even with voicemail words")
+    calls_seen = []
+    saved_lookup = newhire.smrtcalls.LOOKUP
+    newhire.smrtcalls.LOOKUP = lambda num, url: calls_seen.append((num, url)) or {"status": "ok", "text": "SELLER: hi\nAGENT: hey"}
+    try:
+        text, why = newhire.free_transcript({"number": "9185550100", "recording": "https://rec.smrtphone.io/RE" + "a" * 32 + ".mp3"})
+    finally:
+        newhire.smrtcalls.LOOKUP = saved_lookup
+    check(text == "SELLER: hi\nAGENT: hey" and why == "" and calls_seen and calls_seen[0][0] == "9185550100",
+          "the new hire's transcript is smrtPhone's own (free), matched on the call's number and recording")
     cfg_keep = (config.DATA_DIR, config.DB_PATH, config.MODE, config.SLACK_BOT_TOKEN, config.SLACK_CHANNEL,
                 config.RELEASERS, config.PUBLIC_URL, config.ANTHROPIC_API_KEY, config.SLACK_VOICE)
     hooks = (cc.FETCH, cc.TRANSCRIBE, cc.CLASSIFY, cc.CLAUDE, newhire.POLICY, slack_app._http)
@@ -462,7 +481,7 @@ def _first_day(check, store, newhire, cc, claude, fake) -> None:
     draft = note["draft"]
     # Stonebridge (Quinn 2026-12-15): graded on Jeff's re-weighted cold-call rubric (team/rubrics, 12-04), so the
     # scores and the 5.4 criterion name are the Stonebridge rubric's, not Ty's (63 -> 63.5, 66.5 -> 66.8).
-    check(draft.startswith("Dana, here are the notes on your calls of Tue Nov 17, day 2 of your first week.")
+    check(draft.startswith("Dana, here are the notes on your calls of Tue Nov 17, day 2 of 5.")
           and "Call 1, 9:12am, 4 min: 63.5 (Developing)" in draft and "Call 2, 3:15pm, 3 min: 70 (Developing)" in draft,
           "each graded call carries its time, length and score")
     first_call = draft.split("Call 2,")[0]

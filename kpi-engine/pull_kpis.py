@@ -498,6 +498,31 @@ def pull(token: str, day_from: str, day_to: str, tz, bench: dict) -> dict:
         if i % 50 == 0:
             log(f"  {i}/{len(cand)} scanned...")
     log(f"{len(rec_events)} records had activity in window")
+    # Owners worked in the window whose calls/texts appear on no house the search read: a deleted
+    # house leaves its owner and phones behind (Quinn, 2026-12-15: Diego dialed one such owner 6
+    # times and the post counted 5 of 11 dials). Their events come from the account log, as one
+    # record each. Only owners with NONE of their calls/texts on a house log, so nothing counts twice.
+    def _ev_key(e):
+        o = (e.get("payload") or {}).get("call") or (e.get("payload") or {}).get("sms") or {}
+        return (e.get("event_type"), o.get("uuid") or o.get("external_id") or e.get("id"))
+    covered = {_ev_key(e) for evs in rec_events.values() for _, e in evs}
+    by_owner = defaultdict(list)
+    for e in (ACCOUNT_LOG["events"] if ACCOUNT_LOG["window"] else []):
+        dt = local_dt(e.get("timestamp", ""), tz)
+        if e.get("resource_type") == "owner" and e.get("resource") and dt and day_from <= dt.date().isoformat() <= day_to:
+            by_owner[str(e["resource"])].append((dt, e))
+    orphans = 0
+    for owner, keep in by_owner.items():
+        talk = [k for k in (_ev_key(e) for _, e in keep) if k[0] in CALL_EVENTS or str(k[0]).startswith("owner.sms")]
+        if not talk or any(k in covered for k in talk):
+            continue
+        key = "owner:" + owner
+        rec_events[key] = keep
+        rec_all[key] = [e for _, e in keep]
+        rec_meta[key] = {"address": f"(owner {owner[:8]}, no house in DataSift)", "status": ""}
+        orphans += 1
+    if orphans:
+        log(f"{orphans} owner(s) worked with no house in DataSift; their calls/texts counted from the account log")
     if PROBE["on"]:
         PROBE["window_types"] = Counter(e.get("event_type") for evs in rec_events.values() for _, e in evs)
         PROBE["window_call_events"] = [

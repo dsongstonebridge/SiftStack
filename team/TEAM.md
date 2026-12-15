@@ -134,13 +134,13 @@ The whole team also listens in #ai-team.
 | sequence_watchdog | Yesterday's sequence triggers checked against what each sequence should have produced; only failures are posted. | schedule (07:20 daily), ask in Slack | free | live |
 | touch_audit | Every dial and mail piece from yesterday checked against the gate; anything that should not have gone out is named. | schedule (07:30 daily), ask in Slack | free | live |
 | daily_capture | Each caller's day written down from the call log, dials, answers, conversations and talk time, whichever dialer was used. | schedule (19:15 Mon-Fri), ask in Slack | free | live |
-| lead_check | Every lead checked for an open task, an assignee and a confirmed number; what is missing goes to the lead manager. | schedule (08:10 Mon-Fri), ask in Slack | free | live |
+| lead_check | Every lead checked for an open task, an assignee and a confirmed number; what is missing goes to the lead manager. | schedule (07:50 Mon-Fri), ask in Slack | free | live |
 | ftm_mail | Foreclosures past their weekly auction run, mailed a month apart through DataSift's own mail, staged for a person to release. | schedule (10:00 Mon-Fri), ask in Slack | staged, a human releases | live |
 | top1000_mail | The Top 1,000 mail lane, six pieces a month apart through DataSift's own mail, staged for a person to release. | schedule (10:30 Mon-Fri), ask in Slack | staged, a human releases | live |
 | autopilot_digest | The morning readout of the three pipelines, what the autopilot did, what it cost, what waits on a person. | schedule (08:00 Mon-Fri), ask in Slack | free | live |
 | lead_clock | Lead cards moved between phases on time, measured from the last real conversation, never from time in a column. | schedule (07:40 Mon-Fri), ask in Slack | free | live |
 | lead_drips | Ghosting, cold and said-no leads kept on a slow drip of staged texts, emails and review tasks; a reply or a status change ends it. | schedule (every 60 min 09:00-18:00 Mon-Fri), ask in Slack | staged, a human releases | live |
-| lead_tasks | A lead with no open task gets the task its column's own sequence would have created. | schedule (08:05 Mon-Fri), ask in Slack | free | live |
+| lead_tasks | A lead with no open task gets the task its column's own sequence would have created. | schedule (07:45 Mon-Fri), ask in Slack | free | live |
 | lead_weekly | The weekly deeper pass on every lead, card against status, notes after conversations, overdue and undated tasks, and the check presets themselves. | schedule (Wed 08:20), ask in Slack | free | live |
 | lead_exits | Dead and Not Interested cards leave the board after 30 days with the status kept; a dead lead returns to marketing after 180 days if the house has not sold. | schedule (1st 07:10), ask in Slack | free | live |
 | ftm_registry_scrub | The do-not-call registry flags on the first-to-market call lane remembered and counted, so no flagged number is texted or put on a call list. | schedule (08:20 Mon-Fri), ask in Slack | free | live |

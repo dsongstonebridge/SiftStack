@@ -112,6 +112,7 @@ DEFAULTS = {
     "lead_statuses": list(lanes.LEAD_STATUS_VALUES),
     "follow_up_task": True,         # live: one task for the assignee on a soft yes nothing followed
     "task_due_days": 1,             # business days until that task is due
+    "task_to": "",                  # Stonebridge: a user uuid (the lead manager) gets every follow-up task; "" = the record's assignee
     "max_flag_lines": 10,
     "sync": True,
     "sync_calls": 60,
@@ -201,6 +202,8 @@ def block_problems(st) -> list[str]:
             out.append("stage %s: %s lists statuses, as the account stores them" % (st.id, key))
     if st.get("model") is not None and not str(st.get("model") or "").strip():
         out.append("stage %s: model may not be empty" % st.id)
+    if st.get("task_to") is not None and not isinstance(st.get("task_to"), str):
+        out.append("stage %s: task_to is a user uuid in quotes, or empty" % st.id)
     for key in ("transcribe", "follow_up_task", "sync"):
         if st.get(key) is not None and not isinstance(st.get(key), bool):
             out.append("stage %s: %s is true or false" % (st.id, key))
@@ -955,7 +958,7 @@ class _Run:
             return ""
         if not ctx.passes(rec, "task"):
             return ""
-        who = assignee_of(rec)
+        who = str(st.get("task_to") or "").strip() or assignee_of(rec)
         if not who:
             ctx.out.problem("A soft yes on %s has no one assigned to the record, so no follow-up task was set" % addr(rec))
             return ""

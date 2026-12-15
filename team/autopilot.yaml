@@ -2415,8 +2415,10 @@ stages:
     closed_statuses: [closed, close_out, sold]
     quiet_calls: 2
     quiet_days: 45
-    # Stonebridge (Jeff 2026-12-15): no task until Jeff says yes (a soft yes nothing followed would get one).
-    follow_up_task: false
+    # Stonebridge (Jeff 2026-12-15): a soft yes nothing followed gets one call-back task for the LEAD MANAGER
+    # (Diego today), not the record's assignee. A new lead manager = change task_to.
+    follow_up_task: true
+    task_to: "49dc300f-a1e1-422d-a7f6-c78991a40905"   # Diego
     task_due_days: 1
     sync: true
     sync_calls: 60

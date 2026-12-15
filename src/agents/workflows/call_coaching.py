@@ -98,7 +98,10 @@ def settings() -> dict:
             "grade_usd": _f("AGENTS_COACH_GRADE_EST_USD", 0.30),
             "max_minutes": _f("AGENTS_COACH_MAX_MINUTES", 30),
             "max_bytes": int(_f("AGENTS_COACH_MAX_MB", 40) * 1_000_000),
-            "roles": _roles(os.environ.get("AGENTS_COACH_ROLES") or "")}
+            "roles": _roles(os.environ.get("AGENTS_COACH_ROLES") or ""),
+            # Stonebridge: smrtPhone's own transcripts (free) instead of paid audio transcription.
+            # Off unless the box sets AGENTS_COACH_SMRTPHONE=1 (Stonebridge's box does).
+            "smrtphone": (os.environ.get("AGENTS_COACH_SMRTPHONE") or "").strip().lower() in ("1", "on", "true", "yes")}
 
 
 def _now() -> datetime:
@@ -300,6 +303,32 @@ def _row(pick: dict) -> dict:
             "problems": [], "usd": 0.0}
 
 
+def smrtphone_transcript(pick: dict) -> tuple[str, str]:
+    """(text, "") from smrtPhone for one picked call, or ("", why). The pick carries no phone number, so
+    it is read off the stored call log by the call's id (smrtPhone lists calls by number). Free, read only."""
+    from ..autopilot import activity, smrtcalls
+    number = str(pick.get("number") or "")
+    if not number:
+        try:
+            at = datetime.fromisoformat(str(pick.get("at") or ""))
+        except ValueError:
+            at = None
+        if at is not None:
+            from datetime import timedelta
+            for e in activity.events(("owner.call.answered", "owner.call.received"),
+                                     since=at - timedelta(hours=2), until=at + timedelta(hours=2)):
+                d = e.get("data") or {}
+                if str(d.get("call") or e.get("id")) == str(pick.get("call") or ""):
+                    number = str(d.get("number") or "")
+                    break
+    if not number:
+        return "", "the call's number is not in the call log copy"
+    got = smrtcalls.transcript(number, pick.get("recording") or "") or {}
+    if str(got.get("status")) == "ok" and str(got.get("text") or "").strip():
+        return str(got["text"]).strip(), ""
+    return "", "%s: %s" % (got.get("status") or "error", str(got.get("why") or "no transcript")[:80])
+
+
 def grade_one(pick: dict, row: dict, budget: Budget, st: dict, tz: str, prior: dict | None = None) -> dict:
     """Transcribe, triage and grade one call on a live box, inside the caps. The row says what
     happened; nothing is raised for an ordinary miss."""
@@ -307,6 +336,16 @@ def grade_one(pick: dict, row: dict, budget: Budget, st: dict, tz: str, prior: d
     est = estimate(pick, st)
     text = (prior or {}).get("transcript") or ""
     cls: dict = {}
+    if not text and st.get("smrtphone"):
+        # Stonebridge (Jeff 2026-12-15): smrtPhone's own transcript, free; never pay OpenRouter for one.
+        text, why = smrtphone_transcript(pick)
+        if not text:
+            return dict(row, status="left", why="no smrtPhone transcript yet (%s)" % why)
+        from ..autopilot import newhire
+        if newhire.looks_like_voicemail(text):
+            return dict(row, status="not_gradeable", call_type="voicemail", transcript=text,
+                        why="a voicemail (smrtPhone's transcript), never graded")
+        row["transcript"] = text
     if not text:
         why = budget.allows(est["transcribe"] + est["classify"])
         if why:

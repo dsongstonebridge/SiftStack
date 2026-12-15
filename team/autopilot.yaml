@@ -1588,7 +1588,7 @@ stages:
     schedule: "1st 03:50"          # monthly, on the night list
     summary: Each researched record read 30 days on, was a decision maker reached, by which number, did it become a lead, against the teaching's 50 to 70 percent.
     # Plan 3.11.
-    researched_tags: [Deep Prospected]
+    researched_tags: [SmartSkip Skipped]   # Stonebridge: the tag our deep prospect runs leave (Ty: Deep Prospected)
     closed_statuses: [closed]
     max_records: 60                # researched records opened a run; each is read once
 

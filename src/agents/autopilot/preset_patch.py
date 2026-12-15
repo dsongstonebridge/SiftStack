@@ -80,7 +80,7 @@ ROUND_ENDS_AT = 5
 # only the statuses of the lead pipeline (8 of this account's 30 on 2026-11-13), so that listing is
 # read as a live check of spellings and this table is the rest. A status that is in neither is
 # reported as unknown wherever a preset names it. Add a new custom status to the list it belongs in.
-LEAD_STATUSES = ["new_lead", "No Contact New Lead", "Cold Lead", "Warm Lead", "Hot Lead", "Ghosting Lead",
+LEAD_STATUSES = ["new_lead", "No Contact New Lead", "Nurture New Lead", "Cold Lead", "Warm Lead", "Hot Lead", "Ghosting Lead",
                  "follow_up", "lead", "underwrite", "under_contract", "push_deal", "transactions", "refer_lead"]
 FINISHED_STATUSES = ["Dead Lead", "not_interested", "closed", "close_out", "lost_deal", "dnc", "opt_out",
                      "listed", "sold", "buyer", "buyer_found", "buyer_lost", "Auction Date Passed"]

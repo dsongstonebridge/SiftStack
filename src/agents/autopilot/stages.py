@@ -2232,7 +2232,9 @@ def run_digest(ctx: Ctx) -> None:
             b["id"], b["count"], release_mod.label(b["kind"]), b["usd"]) for b in staged[:4]))
     try:
         from . import budget, capture
-        for ln in capture.recent_lines(1)[:4]:
+        # Stonebridge (Quinn step 5e): capture_lines false = no daily-capture call line (the KPI post and
+        # Quinn's check-ins carry the calls, counted the KPI way). Ty's default shows it.
+        for ln in (capture.recent_lines(1)[:4] if ctx.stage.get("capture_lines", True) else []):
             ctx.out.line(ln)
         use = budget.usage()
         if use["minute_waits_today"] or use["hour_refusals_today"]:

@@ -838,6 +838,7 @@ stages:
     collapse_zero: true
     max_lines: 40             # Ty's cap is 12; the call rungs, tasks, speed to lead and plan jobs need more
     pacing: false             # Ty's rule about which lists go live first; not how Stonebridge rolls out
+    capture_lines: false      # Stonebridge (Quinn step 5e): calls come from the KPI post + check-ins, not Ty's daily capture
     task_lines:
       - {label: "Overdue tasks"}
       - {label: "Call New Lead overdue", title: "Call New Lead"}
@@ -866,7 +867,8 @@ stages:
       - "01 Bad Phones"
       - "01.5 No Numbers"
       - "03 Exhausted Call"
-      - "07 Prep for DP"
+      - "07A Prep for DP (early)"
+      - "07B Prep for DP"
       - "08 Send to DP"
       - "09 DP R2C"
       - "10 DP Call Attempt 1"

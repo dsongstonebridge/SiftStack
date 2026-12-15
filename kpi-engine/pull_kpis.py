@@ -498,6 +498,31 @@ def pull(token: str, day_from: str, day_to: str, tz, bench: dict) -> dict:
         if i % 50 == 0:
             log(f"  {i}/{len(cand)} scanned...")
     log(f"{len(rec_events)} records had activity in window")
+    # Owners worked in the window whose calls/texts appear on no house the search read: a deleted
+    # house leaves its owner and phones behind (Quinn, 2026-12-15: Diego dialed one such owner 6
+    # times and the post counted 5 of 11 dials). Their events come from the account log, as one
+    # record each. Only owners with NONE of their calls/texts on a house log, so nothing counts twice.
+    def _ev_key(e):
+        o = (e.get("payload") or {}).get("call") or (e.get("payload") or {}).get("sms") or {}
+        return (e.get("event_type"), o.get("uuid") or o.get("external_id") or e.get("id"))
+    covered = {_ev_key(e) for evs in rec_events.values() for _, e in evs}
+    by_owner = defaultdict(list)
+    for e in (ACCOUNT_LOG["events"] if ACCOUNT_LOG["window"] else []):
+        dt = local_dt(e.get("timestamp", ""), tz)
+        if e.get("resource_type") == "owner" and e.get("resource") and dt and day_from <= dt.date().isoformat() <= day_to:
+            by_owner[str(e["resource"])].append((dt, e))
+    orphans = 0
+    for owner, keep in by_owner.items():
+        talk = [k for k in (_ev_key(e) for _, e in keep) if k[0] in CALL_EVENTS or str(k[0]).startswith("owner.sms")]
+        if not talk or any(k in covered for k in talk):
+            continue
+        key = "owner:" + owner
+        rec_events[key] = keep
+        rec_all[key] = [e for _, e in keep]
+        rec_meta[key] = {"address": f"(owner {owner[:8]}, no house in DataSift)", "status": ""}
+        orphans += 1
+    if orphans:
+        log(f"{orphans} owner(s) worked with no house in DataSift; their calls/texts counted from the account log")
     if PROBE["on"]:
         PROBE["window_types"] = Counter(e.get("event_type") for evs in rec_events.values() for _, e in evs)
         PROBE["window_call_events"] = [
@@ -1408,17 +1433,50 @@ def save_snapshot(res: dict, texts: dict | None, folder: Path | None = None, not
     return path
 
 
+def post_as_quinn(payload: dict) -> bool:
+    """Quinn (2026-12-15, Jeff): on the Stonebridge box the post goes out under Quinn's name and picture
+    through the team's Slack app (a webhook always shows its own name). Only when the box sets
+    KPI_POST_BOT_TOKEN and KPI_POST_CHANNEL; anything else, or any failure, returns False and the
+    caller sends it through the webhook as before, so a post is never lost."""
+    import json as _json, os as _os, urllib.request as _rq
+    tok = _os.environ.get("KPI_POST_BOT_TOKEN", "").strip()
+    ch = _os.environ.get("KPI_POST_CHANNEL", "").strip()
+    if not (tok and ch):
+        return False
+    body = dict(payload, channel=ch)
+    body.setdefault("text", "KPI update")
+    for k in ("username", "icon_url"):
+        v = _os.environ.get("KPI_POST_" + k.upper(), "").strip()
+        if v:
+            body[k] = v
+    try:
+        req = _rq.Request("https://slack.com/api/chat.postMessage", data=_json.dumps(body).encode(),
+                          headers={"Content-Type": "application/json; charset=utf-8",
+                                   "Authorization": "Bearer " + tok}, method="POST")
+        with _rq.urlopen(req, timeout=30) as r:
+            ans = _json.loads(r.read().decode("utf-8"))
+        if ans.get("ok"):
+            return True
+        print("post as Quinn refused (%s); sending through the webhook" % ans.get("error"))
+    except Exception as e:  # noqa: BLE001
+        print("post as Quinn failed (%s); sending through the webhook" % e)
+    return False
+
+
 def post_slack(res: dict, webhook: str, bench: dict, note: str = "", texts: tuple = (None, ""),
                ledger: dict | None = None, header: list[str] | None = None) -> None:
     lines = (header or []) + slack_lines(res, bench, texts, note, ledger)
     if webhook == "print":           # --slack print: show the post, send nothing
         print("\n".join(lines))
         return
-    r = urllib.request.Request(webhook, data=json.dumps({"text": "\n".join(lines)}).encode(),
-                               headers={"content-type": "application/json"}, method="POST")
-    with urllib.request.urlopen(r, timeout=15):
-        pass
-    log("Slack digest posted")
+    if post_as_quinn({"text": "\n".join(lines)}):
+        log("Slack digest posted as Quinn")
+    else:
+        r = urllib.request.Request(webhook, data=json.dumps({"text": "\n".join(lines)}).encode(),
+                                   headers={"content-type": "application/json"}, method="POST")
+        with urllib.request.urlopen(r, timeout=15):
+            pass
+        log("Slack digest posted")
     archive_post("\n".join(lines), f"kpi_{res['from']}_{res['to']}")
 
 

@@ -186,11 +186,10 @@ def _http_fail(e, path):
     raise e
 
 
-def search_updated(token: str, day_from: str, day_to_excl: str) -> list[dict]:
+def _search_props(token: str, must: dict) -> list[dict]:
     out, offset, limit = [], 0, 200
     while True:
-        body = {"limit": limit, "offset": offset, "ordering": "-list_count",
-                "query": {"must": {"property_type": "clean", "updated": [day_from, day_to_excl]}}}
+        body = {"limit": limit, "offset": offset, "ordering": "-list_count", "query": {"must": must}}
         r = req(token, "/api/internal/property/", method="POST", body=body, method_override="GET")
         rows = r.get("results") or r.get("data") or []
         out.extend(rows)
@@ -198,6 +197,66 @@ def search_updated(token: str, day_from: str, day_to_excl: str) -> list[dict]:
         offset += limit
         if offset >= total or not rows or offset > 20000:
             break
+    return out
+
+
+# A call, a text or a phone mark is an OWNER event: it does NOT change the property's "updated"
+# date. On 2026-12-14 two of five dials sat on houses with no other update, so the "updated"
+# search never read them and the post said 3 dials. The account log lists every such event, so
+# the houses of every owner worked in the window are added to the search (Jeff, 2026-12-15).
+WORKED_TYPES = ("owner.call.made", "owner.call.answered", "owner.call.received", "owner.call.missed",
+                "owner.call.noanswer", "owner.sms.sent", "owner.sms.received", "owner.phone.status.updated")
+BUSINESS_TZ = ZoneInfo("America/Chicago")
+ACCOUNT_LOG = {"window": None, "events": []}    # last read, for the dial cross-check in the post
+
+
+def _utc_edge(day: str) -> str:
+    d = datetime.datetime.combine(datetime.date.fromisoformat(day), datetime.time(), BUSINESS_TZ)
+    return d.astimezone(ZoneInfo("UTC")).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def account_log(token: str, day_from: str, day_to_excl: str) -> list[dict]:
+    """Every call, text and phone-mark event in the account for the window (newest first, cursor paged).
+    Raises if a page cannot be read: a silent gap here is exactly the bug this fixes."""
+    must = {"timestamp": [_utc_edge(day_from), _utc_edge(day_to_excl)], "any_event_type": list(WORKED_TYPES)}
+    out, cursor, pages, seen = [], "", 0, set()
+    while True:
+        params = {"query": json.dumps({"must": must}), "limit": 100}
+        if cursor:
+            params["cursor"] = cursor
+        r = req(token, "/api/internal/property/logs/", params=params)
+        if not isinstance(r, dict) or ("results" not in r and "data" not in r):
+            raise RuntimeError(f"account log page {pages + 1} could not be read: {str(r)[:200]}")
+        rows = r.get("results") or r.get("data") or []
+        for e in rows:
+            k = e.get("id") or (e.get("timestamp"), e.get("event_type"), e.get("resource"))
+            if k not in seen:
+                seen.add(k)
+                out.append(e)
+        cursor = r.get("next_cursor") or ""
+        pages += 1
+        if not cursor or not rows or pages >= 1000:
+            break
+    ACCOUNT_LOG.update(window=(day_from, day_to_excl), events=out)
+    return out
+
+
+def search_updated(token: str, day_from: str, day_to_excl: str) -> list[dict]:
+    """Houses updated in the window, PLUS the houses of every owner called, texted or phone-marked in
+    it (those events never change a house's "updated" date)."""
+    out = _search_props(token, {"property_type": "clean", "updated": [day_from, day_to_excl]})
+    have = {r.get("uuid") for r in out}
+    owners = sorted({str(e.get("resource")) for e in account_log(token, day_from, day_to_excl)
+                     if e.get("resource_type") == "owner" and e.get("resource")})
+    added = 0
+    for i in range(0, len(owners), 50):
+        for r in _search_props(token, {"property_type": "clean", "owners": owners[i:i + 50]}):
+            if r.get("uuid") and r.get("uuid") not in have:
+                have.add(r.get("uuid"))
+                out.append(r)
+                added += 1
+    log(f"search: {len(out) - added} updated + {added} worked-but-not-updated houses "
+        f"({len(owners)} owners called/texted/marked)")
     return out
 
 
@@ -719,7 +778,26 @@ def pull(token: str, day_from: str, day_to: str, tz, bench: dict) -> dict:
             d["is_lead"] = (ns or "").lower() in lead_set
         details.append(d)
     details.sort(key=lambda d: (-d["is_lead"], -d["dials"]))
-    return {"from": day_from, "to": day_to, "account_totals": acct,
+    # Cross-check: the account log's own dial count for the window, the same callers left out.
+    log_dials, log_seen = None, set()
+    if ACCOUNT_LOG["window"] and ACCOUNT_LOG["window"][0] <= day_from:
+        log_dials = 0
+        for e in ACCOUNT_LOG["events"]:
+            dt = local_dt(e.get("timestamp", ""), tz)
+            if e.get("event_type") != "owner.call.made" or not dt or not (day_from <= dt.date().isoformat() <= day_to):
+                continue
+            c = (e.get("payload") or {}).get("call") or {}
+            k = c.get("uuid") or c.get("external_id") or e.get("id")
+            if k in log_seen:
+                continue
+            log_seen.add(k)
+            email = caller_of(e)[0]
+            if email.lower() in excluded or email in ("system", "unknown"):
+                continue
+            log_dials += 1
+        if log_dials != acct["dials"]:
+            log(f"WARNING: account log shows {log_dials} dials, engine counted {acct['dials']}")
+    return {"from": day_from, "to": day_to, "account_totals": acct, "log_dials": log_dials,
             "callers": dict(per), "daily": dict(daily), "names": names,
             "vm_note_days": vm_note_days, "num_recs": dict(num_recs), "outcome_days": outcome_days,
             "marked_correct": set().union(*correct_by_rec.values()) if correct_by_rec else set(),
@@ -1227,6 +1305,9 @@ def slack_lines(res: dict, bench: dict, texts: tuple, note: str = "", ledger: di
     sp_out = res.get("sp_outbound")
     if sp_out is not None and dials and abs(sp_out - dials) > max(5, 0.05 * dials):
         lines.append(f"• ⚠️ Check: smrtPhone shows {sp_out} outbound calls vs {dials} dials logged in DataSift")
+    log_dials = res.get("log_dials")
+    if log_dials is not None and log_dials != dials:
+        lines.append(f"• ⚠️ Check: DataSift's call log shows {log_dials} dials but this post counted {dials}")
     if missed_line(res):
         lines.append(f"• {'⚠️ ' if res['sp_missed'] else ''}{missed_line(res)}")
     lines.append(f"_Calls & talk time: {res.get('call_source', 'DataSift only')}. Correct numbers: as marked in DataSift._")
@@ -1283,6 +1364,33 @@ def post_numbers(res: dict, texts: dict | None) -> dict:
                     "Replies wrong #": o.get("wrong_number"), "Replies unclear": o.get("unclear"),
                     "Opt-outs": o.get("opt_out")})
     return out
+
+
+def write_json(res: dict, bench: dict, texts: tuple, path: Path) -> None:
+    """The same numbers the post shows, as JSON, for Quinn's daytime check-ins (2026-12-15).
+    Counting is untouched: this only writes out what pull/add_smrtphone/finalize produced."""
+    a = res["account_totals"]
+    callers = []
+    for email, c in sorted(res["callers"].items(), key=lambda kv: -kv[1]["dials"]):
+        callers.append({"name": res["names"].get(email, email), "days": len(c["days"]),
+                        "dials": c["dials"], "reached": c["reached"], "voicemails": c["voicemails"],
+                        "conversations": c["conversations"], "correct": c["correct_numbers"],
+                        "leads": c["leads"], "not_interested": c["not_interested"],
+                        "dial_seconds": c["dial_seconds"], "talk_seconds": c["talk_seconds"],
+                        "missed_callbacks": c.get("missed_callbacks", 0),
+                        "missed_not_returned": c.get("missed_not_returned", 0)})
+    out = {"from": res["from"], "to": res["to"],
+           "taken_at": datetime.datetime.now(ZoneInfo("America/Chicago")).isoformat(timespec="seconds"),
+           "numbers": post_numbers(res, texts[0]), "callers": callers,
+           "dials": a["dials"], "log_dials": res.get("log_dials"), "sp_outbound": res.get("sp_outbound"),
+           "missed_not_returned": a.get("missed_not_returned", 0),
+           "contact": {k: v for k, v in (res.get("contact") or {}).items() if isinstance(v, (int, float, bool))},
+           "texts_note": texts[1] or "",
+           "bench": {"dials_floor_per_caller": bench["dials_floor_per_caller"],
+                     "conversations_floor_per_caller": bench.get("conversations_floor_per_caller", 5),
+                     "leads_per_caller_day": bench["leads_per_caller_day"]}}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(out, indent=1, default=str), encoding="utf-8")
 
 
 SNAPSHOT_GLOB = "kpi_snapshot_*.json"
@@ -1357,6 +1465,9 @@ def main() -> int:
                     help="the Monday-to-DATE week (the Friday weekly summary)")
     ap.add_argument("--snapshot-only", action="store_true",
                     help="only remember today's numbers for kpi_recheck.py (when GitHub made the post)")
+    ap.add_argument("--json-out", metavar="PATH",
+                    help="write the day's numbers as JSON to PATH and stop: no post, no snapshot, no reports "
+                         "(Quinn's daytime check-ins use this so they count exactly like the 7 AM post)")
     args = ap.parse_args()
 
     bench = load_benchmarks()
@@ -1383,6 +1494,10 @@ def main() -> int:
     add_smrtphone(res, day_from, day_to, bench)
     texts = text_stats(day_from, day_to)
     finalize(res, token, texts[0])
+    if args.json_out:
+        write_json(res, bench, texts, Path(args.json_out))
+        log(f"wrote {args.json_out}")
+        return 0
     if args.snapshot_only:
         log(f"remembered the numbers in {save_snapshot(res, texts[0], note=args.note).name}")
         return 0

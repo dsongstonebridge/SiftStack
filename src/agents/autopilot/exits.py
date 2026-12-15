@@ -48,13 +48,15 @@ def dead_since(ctx: Ctx, u: str, status: str):
     return ledger.first_seen(u, "exits:%s" % status, ctx.now), False
 
 
-def remove_cards(ctx: Ctx, ph: dict, board: routes.Board, reads: dict) -> tuple[int, dict]:
+def remove_cards(ctx: Ctx, ph: dict, board: routes.Board, reads: dict, role: str = "lead") -> tuple[int, dict]:
     """Take finished cards off the board. Returns how many, and where every card in those columns is."""
     st = ctx.stage
     days = float(st.get("card_days", 30))
     max_remove = int(st.get("max_remove", 40))
     cols = {}
     for p in [str(x) for x in (st.get("exit_phases") or EXIT_PHASES)]:
+        if p in ph and ph[p].get("board", "lead") != role:
+            continue            # Stonebridge: that phase's card sits on the other board, handled in its own pass
         if p not in ph:
             ctx.out.problem("exit_phases names %r, which is not a phase (phases: %s)" % (p, ", ".join(sorted(ph))))
             continue
@@ -183,6 +185,10 @@ def _plain(reason: tuple) -> str:
 def run_exits(ctx: Ctx) -> None:
     st = ctx.stage
     ph = routes.phases(st)
+    # Stonebridge (Jeff 2026-12-15): Lost Deal cards leave too. Lost Deal is a column on the Acquisitions
+    # (offers) board, which Ty's phase table does not list, so it is added here for this stage only.
+    ph.setdefault("lost_deal", {"board": "offers", "column": str((st.get("columns") or {}).get("lost_deal") or "Lost Deal"),
+                                "status": str(st.get("lost_status") or "lost_deal"), "preset": ""})
     if not leadclock.sync_logs(ctx, ("board", "state")):
         ctx.out.head = "The log is behind, so no exit was judged this run."
         return
@@ -191,6 +197,14 @@ def run_exits(ctx: Ctx) -> None:
     board = routes.stage_board(ctx, "lead", ph)
     if board.columns:
         removed, _where = remove_cards(ctx, ph, board, reads)
+    wanted = [str(x) for x in (st.get("exit_phases") or EXIT_PHASES)]
+    if any(ph.get(p, {}).get("board") == "offers" for p in wanted):
+        offers = routes.stage_board(ctx, "offers", ph)
+        if offers.columns:
+            n, _w = remove_cards(ctx, ph, offers, reads, role="offers")
+            removed += n
+        else:
+            ctx.out.problem("the %s board's columns are not known, so no Lost Deal card was removed" % offers.title)
     back = remarket(ctx, ph, reads) if st.get("remarket_dead", True) else 0
     ctx.out.acted = removed + back
     verb = ("Removed", "sent") if ctx.live else ("Would remove", "send")

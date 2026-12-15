@@ -1127,9 +1127,22 @@ stages:
     # Plan 2.14, decision D27 (yours). remarket_dead false keeps dead leads dead.
     board: Lead Management
     card_days: 30
-    remarket_dead: true
+    # Stonebridge (Jeff 2026-12-15): Dead Lead and Lost Deal cards leave the boards; Not Interested cards STAY.
+    exit_phases: [dead, lost_deal]
+    offers_board: Acquisitions
+    # Stonebridge: off until Jeff says yes (clears a dead lead's status after 180 days so it is marketed again).
+    remarket_dead: false
     remarket_days: 180
-    column_ids: {}
+    column_ids:                 # Acquisitions read live 2026-12-04 (same as lead_appointments)
+      Acquisitions:
+        "Appointment / Make Offer": d0f672ae-4ee8-43c0-a9fa-229931ac3b38
+        "Offer Follow-Up": f7f78215-9b56-4e12-b6a9-f166f3375ee7
+        "Offer Rejected": cf808abd-d600-43fa-b274-85b1da60c544
+        "Offer Accepted": a0f088a7-3223-4388-b0a4-df0711995f9a
+        "Under Contract": b65ce089-8331-47af-a30a-88db748403f4
+        "Referred Lead": 8a9f3366-7b9e-4806-b2de-53b396d09cee
+        "Lost Deal": 927e4523-7a29-4788-ae6f-a88e557451dc
+        "Send Back to Lead Management": 1c91553a-6d91-434f-afc7-883e0f254213
     seed_columns: {}
     max_remove: 40
     max_remarket: 25
@@ -2084,6 +2097,7 @@ stages:
     schedule: "07:25 Mon-Fri"
     summary: The account's own automations read for what they get wrong (a sequence text that keeps failing, a sequence that texts records that are not leads, tasks on someone who is not a caller, tasks that do not fit their record).
     window_days: 7              # the sequence text checks read this many days of the log copy
+    callers: [Diego, Jeff]      # Stonebridge (Quinn step 5c): who should hold tasks. Never Eric (fired 12-08)
     match_seconds: 120          # a sequence's text and the card, task or assignment the same run made land this close
     min_failures: 3             # a sequence is named once this many of its texts failed...
     fail_share: 0.5             # ...and at least this share of what it sent

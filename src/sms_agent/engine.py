@@ -179,6 +179,11 @@ def handle_inbound(payload: dict) -> dict:
         context = crm.deal_context(record_uuid)
         if context:
             store.map_phone(phone, record_uuid=record_uuid, context=context)
+    # Moved thread (deleted number, Jeff 2026-12-15): replies are signed by
+    # the override name too, so the story stays the same.
+    override = store.sender_name_override(phone)
+    if override:
+        context = {**context, "assigned_name": override}
 
     if config.STOP_ON_ANY_REPLY:
         outcome["actions"] += _stop_on_reply(phone, record_uuid, body, result, context)

@@ -1101,6 +1101,11 @@ def build(rows: Iterable[dict], touch: int, sender_fallback: str = "",
         if cand.record_uuid and not cand.county:
             cand.county = crm.deal_context(cand.record_uuid).get("county", "")
         cand.sender = _resolve_sender(row, cand.record_uuid, sender_fallback)
+        # Moved threads (deleted numbers, Jeff 2026-12-15) are signed by the
+        # override name for every later touch.
+        override = store.sender_name_override(cand.phone)
+        if override:
+            cand.sender = override
         if not cand.sender:
             out.append(cand.hold("no assigned caller name; a touch is signed or it is not sent"))
             continue
@@ -1124,6 +1129,8 @@ def build(rows: Iterable[dict], touch: int, sender_fallback: str = "",
                 sender=cand.sender,
                 variant=variant,
             )
+        if override:
+            cand.message = first_from_sender(cand.message, cand.sender)
 
         # The record's own street line is exempt from the zip check: Tulsa
         # house numbers run to five digits ("16547 E 2nd Pl"), and without the
@@ -1148,6 +1155,24 @@ def _record_replied(record_uuid: str) -> bool:
     set it: those stop only their own line, which the per-phone checks above
     already hold."""
     return bool(record_uuid and store.get_meta(f"record_replied:{record_uuid}"))
+
+
+def first_from_sender(message: str, sender: str) -> str:
+    """Drop "again" from a touch signed by a name that never texted this person.
+
+    A thread moved off a deleted number (Jeff, 2026-12-15) is signed by the
+    override name, but the earlier touches came from someone else, so
+    "Jeff again" would be false. Only the again-phrases change:
+    "Jeff again" / "Jeff here again" -> "Jeff here", "it's Jeff again" ->
+    "it's Jeff", "me again" -> "it's Jeff".
+    """
+    if not sender:
+        return message
+    s = re.escape(sender)
+    out = re.sub(rf"\b(it's|this is) {s}( here)? again\b", rf"\1 {sender}", message)
+    out = re.sub(rf"\b{s}( here)? again\b", f"{sender} here", out)
+    out = re.sub(r"\bme again\b", f"it's {sender}", out)
+    return out
 
 
 def _resolve_sender(row: dict, record_uuid: str, fallback: str) -> str:
@@ -1241,7 +1266,14 @@ def schedule(candidates: list[Candidate]) -> list[tuple[Candidate, str, str]]:
             rec_number = by_record.get(rec) or store.record_from_number(rec, cand.dp_new)
         else:
             rec_number = (by_record.get(rec) or store.record_from_number(rec)) if rec else ""
-        if existing in numbers:
+        moved_to = ""
+        if store.sender_name_override(cand.phone):
+            # A thread moved off a deleted number (2026-12-15) keeps the live
+            # number it was moved to, which the worker sends from anyway.
+            moved_to = (store.get_conversation(cand.phone) or {}).get("from_number") or ""
+        if moved_to in numbers:
+            from_number = moved_to
+        elif existing in numbers:
             from_number = existing
         elif rec_number in numbers:
             from_number = rec_number

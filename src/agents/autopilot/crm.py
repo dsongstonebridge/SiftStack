@@ -67,6 +67,16 @@ def record_said(crm, uuid: str, rec: dict | None = None) -> str:
     return str((rec or {}).get("notes") or "")
 
 
+def _note_rows(rows) -> None:
+    """Each record read: its street = its uuid, so a Slack post naming it can link to it (reclinks)."""
+    try:
+        from .. import reclinks
+        for x in rows or []:
+            reclinks.note_record(x)
+    except Exception:  # noqa: BLE001  (a link is a nicety; a read must never fail over it)
+        pass
+
+
 def rows_of(r) -> list:
     if isinstance(r, dict):
         return r.get("results") or r.get("data") or []
@@ -191,7 +201,9 @@ class CRM:
     def search(self, must: dict, limit: int = PAGE, offset: int = 0) -> tuple[int, list]:
         r = self.call("/api/internal/property/", "POST", {"limit": limit, "offset": offset, "query": {"must": must}},
                       headers={"x-http-method-override": "GET"})
-        return (r.get("count") if isinstance(r, dict) else None) or 0, rows_of(r)
+        rows = rows_of(r)
+        _note_rows(rows)
+        return (r.get("count") if isinstance(r, dict) else None) or 0, rows
 
     def count(self, must: dict) -> int:
         return self.search(must, limit=1)[0]
@@ -209,7 +221,9 @@ class CRM:
         return out
 
     def record(self, uuid: str) -> dict:
-        return self.call("/api/internal/property/%s/" % uuid) or {}
+        rec = self.call("/api/internal/property/%s/" % uuid) or {}
+        _note_rows([rec])
+        return rec
 
     def owner(self, owner_uuid: str) -> dict:
         return self.call("/api/internal/owner/%s/" % owner_uuid) or {}

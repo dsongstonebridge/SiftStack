@@ -65,6 +65,15 @@ def _post(text: str, blocks: Optional[list] = None,
     return True
 
 
+def _linked(where: str, record_uuid: str) -> str:
+    """The address as a link to the record (Jeff 2026-12-16: "when they mention the address it's in
+    blue and I can just click it"). Slack only; Discord and a missing uuid keep the plain address,
+    and then the bare record link stays on its own line as before."""
+    if not (where and record_uuid) or _is_discord(config.SLACK_WEBHOOK_URL):
+        return where
+    return "<%s|%s>" % (RECORD_URL.format(uuid=record_uuid), where.replace("|", "/").replace("<", "").replace(">", ""))
+
+
 def _fmt_phone(p: str) -> str:
     d = store.clean_phone(p)
     return f"({d[:3]}) {d[3:6]}-{d[6:]}" if len(d) == 10 else p
@@ -89,7 +98,7 @@ def hot_lead(
     lines = [
         f"{mention}*{config.HANDOFF_NAME}: yours. Call within 5 minutes.*",
         f"*Positive SMS reply - {who}*",
-        f"{_fmt_phone(phone)}" + (f"  {where}" if where else ""),
+        f"{_fmt_phone(phone)}" + (f"  {_linked(where, record_uuid)}" if where else ""),
         f"> {inbound.strip()[:400]}",
     ]
     detail = []
@@ -106,7 +115,7 @@ def hot_lead(
     if detail:
         lines.append(", ".join(detail))
     lines.append(f"Read: *{intent}*" + (f" - {note}" if note else ""))
-    if record_uuid:
+    if record_uuid and _linked(where, record_uuid) == where:
         lines.append(RECORD_URL.format(uuid=record_uuid))
 
     text = "\n".join(lines)
@@ -168,11 +177,11 @@ def reply_alert(phone: str, inbound: str, intent: str,
         headline = "Another reply from this number. " + headline
     lines = [
         f"{mention}*{config.HANDOFF_NAME}: SMS reply - {who}*",
-        f"{_fmt_phone(phone)}" + (f"  {where}" if where else ""),
+        f"{_fmt_phone(phone)}" + (f"  {_linked(where, record_uuid)}" if where else ""),
         f"> {inbound.strip()[:400]}",
         headline,
     ]
-    if record_uuid:
+    if record_uuid and _linked(where, record_uuid) == where:
         lines.append(RECORD_URL.format(uuid=record_uuid))
     text = "\n".join(lines)
     return _post(text, [{"type": "section", "text": {"type": "mrkdwn", "text": text}}])

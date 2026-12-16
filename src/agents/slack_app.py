@@ -129,7 +129,8 @@ def post(channel: str, text: str, *, thread_ts: str = "", employee=None) -> str:
         who = "*%s:* " % employee.display_name if employee else ""
         slack.post(who + text)
         return ""
-    body = {"channel": channel, "text": text[:3900], "unfurl_links": False}
+    from . import reclinks
+    body = {"channel": channel, "text": reclinks.link(text[:3900]), "unfurl_links": False}
     if thread_ts:
         body["thread_ts"] = thread_ts
     body.update(identity(employee))
@@ -180,7 +181,8 @@ def update(channel: str, ts: str, text: str) -> tuple[bool, str]:
     notification, which is the point of a message the team keeps current through the day."""
     if not (config.SLACK_BOT_TOKEN and channel and ts):
         return False, "not_set_up"
-    data = _api("chat.update", {"channel": channel, "ts": ts, "text": clean_text(text)[:3900]})
+    from . import reclinks
+    data = _api("chat.update", {"channel": channel, "ts": ts, "text": reclinks.link(clean_text(text)[:3900])})
     return bool(data.get("ok")), str(data.get("error") or "")
 
 

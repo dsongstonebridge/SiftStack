@@ -74,6 +74,9 @@ def _startup() -> None:
     # Stonebridge (Quinn step 5b): daytime KPI check-ins + number rotation reminders, off unless AGENTS_KPI_CHECKINS says so.
     from . import kpi_checkins
     _worker["checkins"], _worker["checkins_stop"] = kpi_checkins.start_thread()
+    # Stonebridge (Quinn #13, Jeff 2026-12-16): "Today so far" in the KPI channel, off unless AGENTS_KPI_SNAPSHOT says so.
+    from . import kpi_snapshot
+    _worker["snapshot"], _worker["snapshot_stop"] = kpi_snapshot.start_thread()
     first_hello()
     if slack_app.mode() == "bot" and not store.kv_get(DEAF_KEY).startswith("heard"):
         # Until the hello has landed AND Slack has been heard from, something is still to check.
@@ -101,6 +104,13 @@ def _checkins_status() -> dict:
     from . import kpi_checkins
     st = kpi_checkins.KEEPER.status()
     st["thread_alive"] = bool(_worker.get("checkins") and _worker["checkins"].is_alive())
+    return st
+
+
+def _snapshot_status() -> dict:
+    from . import kpi_snapshot
+    st = kpi_snapshot.KEEPER.status()
+    st["thread_alive"] = bool(_worker.get("snapshot") and _worker["snapshot"].is_alive())
     return st
 
 
@@ -261,6 +271,7 @@ def health() -> dict:
             "sms_keeper": _sms_status(),
             "kpi_keeper": _kpi_status(),
             "kpi_checkins": _checkins_status(),
+            "kpi_snapshot": _snapshot_status(),
             "datasift_webhook_tests": {slug: store.kv_get("datasift:webhook_test:%s" % slug)
                                        for slug in router.routes(roster)},
             "kpi_sources": _kpi_sources_health(),

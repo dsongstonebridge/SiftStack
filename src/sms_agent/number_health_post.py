@@ -93,9 +93,38 @@ def render(data: dict, today: str, tags: list[str], updated: set[str] = frozense
     return "\n".join(lines)
 
 
+def post_as_quinn(text: str) -> bool:
+    """Quinn (Jeff, 2026-12-15): on the Stonebridge box the post goes to #ai-team under Quinn's name and
+    picture through the team's Slack app. Only when NUMBER_HEALTH_BOT_TOKEN and NUMBER_HEALTH_CHANNEL are
+    set (the box sets them in live mode); anything else, or any failure, returns False and the webhook
+    below is used as before, so a post is never lost."""
+    tok = os.getenv("NUMBER_HEALTH_BOT_TOKEN", "").strip()
+    ch = os.getenv("NUMBER_HEALTH_CHANNEL", "").strip()
+    if not (tok and ch):
+        return False
+    body = {"channel": ch, "text": text}
+    for k in ("username", "icon_url"):
+        v = os.getenv("NUMBER_HEALTH_" + k.upper(), "").strip()
+        if v:
+            body[k] = v
+    try:
+        r = requests.post("https://slack.com/api/chat.postMessage", json=body, timeout=15,
+                          headers={"Authorization": "Bearer " + tok})
+        ans = r.json()
+    except (requests.RequestException, ValueError) as exc:
+        log.warning("post as Quinn failed (%s); using the webhook", exc)
+        return False
+    if ans.get("ok"):
+        return True
+    log.warning("post as Quinn refused (%s); using the webhook", ans.get("error"))
+    return False
+
+
 def post(text: str, dry: bool) -> bool:
     if dry:
         print(text)
+        return True
+    if post_as_quinn(text):
         return True
     url = os.getenv("NUMBER_HEALTH_SLACK_WEBHOOK", "").strip()
     if not url:

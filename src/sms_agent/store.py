@@ -427,6 +427,26 @@ def get_meta(key: str) -> str:
     return row["v"] if row else ""
 
 
+SENDER_OVERRIDE_KEY = "sender_name_override"
+
+
+def sender_name_override(phone: str) -> str:
+    """The name a thread is signed with when it must not use the normal one.
+
+    Jeff, 2026-12-15: three burned numbers were deleted from smrtPhone. Their
+    threads moved to live numbers, and since the seller already heard from
+    "Diego" on another number, every later text in a moved thread is signed
+    "Jeff". Stored per seller phone in meta as {phone10: name}.
+    """
+    raw = get_meta(SENDER_OVERRIDE_KEY)
+    if not raw:
+        return ""
+    try:
+        return str(json.loads(raw).get(clean_phone(phone), "") or "")
+    except (ValueError, AttributeError):
+        return ""
+
+
 def mark_notified(phone: str, kind: str) -> bool:
     """Claim the right to post one notification of `kind` for this thread.
 

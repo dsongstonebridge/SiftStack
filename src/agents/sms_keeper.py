@@ -45,7 +45,32 @@ TICK_S = 60
 
 # Never handed to the child in practice mode: the send key and every Slack link.
 PRACTICE_DROP = ("SMRTPHONE_API_KEY", "SMS_AGENT_SLACK_WEBHOOK", "NUMBER_HEALTH_SLACK_WEBHOOK",
-                 "SLACK_WEBHOOK_URL", "SMS_AGENT_DISPO_SLACK_WEBHOOK", "TEAM_COMMUNICATION_SLACK_WEBHOOK")
+                 "SLACK_WEBHOOK_URL", "SMS_AGENT_DISPO_SLACK_WEBHOOK", "TEAM_COMMUNICATION_SLACK_WEBHOOK",
+                 "NUMBER_HEALTH_BOT_TOKEN")
+
+# Number health posts as Quinn in #ai-team once live (Jeff, 2026-12-15).
+NUMBER_HEALTH_CHANNEL = os.environ.get("AGENTS_NUMBER_HEALTH_CHANNEL", "C0CPC8TFMH8")
+
+
+def quinn_number_health_env() -> dict:
+    """What number_health_post.post_as_quinn needs. Empty if the box has no Slack bot token."""
+    try:
+        from . import config, slack_app
+        from .autopilot import kpisinks
+    except Exception:  # noqa: BLE001
+        return {}
+    if not config.SLACK_BOT_TOKEN or not NUMBER_HEALTH_CHANNEL:
+        return {}
+    out = {"NUMBER_HEALTH_BOT_TOKEN": config.SLACK_BOT_TOKEN, "NUMBER_HEALTH_CHANNEL": NUMBER_HEALTH_CHANNEL}
+    try:
+        who = slack_app.identity(kpisinks._employee("ops"))
+    except Exception:  # noqa: BLE001
+        who = {}
+    if who.get("username"):
+        out["NUMBER_HEALTH_USERNAME"] = who["username"]
+    if who.get("icon_url"):
+        out["NUMBER_HEALTH_ICON_URL"] = who["icon_url"]
+    return out
 
 
 def mode() -> str:
@@ -86,6 +111,8 @@ def child_env(m: str, file_env: dict | None = None) -> dict:
         # the PC fell back to a browser once (2026-11-23, a network blip); the box has no browser
         "SMS_AGENT_TRANSPORT": "api",
     })
+    if m == "live":
+        env.update(quinn_number_health_env())
     if m != "live":
         for k in PRACTICE_DROP:
             env.pop(k, None)

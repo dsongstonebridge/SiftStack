@@ -68,6 +68,15 @@ def kpi_channel() -> str:
     return (os.environ.get("AGENTS_KPI_CHANNEL") or "").strip()
 
 
+def ops_name() -> str:
+    """The ops employee's name in the roster (Jeff 2026-12-16: Quinn became Micah), for text that names him."""
+    try:
+        from .autopilot import kpisinks
+        return kpisinks._employee("ops").display_name or "Micah"
+    except Exception:  # noqa: BLE001
+        return "Micah"
+
+
 def quinn_env() -> dict:
     """What the KPI scripts need to post as Quinn (kpi-engine/pull_kpis.post_as_quinn). Empty unless via box."""
     if via() != "box" or not kpi_channel():
@@ -374,7 +383,7 @@ class KpiKeeper:
                     # part of it is already in Slack: GitHub would post it twice, so the box finishes it
                     _log("FAILED part of %s for %s on the box (see reports/kpi_local_%s.log); retry in an hour"
                          % (what, day, day))
-                    alert_once("Part of the KPI post for %s did not go out. Quinn tries again every hour." % day,
+                    alert_once("Part of the KPI post for %s did not go out. %s tries again every hour." % (day, ops_name()),
                                now.date())
                     self.next_try = now + RETRY
                     return

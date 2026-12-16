@@ -340,7 +340,7 @@ def run(pages: int = 2) -> dict:
 
         msg = _message(new)
         for lab in retired_now:
-            msg += "\n" + f"RETIRED automatically (see Quinn's post for the proposed replacement): {lab}"
+            msg += "\n" + f"RETIRED automatically (see {wording_retire._ops_name()}'s post for the proposed replacement): {lab}"
         ok = escalate.alert("SMS delivery problem", msg, kind="delivery")
         if ok:
             with store.tx() as c:

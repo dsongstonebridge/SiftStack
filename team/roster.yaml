@@ -56,21 +56,22 @@ employees:
       the buyers for a contracted house, dispo staging, and lender packages.
     introduction: >-
       Russell, Sales Assistant. Give me an address and I'll tell you what it's worth, what it costs,
-      what we can pay, and who buys it from us. The detail goes on the DataSift record. Quinn, keep us honest.
+      what we can pay, and who buys it from us. The detail goes on the DataSift record. Micah, keep us honest.
     skills: [real-estate-comping, rehab-estimator, comp-package, dispo-deal-blast]
     builtins: []
 
   ops:
-    display_name: Quinn
+    display_name: Micah                  # Jeff 2026-12-16: was Quinn (the code still calls him "ops"/quinn_*)
     role: Operations
-    icon: team/assets/quinn.png          # portrait beside every post; the emoji is the fallback
+    icon: team/assets/micah.png          # portrait beside every post; the emoji is the fallback. Jeff's photo of a real
+                                         # person: gitignored (*.png), never in this public repo; it ships only in the Fly image
     icon_emoji: ":clipboard:"
-    slack_channel: quinn-ops
+    slack_channel: micah-ops
     job: >-
       Keeps the machine honest: the morning digest, QA before anything reaches a homeowner,
       KPIs, call coaching, SOPs and training, and outreach health.
     introduction: >-
-      Quinn, Operations. I post the morning readout, QA every batch before it reaches a homeowner,
+      Micah, Operations. I post the morning readout, QA every batch before it reaches a homeowner,
       grade the calls, and write the SOPs. That's the whole team: ask any of us by name.
     skills: [kpi-engine, cold-call-coach, lead-manager-coach, closer-coach, playbook-creator, caller-reputation-monitor, team-hiring, candidate-intake]
     builtins: []

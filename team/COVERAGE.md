@@ -102,7 +102,7 @@ Every agent on docs/agents.json (the public org chart), the team workflow that r
 | attempt_log | autopilot stage | none: not on the org chart yet |
 | cold_email_replies | autopilot stage | none: not on the org chart yet |
 
-## Quinn (Operations)
+## Micah (Operations)
 
 | Workflow | Status | Org-chart agents it runs |
 |---|---|---|

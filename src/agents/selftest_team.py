@@ -168,7 +168,7 @@ def run(check, tmp: Path) -> None:
         print("team: roster")
         roster = team.load()
         check(roster.order() == ["analysis", "research", "sales", "ops"], "four employees, in hello order")
-        check([e.display_name for e in roster.employees.values()] == ["Atlas", "Diggs", "Russell", "Quinn"],
+        check([e.display_name for e in roster.employees.values()] == ["Atlas", "Diggs", "Russell", "Micah"],
               "Tyler's persona names are the display names")
         check(len(roster.workflows) >= 25 and not roster.warnings, "the catalog loads with no missing skills")
         check(all(worker.handler_for(w.name) for w in roster.workflows.values() if w.live),
@@ -337,7 +337,7 @@ def run(check, tmp: Path) -> None:
               "everyone introduces themselves in order, one hop each")
         check(len({s[2] for s in seen}) == 1 and all(x.get("thread_ts") == "1700.9" for x in posts),
               "the whole chain is one job thread and one Slack thread")
-        check([x.get("username") for x in posts[1:]] == ["Atlas", "Diggs", "Russell", "Quinn"], "each speaks as itself")
+        check([x.get("username") for x in posts[1:]] == ["Atlas", "Diggs", "Russell", "Micah"], "each speaks as itself")
         check("Meet the team: complete" in posts[-1]["text"], "the last employee closes the chain")
 
         print("team: tools")

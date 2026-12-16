@@ -49,7 +49,7 @@ STATE = KPI / "checkins_state.json"
 LATE = timedelta(minutes=45)
 TICK_S = 60
 DAY_START, DAY_END = dtime(9, 0), dtime(18, 0)     # the calling day the pace is worked back over
-PRACTICE_CHANNEL = "quinn-ops"
+PRACTICE_CHANNEL = "micah-ops"
 
 
 def mode() -> str:
@@ -166,8 +166,9 @@ def render(res: dict, now: datetime, wrap: bool) -> str:
     nums = res.get("numbers") or {}
     ct = res.get("contact") or {}
     callers = [c for c in res.get("callers") or [] if c.get("dials")]
-    head = ("*Quinn: end of day, %s %d*" % (now.strftime("%a %b"), now.day) if wrap
-            else "*Quinn: pace check, %s*" % _clock(now))
+    who = kpi_keeper.ops_name()
+    head = ("*%s: end of day, %s %d*" % (who, now.strftime("%a %b"), now.day) if wrap
+            else "*%s: pace check, %s*" % (who, _clock(now)))
     lines = [head]
     if not callers:
         lines.append("No dials yet today." if not wrap else "No dials today.")
@@ -232,7 +233,7 @@ def alarms_for(res: dict) -> list[str]:
 
 
 def rotate_text(now: datetime) -> str:
-    return "*Quinn:* %s: time to switch your calling number." % _clock(now)
+    return "*%s:* %s: time to switch your calling number." % (kpi_keeper.ops_name(), _clock(now))
 
 
 # ---------------------------------------------------------------- posting + state
@@ -294,7 +295,7 @@ class Checkins:
             else:
                 res, err = pull_today(now.date())
                 if res is None:
-                    text = "*Quinn:* the %s check-in could not be worked out: %s" % (_clock(t), err)
+                    text = "*%s:* the %s check-in could not be worked out: %s" % (kpi_keeper.ops_name(), _clock(t), err)
                 else:
                     cold = cold_callers(res)
                     if not cold:
@@ -306,7 +307,7 @@ class Checkins:
                     known = {x.lower() for x in st.get("known") or []}
                     new = [_name(c) for c in cold if _name(c).lower() not in known]
                     if new:
-                        note = ("*Quinn:* %s %s making dials today. Check-ins (12, 4 and 8 PM) and number-switch "
+                        note = ("*" + kpi_keeper.ops_name() + ":* %s %s making dials today. Check-ins (12, 4 and 8 PM) and number-switch "
                                 "reminders are on while a cold caller is dialing. If %s a new hire, add them to the "
                                 "new-hire coaching so their calls get graded." % (
                                     " and ".join(new), "is" if len(new) == 1 else "are",

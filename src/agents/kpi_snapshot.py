@@ -29,7 +29,7 @@ TZ = kpi_keeper.TZ
 STATE = kpi_keeper.KPI / "snapshot_state.json"
 LATE = timedelta(minutes=45)
 TICK_S = 60
-PRACTICE_CHANNEL = "quinn-ops"
+PRACTICE_CHANNEL = "micah-ops"
 
 
 def mode() -> str:

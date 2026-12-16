@@ -155,6 +155,11 @@
    "complete": true,
    "not_paid": "imports d4d_call_list for its CRM call wrapper, its gate and its file helpers only; it never scores a number (read 2026-11-13)",
    "paid_deeper": [
+    "Enformion",
+    "Firecrawl",
+    "OpenRouter",
+    "Serper",
+    "Tracerfy",
     "Trestle"
    ],
    "summary": "Calling-agency call list for a pool pulled with pull_by_ids.py: one row per owner, callable numbers only.",
@@ -267,7 +272,8 @@
     "Serper",
     "Tracerfy",
     "Trestle",
-    "Zillow (OpenWeb Ninja)"
+    "Zillow (OpenWeb Ninja)",
+    "smrtPhone"
    ],
    "summary": "Ranked, buy-boxed, non-overlapping record pools for a calling agency, built on the install's own Open API key.",
    "why": "runs inside list_pull (Atlas)",
@@ -367,6 +373,13 @@
    "class": "runnable",
    "cli": "argparse",
    "complete": true,
+   "paid_deeper": [
+    "Enformion",
+    "Firecrawl",
+    "OpenRouter",
+    "Serper",
+    "Tracerfy"
+   ],
    "summary": "Audit (and repair) the FTM tag and the notice-type list on every record.",
    "write_flags": [
     "--fix"
@@ -679,7 +692,8 @@
     "Google Maps",
     "Scrapfly",
     "SmartSkip",
-    "Tracerfy"
+    "Tracerfy",
+    "smrtPhone"
    ],
    "summary": "Contacts for the buyers a buyer search found: who decides at each one, and the numbers that reach them.",
    "write_flags": [
@@ -737,6 +751,14 @@
       "--arv"
      ],
      "help": "siftmap: price each buyer's guess against this ARV instead of the house's estimated value",
+     "kind": "value",
+     "type": "float"
+    },
+    {
+     "flags": [
+      "--repairs"
+     ],
+     "help": "siftmap: what the house needs; the holders' deals price against the estimate less this (empty: before repairs)",
      "kind": "value",
      "type": "float"
     },
@@ -829,7 +851,8 @@
     "Serper",
     "Tracerfy",
     "Trestle",
-    "Zillow (OpenWeb Ninja)"
+    "Zillow (OpenWeb Ninja)",
+    "smrtPhone"
    ],
    "summary": "The buyers most likely to buy one house, from the command line.",
    "why": "runs inside buyer_search (Russell)",
@@ -1407,7 +1430,8 @@
     "Serper",
     "SmartSkip",
     "Tracerfy",
-    "Zillow (OpenWeb Ninja)"
+    "Zillow (OpenWeb Ninja)",
+    "smrtPhone"
    ],
    "shared": [
     {
@@ -1988,6 +2012,13 @@
    "paid": [
     "Trestle"
    ],
+   "paid_deeper": [
+    "Enformion",
+    "Firecrawl",
+    "OpenRouter",
+    "Serper",
+    "Tracerfy"
+   ],
    "summary": "D4D Top N call list: DataSift skip trace + Trestle dial tiers + dialer CSV.",
    "why": "runs inside idle_records (Atlas), visual_distress (Atlas)",
    "workflows": [
@@ -2042,6 +2073,13 @@
    "class": "runnable",
    "cli": "argparse",
    "complete": true,
+   "paid_deeper": [
+    "Enformion",
+    "Firecrawl",
+    "OpenRouter",
+    "Serper",
+    "Tracerfy"
+   ],
    "summary": "Upload the Knox first-to-market CSV into DataSift entirely over the API.",
    "write_flags": [
     "--commit"
@@ -2060,6 +2098,13 @@
    "class": "wired",
    "cli": "argparse",
    "complete": true,
+   "paid_deeper": [
+    "Enformion",
+    "Firecrawl",
+    "OpenRouter",
+    "Serper",
+    "Tracerfy"
+   ],
    "summary": "Create the DataSift custom fields, select options and lists this pull needs.",
    "why": "runs inside account_setup (Atlas)",
    "workflows": [
@@ -2097,6 +2142,13 @@
    "class": "runnable",
    "cli": "argparse",
    "complete": true,
+   "paid_deeper": [
+    "Enformion",
+    "Firecrawl",
+    "OpenRouter",
+    "Serper",
+    "Tracerfy"
+   ],
    "summary": "Skip trace via the DataSift internal API.",
    "write_flags": [
     "--run"
@@ -2157,7 +2209,8 @@
     "SerpApi",
     "Serper",
     "Tracerfy",
-    "Zillow (OpenWeb Ninja)"
+    "Zillow (OpenWeb Ninja)",
+    "smrtPhone"
    ],
    "summary": "Deep prospect the top buyers for one deal: who signs, and which number reaches them.",
    "why": "runs inside deal_buyers (Russell)",
@@ -2383,7 +2436,8 @@
     "SmartSkip",
     "Tracerfy",
     "Trestle",
-    "Zillow (OpenWeb Ninja)"
+    "Zillow (OpenWeb Ninja)",
+    "smrtPhone"
    ],
    "summary": "Top buyers for ONE deal: who actually buys near this house, at this price.",
    "why": "runs inside deal_buyers (Russell)",
@@ -2449,7 +2503,8 @@
     "Scrapfly",
     "SerpApi",
     "Serper",
-    "Zillow (OpenWeb Ninja)"
+    "Zillow (OpenWeb Ninja)",
+    "smrtPhone"
    ],
    "summary": "Fit and test the deal-odds model (src/deal_odds.py) on what actually sold in Knox and Blount.",
    "writes": ""
@@ -2497,6 +2552,7 @@
     "Serper"
    ],
    "paid_deeper": [
+    "Enformion",
     "Google Maps",
     "Tracerfy",
     "Trestle"
@@ -2733,6 +2789,10 @@
     "Trestle"
    ],
    "paid_deeper": [
+    "Enformion",
+    "Firecrawl",
+    "OpenRouter",
+    "Serper",
     "SmartSkip"
    ],
    "summary": "Deep prospecting v5 on one CRM record (build 1.0.58, 2026-10-27).",
@@ -3397,7 +3457,8 @@
     "Scrapfly",
     "SerpApi",
     "Serper",
-    "Zillow (OpenWeb Ninja)"
+    "Zillow (OpenWeb Ninja)",
+    "smrtPhone"
    ],
    "siftmap_reads": [
     "get_detail",
@@ -3724,6 +3785,13 @@
    "paid": [
     "Trestle"
    ],
+   "paid_deeper": [
+    "Enformion",
+    "Firecrawl",
+    "OpenRouter",
+    "Serper",
+    "Tracerfy"
+   ],
    "summary": "Dream 100: the hundred largest opportunities in the D4D top 3,000.",
    "why": "runs inside idle_records (Atlas)",
    "workflows": [
@@ -3783,7 +3851,11 @@
     "Trestle"
    ],
    "paid_deeper": [
-    "Claude"
+    "Claude",
+    "Enformion",
+    "Firecrawl",
+    "OpenRouter",
+    "Serper"
    ],
    "siftmap_reads": [
     "get_detail"
@@ -4041,6 +4113,13 @@
    "class": "runnable",
    "cli": "argparse",
    "complete": true,
+   "paid_deeper": [
+    "Enformion",
+    "Firecrawl",
+    "OpenRouter",
+    "Serper",
+    "Tracerfy"
+   ],
    "siftmap_reads": [
     "autocomplete",
     "get_detail"
@@ -4244,6 +4323,13 @@
    "class": "wired",
    "cli": "argparse",
    "complete": true,
+   "paid_deeper": [
+    "Enformion",
+    "Firecrawl",
+    "OpenRouter",
+    "Serper",
+    "Tracerfy"
+   ],
    "summary": "Extract Market Finder data from DataSift.ai, through the published API or the browser.",
    "why": "runs inside market_report (Atlas)",
    "workflows": [
@@ -4354,6 +4440,13 @@
    "paid": [
     "Trestle"
    ],
+   "paid_deeper": [
+    "Enformion",
+    "Firecrawl",
+    "OpenRouter",
+    "Serper",
+    "Tracerfy"
+   ],
    "summary": "Franklin County OH (39049): the top 30,000 records by Doors per Deal, into staging-account.",
    "why": "runs inside list_pull (Atlas)",
    "workflows": [
@@ -4412,6 +4505,13 @@
    "class": "runnable",
    "cli": "argparse",
    "complete": true,
+   "paid_deeper": [
+    "Enformion",
+    "Firecrawl",
+    "OpenRouter",
+    "Serper",
+    "Tracerfy"
+   ],
    "summary": "Push the FTM deep-prospecting v5 results into DataSift.",
    "write_flags": [
     "--commit",
@@ -4885,6 +4985,11 @@
    "cli": "argparse",
    "complete": true,
    "paid_deeper": [
+    "Enformion",
+    "Firecrawl",
+    "OpenRouter",
+    "Serper",
+    "Tracerfy",
     "Trestle"
    ],
    "summary": "Knox + Blount TN (47093, 47009): the top 15,000 records by Doors per Deal, into prod-account.",
@@ -5098,6 +5203,13 @@
    "class": "runnable",
    "cli": "argparse",
    "complete": true,
+   "paid_deeper": [
+    "Enformion",
+    "Firecrawl",
+    "OpenRouter",
+    "Serper",
+    "Tracerfy"
+   ],
    "summary": "Keep DataSift's lien numbers true after a lien is RELEASED (Ty, 2026-11-11).",
    "write_flags": [
     "--commit",
@@ -5305,6 +5417,13 @@
    "class": "wired",
    "cli": "argparse",
    "complete": true,
+   "paid_deeper": [
+    "Enformion",
+    "Firecrawl",
+    "OpenRouter",
+    "Serper",
+    "Tracerfy"
+   ],
    "summary": "Knoxville region land market: how much land there is, which of it is real, who buys it, how to market it.",
    "why": "runs inside land_desk (Atlas)",
    "workflows": [
@@ -5396,6 +5515,13 @@
    "class": "runnable",
    "cli": "argparse",
    "complete": true,
+   "paid_deeper": [
+    "Enformion",
+    "Firecrawl",
+    "OpenRouter",
+    "Serper",
+    "Tracerfy"
+   ],
    "summary": "Inventory the Ty+2 DataSift lists against the County List Playbook framework.",
    "writes": ""
   },
@@ -7168,7 +7294,12 @@
    "cli": "argparse",
    "complete": true,
    "paid_deeper": [
-    "Smarty"
+    "Enformion",
+    "Firecrawl",
+    "OpenRouter",
+    "Serper",
+    "Smarty",
+    "Tracerfy"
    ],
    "summary": "Stage and push the obituary deep-prospecting cohort into ty+2.",
    "write_flags": [
@@ -7964,6 +8095,13 @@
    "paid": [
     "Trestle"
    ],
+   "paid_deeper": [
+    "Enformion",
+    "Firecrawl",
+    "OpenRouter",
+    "Serper",
+    "Tracerfy"
+   ],
    "summary": "Trestle-score the numbers on a set of DataSift records and write one dial tier on each phone, on the account's own Open API key.",
    "write_flags": [
     "--commit"
@@ -8308,6 +8446,13 @@
    "class": "retired",
    "cli": "argparse",
    "complete": true,
+   "paid_deeper": [
+    "Enformion",
+    "Firecrawl",
+    "OpenRouter",
+    "Serper",
+    "Tracerfy"
+   ],
    "replacement": "",
    "summary": "Audit every backfilled record, restore PR contacts, and score the buy box.",
    "why": "a one-off audit and repair of the August probate backfill",
@@ -8368,6 +8513,13 @@
    "class": "runnable",
    "cli": "argparse",
    "complete": true,
+   "paid_deeper": [
+    "Enformion",
+    "Firecrawl",
+    "OpenRouter",
+    "Serper",
+    "Tracerfy"
+   ],
    "summary": "Post a pinned message-board note on probate records that name a PR.",
    "write_flags": [
     "--commit"
@@ -8525,6 +8677,13 @@
    "paid": [
     "Trestle"
    ],
+   "paid_deeper": [
+    "Enformion",
+    "Firecrawl",
+    "OpenRouter",
+    "Serper",
+    "Tracerfy"
+   ],
    "summary": "Pull property ids into a DataSift account so its own unlimited skip trace runs, then read the phones back.",
    "why": "runs inside list_pull (Atlas)",
    "workflows": [
@@ -8598,6 +8757,13 @@
    "complete": true,
    "dry_flags": [
     "--dry-run"
+   ],
+   "paid_deeper": [
+    "Enformion",
+    "Firecrawl",
+    "OpenRouter",
+    "Serper",
+    "Tracerfy"
    ],
    "replacement": "",
    "summary": "Repair the owner on records where it is not the personal representative.",
@@ -9376,6 +9542,13 @@
    "class": "runnable",
    "cli": "argparse",
    "complete": true,
+   "paid_deeper": [
+    "Enformion",
+    "Firecrawl",
+    "OpenRouter",
+    "Serper",
+    "Tracerfy"
+   ],
    "summary": "Size and bulk-pull County List Playbook segments into the DataSift account.",
    "write_calls": [
     "/properties/add-properties-by-query/"
@@ -9601,7 +9774,12 @@
     "Trestle"
    ],
    "paid_deeper": [
-    "Claude"
+    "Claude",
+    "Enformion",
+    "Firecrawl",
+    "OpenRouter",
+    "Serper",
+    "Tracerfy"
    ],
    "summary": "Land contacts in Smarter Contact: put the real parcel on every contact DataSift pushed, then split the group.",
    "why": "drives a browser (playwright), and the brain has none",
@@ -10237,6 +10415,13 @@
    "class": "runnable",
    "cli": "argparse",
    "complete": true,
+   "paid_deeper": [
+    "Enformion",
+    "Firecrawl",
+    "OpenRouter",
+    "Serper",
+    "Tracerfy"
+   ],
    "siftmap_reads": [
     "get_detail"
    ],
@@ -10736,6 +10921,13 @@
    "class": "runnable",
    "cli": "argparse",
    "complete": true,
+   "paid_deeper": [
+    "Enformion",
+    "Firecrawl",
+    "OpenRouter",
+    "Serper",
+    "Tracerfy"
+   ],
    "summary": "One-shot build-out of the ty+1 staging account for Franklin County OH.",
    "write_flags": [
     "--commit"
@@ -10792,6 +10984,13 @@
    "complete": true,
    "dry_flags": [
     "--dry-run"
+   ],
+   "paid_deeper": [
+    "Enformion",
+    "Firecrawl",
+    "OpenRouter",
+    "Serper",
+    "Tracerfy"
    ],
    "summary": "Remove the DataFlik bulk lists from our first-to-market records.",
    "write_flags": [
@@ -11038,6 +11237,13 @@
    "class": "runnable",
    "cli": "argparse",
    "complete": true,
+   "paid_deeper": [
+    "Enformion",
+    "Firecrawl",
+    "OpenRouter",
+    "Serper",
+    "Tracerfy"
+   ],
    "siftmap_reads": [
     "get_detail"
    ],
@@ -11476,6 +11682,13 @@
    "class": "wired",
    "cli": "argparse",
    "complete": true,
+   "paid_deeper": [
+    "Enformion",
+    "Firecrawl",
+    "OpenRouter",
+    "Serper",
+    "Tracerfy"
+   ],
    "siftmap_reads": [
     "get_detail"
    ],

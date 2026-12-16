@@ -784,8 +784,8 @@ def _release_flow(check, commands, config, store, root: Path) -> None:
         res = store.result_of(store.task(stage_task["id"]))
         bid = int(res.get("staged") or 0)
         check(bid and len(runner.calls) == n and "Staged as batch %d" % bid in fake.posts[-1]["text"]
-              and fake.posts[-1]["thread_ts"] == "1900.5" and fake.posts[-1]["username"] == "Quinn",
-              "the worker stages the command, runs nothing, and Quinn posts the batch in the asking thread")
+              and fake.posts[-1]["thread_ts"] == "1900.5" and fake.posts[-1]["username"] == "Micah",
+              "the worker stages the command, runs nothing, and Micah posts the batch in the asking thread")
         check(run_script.release(bid, commit=False).get("dry") and ledger.batch(bid)["status"] == "staged",
               "a release without commit only says what would run")
         config.MODE = "dry"

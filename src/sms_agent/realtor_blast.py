@@ -3,7 +3,7 @@
 Jeff, 2026-12-16. These people are NOT in DataSift, so the list lives in a spreadsheet and in the
 `realtor_blast` table of the SMS agent's own database. Nothing here reads or writes the CRM.
 
-    python src/sms_agent/realtor_blast.py load  --sheet output/realtor_blast/tulsa_discount_realtors.xlsx
+    python src/sms_agent/realtor_blast.py load  --sheet output/realtor_blast/tulsa_discount_realtors_2026-12-17.xlsx
     python src/sms_agent/realtor_blast.py stage --day 1          # shows every text, sends nothing
     python src/sms_agent/realtor_blast.py send  --day 1 --confirm # sends, paced, from the realtor number
     python src/sms_agent/realtor_blast.py status
@@ -47,9 +47,10 @@ DAILY_CAP = int(config._env("SMS_AGENT_REALTOR_DAILY_CAP", "50"))
 GAP_MIN = int(config._env("SMS_AGENT_REALTOR_GAP_MIN", "180"))   # seconds between texts
 GAP_MAX = int(config._env("SMS_AGENT_REALTOR_GAP_MAX", "360"))
 SLACK_ID = config._env("SMS_AGENT_REALTOR_SLACK_ID", "")       # Jeff
-WORDINGS = Path(config._env("SMS_AGENT_REALTOR_WORDINGS",
-                            str(config.ROOT / "output" / "realtor_blast" / "wordings.txt")))
-EXPORT = config.ROOT / "output" / "realtor_blast" / "realtor_blast_results.csv"
+# Next to the database, so on the Fly box both live on the saved volume (/data/sms_agent/realtor_blast).
+BLAST_DIR = Path(config._env("SMS_AGENT_REALTOR_DIR", str(config.DATA_DIR / "realtor_blast")))
+WORDINGS = Path(config._env("SMS_AGENT_REALTOR_WORDINGS", str(BLAST_DIR / "wordings.txt")))
+EXPORT = BLAST_DIR / "realtor_blast_results.csv"
 PLACEHOLDER = re.compile(r"\[|\]|TODO|PLACEHOLDER|XXX|<|>", re.I)
 
 SCHEMA = """

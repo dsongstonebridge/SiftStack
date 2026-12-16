@@ -90,12 +90,17 @@ def fake_rows(*_a, **_k):
 delivery._fetch = fake_rows
 r1 = delivery.run()
 check("undelivered texts recorded (delivered ignored)", r1.get("new_failures") == 4)
-check("one #SMS post listing them", len(posted) == 1 and "4 text(s) NOT delivered" in posted[0][1])
-check("same wording with different names counts together, alarm fires",
-      "WORDING BLOCKED AS SPAM 3x" in posted[0][1])
+# Jeff 2026-12-16: 3 spam blocks of one pool wording (on 100% of its sends here) retire it automatically, with
+# Quinn's own post (a proposal needs an AI key; none in tests). The delivery post says it was retired.
+alerts = [p for p in posted if p[0] == "SMS delivery problem"]
+retires = [p for p in posted if p[0].startswith("Quinn: retired")]
+check("one #SMS post listing them", len(alerts) == 1 and "4 text(s) NOT delivered" in alerts[0][1])
+check("same wording with different names counts together, retired automatically",
+      len(retires) == 1 and "RETIRED automatically" in alerts[0][1] and "3 of 3 sends" in retires[0][1])
+check("no proposal without an AI key, and it says so", "No replacement proposed" in retires[0][1])
 check("carrier says landline -> do-not-text list", bool(store.is_suppressed("9185552000")))
 r2 = delivery.run()
-check("same failures are not reported twice", r2.get("new_failures") == 0 and len(posted) == 1)
+check("same failures are not reported twice", r2.get("new_failures") == 0 and len(posted) == 2)
 check("retired spam wording is gone from the touch pools",
       not any("not being a bother" in t for pool in campaign.touches.POOLS for lst in pool for t in lst))
 

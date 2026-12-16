@@ -138,6 +138,16 @@ def handle_inbound(payload: dict) -> dict:
              result.source, body[:80])
     store.stamp_intent(phone, sms_id, result.intent, result.confidence)
 
+    # Realtor blast (Jeff, 2026-12-16): a texted agent is not a seller and is not in the CRM. Never
+    # an automatic answer; STOP is honored and everything else goes to Jeff. Checked before the
+    # CRM lookup so an agent who also owns a house in the CRM still reaches Jeff, not the seller flow.
+    from . import realtor_blast
+    realtor = realtor_blast.lookup(phone)
+    if realtor and realtor.get("status") == "sent":
+        out = realtor_blast.handle_reply(phone, body, result, realtor)
+        out["classification"] = result.to_dict()
+        return out
+
     outcome = {
         "phone": phone,
         "record_uuid": record_uuid,

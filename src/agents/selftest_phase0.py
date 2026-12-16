@@ -676,6 +676,47 @@ def _run(check, tmp, store, activity, attempts, audit, budget, gate, lanecheck, 
           and sw2.tally.get("Call New Lead: not checked (no sequence by that name)") == 1,
           "a sequence that is off, or not in this account, is skipped and says why, never called a miss")
 
+    # ------------------------------------------------------------------ voicemails are not conversations
+    print("  voicemail check")
+    import os as _os
+    from .autopilot import leadclock as _lc, smrtcalls as _sc, activity as _act
+    nl = chr(10)
+    texts = {"RE" + "1" * 32: "SELLER: Please leave your message for 918-555-0100." + nl + "AGENT: Hey Sean, this is Diego again.",
+             "RE" + "2" * 32: "SELLER: Hello?" + nl + "AGENT: Hey Rebecca, this is Diego.",
+             "RE" + "3" * 32: "SELLER: Your call has been forwarded to an automated voice messaging system." + nl + "AGENT: Hi Felicia."}
+    asked = []
+    def _fake(num, url):
+        asked.append(url)
+        sid = url.rsplit("/", 1)[-1].split(".")[0]
+        return {"status": "ok", "text": texts[sid]} if sid in texts else {"status": "not_ready", "why": "x"}
+    def _ev(i, sid, mins, dur=80):
+        return {"id": "vm%d" % i, "when": T0 - timedelta(minutes=mins),
+                "data": {"duration": dur, "number": "9185550100", "recording": "https://rec.smrtphone.io/%s.mp3" % sid}}
+    keep_lookup, keep_events, keep_env = _sc.LOOKUP, _act.events, _os.environ.get("AGENTS_VM_CHECK")
+    _sc.LOOKUP, _os.environ["AGENTS_VM_CHECK"] = _fake, "1"
+    try:
+        check(_lc.is_voicemail(_ev(1, "RE" + "1" * 32, 10)) and not _lc.is_voicemail(_ev(2, "RE" + "2" * 32, 20))
+              and _lc.is_voicemail(_ev(3, "RE" + "3" * 32, 30)),
+              "a call that opens on a voicemail greeting is a voicemail; one that opens on hello is a talk")
+        n = len(asked)
+        _lc.is_voicemail(_ev(1, "RE" + "1" * 32, 10))
+        check(len(asked) == n, "each call is read off smrtPhone once, then remembered")
+        check(not _lc.is_voicemail(_ev(4, "RE" + "4" * 32, 5)), "no transcript yet: the call counts, as before")
+        calls = [_ev(5, "RE" + "1" * 32, 10), _ev(6, "RE" + "2" * 32, 60 * 24)]
+        _act.events = lambda kinds, resource=None, since=None, until=None, limit=None: calls if kinds == _lc.ANSWERED else []
+        when, how = _lc.last_conversation("o-vm", "", seconds=60, notes=False)
+        check(how == "call" and when == calls[1]["when"],
+              "the last conversation skips a newer voicemail and lands on the real talk a day earlier")
+        calls[:] = [_ev(7, "RE" + "3" * 32, 10)]
+        check(_lc.last_conversation("o-vm2", "", seconds=60, notes=False) == (None, ""),
+              "an owner reached only by voicemail has had no conversation")
+    finally:
+        _sc.LOOKUP, _act.events = keep_lookup, keep_events
+        if keep_env is None:
+            _os.environ.pop("AGENTS_VM_CHECK", None)
+        else:
+            _os.environ["AGENTS_VM_CHECK"] = keep_env
+
     # ------------------------------------------------------------------ the touch audit
     print("  touch audit")
     activity.reset()

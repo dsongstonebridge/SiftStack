@@ -48,6 +48,8 @@ from __future__ import annotations
 
 import json
 import logging
+import os
+import re
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
@@ -61,6 +63,14 @@ log = logging.getLogger(__name__)
 
 ANSWERED = ("owner.call.answered", "owner.call.received")
 INBOUND_TEXT = "owner.sms.received"
+
+# Stonebridge (Jeff 2026-12-16: "im tired of voicemails being considered conversations"). A call of a
+# minute or more is not a talk when the line answered with a voicemail greeting: Diego's messages run
+# 66-94 seconds, and 12 of the 19 "conversations with no note" on 2026-12-16 were his voicemails.
+# smrtPhone's own transcript (free, read only) shows the greeting as the call's first turn.
+VM_RX = re.compile(r"leave (?:a |me a |your |us a |me |us )?message|can'?t (?:take|answer|come to) (?:your|the) (?:call|phone)"
+                   r"|not available|at the tone|after the (?:tone|beep)|voice ?mail|voice messaging|record your message"
+                   r"|mailbox|is unavailable|has been forwarded to", re.I)
 OUTBOUND_TEXT = "owner.sms.sent"
 
 LIMITS = {
@@ -142,6 +152,34 @@ def log_floor() -> datetime | None:
     return datetime.fromisoformat(r["at"]) if r and r["at"] else None
 
 
+def is_voicemail(e: dict) -> bool:
+    """True only when smrtPhone's transcript of this call opens on a voicemail greeting. Anything it
+    cannot tell (no recording link, no transcript yet, the login out) is False: the call counts, as
+    before. Each answer is kept, so a call is read off smrtPhone once."""
+    if os.environ.get("AGENTS_VM_CHECK", "1") == "0":
+        return False
+    d = e.get("data") or {}
+    rec = str(d.get("recording") or "")
+    if not rec:
+        return False
+    key = "vmcheck:%s" % (e.get("id") or rec)
+    seen = store.kv_get(key)
+    if seen in ("vm", "talk"):
+        return seen == "vm"
+    try:
+        from . import smrtcalls
+        got = smrtcalls.transcript(str(d.get("number") or ""), rec) or {}
+    except Exception:  # noqa: BLE001
+        return False
+    if got.get("status") != "ok":
+        return False
+    lines = [ln for ln in str(got.get("text") or "").splitlines() if ln.strip()]
+    first = lines[0].split(":", 1)[-1] if lines else ""
+    vm = bool(VM_RX.search(first[:400]))
+    store.kv_set(key, "vm" if vm else "talk")
+    return vm
+
+
 def last_conversation(owner_uuid: str, record_uuid: str = "", since: datetime | None = None, seconds: int = 60,
                       notes: bool = True) -> tuple[datetime | None, str]:
     """(when, how) of the last REAL conversation with an owner: an answered call of `seconds` or
@@ -155,9 +193,13 @@ def last_conversation(owner_uuid: str, record_uuid: str = "", since: datetime | 
     owner's other house counts too: it is the same person."""
     best, how = None, ""
     if owner_uuid:
-        for e in activity.events(ANSWERED, resource=owner_uuid, since=since):
-            if int(e["data"].get("duration") or 0) >= seconds and (best is None or e["when"] > best):
+        long_calls = [e for e in activity.events(ANSWERED, resource=owner_uuid, since=since)
+                      if int(e["data"].get("duration") or 0) >= seconds]
+        # Newest first, and only until the first real talk: an older call can never be the last one.
+        for e in sorted(long_calls, key=lambda x: x["when"], reverse=True):
+            if not is_voicemail(e):
                 best, how = e["when"], "call"
+                break
         for e in activity.events(INBOUND_TEXT, resource=owner_uuid, since=since):
             if e["data"].get("direction", "inbound") != "outbound" and (best is None or e["when"] > best):
                 best, how = e["when"], "text"

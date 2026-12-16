@@ -1725,7 +1725,7 @@ stages:
   curative_pipeline:
     kind: curative
     owner: sales
-    mode: "plan"     # ships in plan; CLAUDE.md, Demo, plan, live, says how to turn a job on
+    mode: "off"      # Stonebridge (Jeff 2026-12-16): off. Not set up here (no curative caller), and heir research runs only on a house Jeff names.
     schedule: ["02:50 Mon-Fri", "08:35 Mon-Fri", "17:00 Mon-Fri"]   # the night and the morning judge the days that are over; 5pm says who is short today
     summary: "Every curative title house (the owner died, no probate, every heir signs) on the Curative Title board: Research, Ready for Marketing, Day 1 to Day 5, Heir Engaged, Exhausted. At most daily_starts houses start a business day, the longest-waiting first; every living heir with a number is called each business day of the round, never texted."
     # Ty, 2026-11-23: "a specific curative title pipeline that is a fully sequential process without smarter

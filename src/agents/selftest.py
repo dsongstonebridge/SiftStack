@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import importlib
 import json
+import os
 import tempfile
 from pathlib import Path
 
@@ -176,6 +177,9 @@ def main() -> int:
     config.SLACK_SALES_CHANNEL = config.SLACK_MARKETING_CHANNEL = config.SLACK_OPS_CHANNEL = ""
     # The layout every other section was written against; the boards section sets its own.
     config.SLACK_LAYOUT = "classic"
+    # Stonebridge (Jeff 2026-12-16): the voicemail check reads smrtPhone; off here, and its own section
+    # turns it on with a fake transcript.
+    __import__("os").environ["AGENTS_VM_CHECK"] = "0"
     config.SLACK_VOICE = "plain"
     from . import slack_app, slack_socket
     slack_app._http = slack_socket._http = NoNetwork()

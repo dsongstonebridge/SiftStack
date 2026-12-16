@@ -46,7 +46,7 @@ TICK_S = 60
 # Never handed to the child in practice mode: the send key and every Slack link.
 PRACTICE_DROP = ("SMRTPHONE_API_KEY", "SMS_AGENT_SLACK_WEBHOOK", "NUMBER_HEALTH_SLACK_WEBHOOK",
                  "SLACK_WEBHOOK_URL", "SMS_AGENT_DISPO_SLACK_WEBHOOK", "TEAM_COMMUNICATION_SLACK_WEBHOOK",
-                 "NUMBER_HEALTH_BOT_TOKEN")
+                 "NUMBER_HEALTH_BOT_TOKEN", "SMS_AGENT_QUINN_BOT_TOKEN")
 
 # Number health posts as Quinn in #ai-team once live (Jeff, 2026-12-15).
 NUMBER_HEALTH_CHANNEL = os.environ.get("AGENTS_NUMBER_HEALTH_CHANNEL", "C0CPC8TFMH8")
@@ -70,6 +70,24 @@ def quinn_number_health_env() -> dict:
         out["NUMBER_HEALTH_USERNAME"] = who["username"]
     if who.get("icon_url"):
         out["NUMBER_HEALTH_ICON_URL"] = who["icon_url"]
+    return out
+
+
+# Jeff 2026-12-16: Quinn owns texting, so the texting agent's Slack posts (replies, the daily summary,
+# undelivered texts, cap alerts) go to #quinn-ops under Quinn's name. "" (AGENTS_SMS_ALERTS_CHANNEL=) = the
+# old #SMS webhook only. Dispo/buyer traffic is not touched (it keeps its own webhook).
+SMS_ALERTS_CHANNEL = os.environ.get("AGENTS_SMS_ALERTS_CHANNEL", "C0CSNQU9Z2Q")
+
+
+def quinn_sms_alerts_env() -> dict:
+    """What sms_agent.escalate needs to post as Quinn. Empty if the box has no Slack bot token."""
+    nh = quinn_number_health_env()
+    if not nh or not SMS_ALERTS_CHANNEL:
+        return {}
+    out = {"SMS_AGENT_QUINN_BOT_TOKEN": nh["NUMBER_HEALTH_BOT_TOKEN"], "SMS_AGENT_QUINN_CHANNEL": SMS_ALERTS_CHANNEL}
+    for k in ("USERNAME", "ICON_URL"):
+        if nh.get("NUMBER_HEALTH_" + k):
+            out["SMS_AGENT_QUINN_" + k] = nh["NUMBER_HEALTH_" + k]
     return out
 
 
@@ -114,6 +132,7 @@ def child_env(m: str, file_env: dict | None = None) -> dict:
     })
     if m == "live":
         env.update(quinn_number_health_env())
+        env.update(quinn_sms_alerts_env())
     if m != "live":
         for k in PRACTICE_DROP:
             env.pop(k, None)

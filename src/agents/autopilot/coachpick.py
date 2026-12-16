@@ -256,6 +256,10 @@ def run_coachpick(ctx: Ctx) -> None:
             continue
         if not ev["caller"]:
             no_name += 1
+        elif not capture.is_cold_caller(ev["caller"]) and ev["caller"] not in rookies:
+            # Stonebridge (Jeff 2026-12-16): cold callers only, until a lead manager is hired and Diego
+            # stops cold calling. Same not-a-caller list as the floors (AGENTS_KPI_CHECKIN_NOT_CALLERS).
+            continue
         elif not ev["recording"]:
             no_recording += 1
         else:

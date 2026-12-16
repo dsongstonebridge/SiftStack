@@ -21,7 +21,7 @@ Schedule (business time, America/Chicago, the PC's rules):
   worker   Mon-Fri 08:00-19:00: one worker started today must be running; a worker from an earlier
            day is stopped first (never run on yesterday's settings, Jeff 2026-10-09); a crashed one is
            started again on the next tick. The worker stops itself at 7 PM.
-  health   every day 09:00-19:00, every 15 minutes; number_health_post.py decides what is due.
+  health   every day 07:45-19:00, every 15 minutes; number_health_post.py decides what is due.
 """
 from __future__ import annotations
 
@@ -110,6 +110,7 @@ def child_env(m: str, file_env: dict | None = None) -> dict:
         "SMS_AGENT_DP_RUNS_DIR": str(DATA / "dp_runs"),
         # the PC fell back to a browser once (2026-11-23, a network blip); the box has no browser
         "SMS_AGENT_TRANSPORT": "api",
+        "NUMBER_HEALTH_START_HOUR": "7",      # posts from 7:45 (the keeper starts it then)
     })
     if m == "live":
         env.update(quinn_number_health_env())
@@ -183,7 +184,8 @@ class Keeper:
         log.info("sms keeper (%s): started the SMS worker, pid %s", m, self.worker.pid)
 
     def _tick_health(self, now: datetime, m: str) -> None:
-        if not (9 <= now.hour < 19):
+        # 7:45 AM (Jeff 2026-12-16): the number health post goes out before the 8 AM texts start.
+        if not ((7, 45) <= (now.hour, now.minute) and now.hour < 19):
             return
         slot = now.strftime("%Y-%m-%d %H:") + "%02d" % (now.minute // 15 * 15)
         if slot == self.health_slot:

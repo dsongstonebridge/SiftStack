@@ -40,7 +40,9 @@ from . import config, number_health
 log = logging.getLogger("number_health_post")
 
 STATE = config.ROOT / "output" / "number_health_post_state.json"
-START_HOUR = 9
+# The Stonebridge box sets NUMBER_HEALTH_START_HOUR=7 (Jeff 2026-12-16: post before the 8 AM texts);
+# the PC default stays 9.
+START_HOUR = int(os.getenv("NUMBER_HEALTH_START_HOUR", "9"))
 STOP_HOUR = 19
 MIN_GAP = 55 * 60         # seconds between checks once today's first post is out
 ERROR_POST_HOUR = 11     # still unreadable by then and nothing posted: say so once

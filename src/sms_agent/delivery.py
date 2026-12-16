@@ -281,8 +281,13 @@ def _message(new: list[dict]) -> str:
     # Only wordings still in the touch pools: a retired one (or a text typed by
     # hand) labels as "other:" and cannot be retired again, so naming it on
     # every alert read as if it were still being sent (Jeff, 2026-10-12).
+    try:
+        from .wording_retire import retired
+        gone = {x.get("label") for x in retired()}
+    except Exception:  # noqa: BLE001
+        gone = set()
     hot = {w: n for w, n in blocked_wordings().items()
-           if n >= WORDING_ALARM and not w.startswith("other:") and w not in WATCHED_WORDINGS}
+           if n >= WORDING_ALARM and not w.startswith("other:") and w not in WATCHED_WORDINGS and w not in gone}
     for w, n in sorted(hot.items(), key=lambda x: -x[1]):
         lines.append(f"WORDING BLOCKED AS SPAM {n}x in {WORDING_DAYS} days, retire it: {w}")
     new_spam = {it["wording"] for it in new if it["code"] == SPAM_CODE}
@@ -321,16 +326,28 @@ def run(pages: int = 2) -> dict:
     for phone in unreachable_phones({it["phone"] for it in new
                                      if it["code"] == UNREACHABLE_CODE and it["phone"]}):
         stop_unreachable(phone)
+    retired_now = []
+    if any(it["code"] == SPAM_CODE for it in new):
+        # Jeff 2026-12-16: a wording blocked 3+ times and on 20%+ of its sends in 7 days is retired; Quinn posts
+        # it with a proposed replacement. Done before the alert so the alert can say so.
+        try:
+            from . import wording_retire
+            retired_now = [x["label"] for x in wording_retire.run()]
+        except Exception as exc:  # noqa: BLE001
+            log.warning("wording retire failed: %s", exc)
     if new:
         from . import escalate
 
-        ok = escalate.alert("SMS delivery problem", _message(new), kind="delivery")
+        msg = _message(new)
+        for lab in retired_now:
+            msg += "\n" + f"RETIRED automatically (see Quinn's post for the proposed replacement): {lab}"
+        ok = escalate.alert("SMS delivery problem", msg, kind="delivery")
         if ok:
             with store.tx() as c:
                 c.executemany("UPDATE delivery_failures SET posted=1 WHERE log_id=?",
                               [(it["log_id"],) for it in new])
         log.warning("delivery: %s new undelivered text(s)", len(new))
-    return {"new_failures": len(new), "checked": len(rows)}
+    return {"new_failures": len(new), "checked": len(rows), "retired": retired_now}
 
 
 def summary_today(since_utc: str) -> dict:

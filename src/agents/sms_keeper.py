@@ -46,7 +46,8 @@ TICK_S = 60
 # Never handed to the child in practice mode: the send key and every Slack link.
 PRACTICE_DROP = ("SMRTPHONE_API_KEY", "SMS_AGENT_SLACK_WEBHOOK", "NUMBER_HEALTH_SLACK_WEBHOOK",
                  "SLACK_WEBHOOK_URL", "SMS_AGENT_DISPO_SLACK_WEBHOOK", "TEAM_COMMUNICATION_SLACK_WEBHOOK",
-                 "NUMBER_HEALTH_BOT_TOKEN", "SMS_AGENT_QUINN_BOT_TOKEN")
+                 "NUMBER_HEALTH_BOT_TOKEN", "SMS_AGENT_QUINN_BOT_TOKEN",
+                 "SMS_AGENT_PROPOSAL_API_KEY")
 
 # Number health posts as Quinn in #ai-team once live (Jeff, 2026-12-15).
 NUMBER_HEALTH_CHANNEL = os.environ.get("AGENTS_NUMBER_HEALTH_CHANNEL", "C0CPC8TFMH8")
@@ -91,6 +92,19 @@ def quinn_sms_alerts_env() -> dict:
     return out
 
 
+def proposal_env() -> dict:
+    """Jeff 2026-12-16: when a blocked wording is retired, Quinn proposes a replacement. The texting agent's own
+    AI key is not valid, so it borrows the team's (one call per retirement, rare)."""
+    try:
+        from . import config
+    except Exception:  # noqa: BLE001
+        return {}
+    if not config.ANTHROPIC_API_KEY:
+        return {}
+    return {"SMS_AGENT_PROPOSAL_API_KEY": config.ANTHROPIC_API_KEY,
+            "SMS_AGENT_PROPOSAL_MODEL": os.environ.get("AGENTS_WORDING_MODEL", "claude-sonnet-5-5")}
+
+
 def mode() -> str:
     m = (os.environ.get("AGENTS_SMS_KEEPER") or "off").strip().lower()
     return m if m in ("off", "practice", "live") else "off"
@@ -133,6 +147,7 @@ def child_env(m: str, file_env: dict | None = None) -> dict:
     if m == "live":
         env.update(quinn_number_health_env())
         env.update(quinn_sms_alerts_env())
+        env.update(proposal_env())
     if m != "live":
         for k in PRACTICE_DROP:
             env.pop(k, None)

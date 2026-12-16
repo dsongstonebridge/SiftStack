@@ -690,10 +690,40 @@ def render(touch: int, seed: str, first: str, addr: str, city: str, sender: str,
             pool, noname = ((HEIR_TOUCH4_V2, HEIR_TOUCH4_V2_NONAME) if variant == "heir"
                             else (TOUCH4_V2, TOUCH4_V2_NONAME))
     chosen = noname if not first else pool
+    chosen = live_wordings(chosen)
     n = int(hashlib.md5(seed.encode()).hexdigest(), 16)
     template = chosen[(n // (7 ** (touch - 1))) % len(chosen)]
     text = template.format(first=first, addr=fix_ordinals(addr), city=city or "the area", sender=sender)
     return re.sub(r"\s+", " ", text).strip()
+
+
+# Jeff 2026-12-16: a wording carriers keep blocking as spam is retired automatically (delivery.py), with no
+# code change: the exact template goes on the "retired_wordings" list in the agent's database and render()
+# skips it. The last wording of a list is never skipped, so a touch can never run out of copy.
+_RETIRED_CACHE: list = [0.0, frozenset()]
+
+
+def retired_wordings() -> frozenset:
+    import time
+    if time.time() - _RETIRED_CACHE[0] < 60:
+        return _RETIRED_CACHE[1]
+    got = frozenset()
+    try:
+        import json
+        from .. import store
+        raw = store.get_meta("retired_wordings") or "[]"
+        got = frozenset(x.get("template", "") for x in json.loads(raw) if isinstance(x, dict))
+    except Exception:  # noqa: BLE001  (touches.py on its own, or no database: nothing retired)
+        pass
+    _RETIRED_CACHE[0], _RETIRED_CACHE[1] = time.time(), got
+    return got
+
+
+def live_wordings(pool):
+    """The pool without retired wordings; the whole pool if that would leave nothing."""
+    gone = retired_wordings()
+    left = [t for t in pool if t not in gone]
+    return left or list(pool)
 
 
 def _touch4_v2() -> bool:

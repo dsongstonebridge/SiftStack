@@ -333,6 +333,8 @@ def run_alarms(ctx: Ctx) -> None:
     if a:
         found.append(a)
     for r in rows:
+        if not capture.is_cold_caller(r["caller"]):     # Stonebridge: caller alarms are for cold callers only
+            continue
         for a in (padded(cat, r), answer_rate(cat, r)):
             if a:
                 found.append(a)

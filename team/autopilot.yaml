@@ -409,7 +409,9 @@ stages:
     # Plan 6.2 and 6.3. A conversation is an answered call of a minute or more. The floors are the
     # newest teaching (decision D30 is yours: 150 dials a day); an alarm names what to check.
     conversation_seconds: 60
-    floors: {dials: 150}
+    floors: {dials: 200}        # Stonebridge (Jeff 11-18): the dial floor is 200; cold callers only, never Diego or Jeff
+    # Stonebridge (2026-12-15): NOT in the morning post. Its "conversation" is any answered call of 60s+, voicemails
+    # included, so it would disagree with the KPI post (Jeff's Correct-number rules). It feeds kpi_alarms only.
     floor_slack: 0.7            # only a day under 70% of the floor is called out
     dials_without_a_lead: 500
 
@@ -841,7 +843,7 @@ stages:
     capture_lines: false      # Stonebridge (Quinn step 5e): calls come from the KPI post + check-ins, not Ty's daily capture
     # Stonebridge (Jeff 2026-12-15): the read-only report jobs post nothing on their own (plan mode,
     # AGENTS_PLAN_POSTS=off); their headline and top problems ride in this one morning post.
-    report_stages: [lead_check, account_checks, sequence_watchdog, touch_audit, outreach_limits, contact_rate,
+    report_stages: [kpi_alarms, lead_check, account_checks, sequence_watchdog, touch_audit, outreach_limits, contact_rate,
                     cadence_tuner, research_results, lead_weekly]
     report_hours: 26
     report_problems: 2
@@ -1530,14 +1532,15 @@ stages:
     schedule: "19:25 Mon-Fri"
     summary: The day's numbers checked against the catalog's alarms; each one is said once, with what to check first and the list to move to.
     covers: [kpi]
-    ready_lists:
-      - {lane: ftm, preset: FTM - 02 Ready to Call}
-      - {lane: top1000, preset: Priority - 02 Ready to Call}
+    ready_lists:                # Stonebridge (2026-12-15): this account's own call presets, ladder order
+      - {lane: ftm, preset: FTM- 02 Ready to Call}
+      - {lane: top1000, preset: P1- 02 Ready to Call}
+      - {lane: agency, preset: P2- 02 Ready To Call}
     trace_check:
       label: first-to-market records
       scope_tags: [FTM]
-      waiting_preset: FTM - 00 Needs Skipped
-      no_number_preset: FTM - 01 Skipped No Numbers
+      waiting_preset: FTM- 00 Needs Skipped
+      no_number_preset: FTM- 01 Skipped No Num
     stale_days: 4
 
   goal_sheet:

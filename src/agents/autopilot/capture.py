@@ -36,6 +36,14 @@ log = logging.getLogger(__name__)
 NEW_LEAD = {"new_lead"}
 
 
+def is_cold_caller(who: str) -> bool:
+    """False for the lead manager and the owner (Stonebridge, Jeff 2026-12-15: floors and caller alarms are
+    for cold callers only; same list as the KPI check-ins, AGENTS_KPI_CHECKIN_NOT_CALLERS, default Diego,Jeff)."""
+    from ..kpi_checkins import not_callers
+    n = str(who or "").strip().lower()
+    return bool(n) and n not in not_callers() and n.split()[0] not in not_callers()
+
+
 def save(day: str, caller: str, row: dict) -> None:
     with store._LOCK, store._db() as c:
         c.execute("INSERT INTO ap_capture (day, caller, dials, answered, conversations, talk_s, owners, numbers) "
@@ -123,13 +131,17 @@ def run_capture(ctx: Ctx) -> None:
     for who, r in sorted(got.items(), key=lambda kv: -kv[1]["dials"]):
         ctx.out.line("%s: %d dials to %d owners, %d answered, %d conversation(s), %d min of talk" % (
             who, r["dials"], r["owners"], r["answered"], r["conversations"], round(r["talk_s"] / 60)))
-    leads = [e for e in activity.events("property.status.updated", since=last - timedelta(days=1), until=last)
-             if str(e["data"].get("to") or "").lower() in NEW_LEAD]
-    ctx.out.tally["new leads that day (the whole account)"] = len({e["resource"] for e in leads})
+    # Stonebridge (2026-12-15): a record that moved INTO any lead status from outside one (the alarms' own
+    # rule, kpi.new_leads), not only to New Lead: a caller may set No Contact New Lead or Warm on the call.
+    from . import kpi
+    leads = kpi.new_leads(since=last - timedelta(days=1), until=last)
+    ctx.out.tally["new leads that day (the whole account)"] = len({e["record"] for e in leads})
 
     # ---- alarms, over the trailing days
     floors = st.get("floors") or {}
     for who, r in got.items():
+        if not is_cold_caller(who):
+            continue
         f = floors.get("dials")
         if who != "unknown" and f and local_now.weekday() < 5 and 0 < r["dials"] < float(f) * float(st.get("floor_slack", 0.7)):
             ctx.out.problem("%s made %d dials on %s, under the floor of %d" % (who, r["dials"], day, int(f)))
@@ -152,8 +164,8 @@ def run_capture(ctx: Ctx) -> None:
 def _dials_since_last_lead(until: datetime) -> int | None:
     """Outbound dials since the last status change to a new lead, as far back as the log reaches.
     None when the log holds no lead at all (it cannot tell 'never' from 'before the log starts')."""
-    leads = [e for e in activity.events("property.status.updated", until=until)
-             if str(e["data"].get("to") or "").lower() in NEW_LEAD]
+    from . import kpi
+    leads = sorted(kpi.new_leads(until=until), key=lambda e: e["when"])
     if not leads:
         return None
     return sum(1 for e in activity.events(activity.DIAL, since=leads[-1]["when"], until=until)

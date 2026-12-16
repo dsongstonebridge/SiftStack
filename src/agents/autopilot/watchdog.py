@@ -28,6 +28,7 @@ import logging
 from datetime import datetime, timedelta
 
 from . import activity
+from .crm import rows_of
 from .stages import Ctx, addr, status_of
 
 log = logging.getLogger(__name__)
@@ -78,6 +79,20 @@ def _produced(ctx: Ctx, e: dict, then: dict, until: datetime, state: dict) -> li
     return missing
 
 
+def _switched_on(ctx: Ctx) -> dict | None:
+    """Stonebridge (Jeff 2026-12-16): title -> is it switched on, for the account's sequences. A rule for
+    a sequence that is off, or that this account does not have (a playbook's names are Ty's until set),
+    cannot fire, so checking it only cries wolf ("[NEW] No Contact New Lead" is off here and was
+    flagged as a miss). None when the list cannot be read: then every rule is checked, as before."""
+    try:
+        rows = rows_of(ctx.crm.call("/api/internal/sequence/?limit=999"))
+    except Exception:  # noqa: BLE001
+        return None
+    if not rows:
+        return None
+    return {str(r.get("title") or "").strip().lower(): bool(r.get("is_active")) for r in rows}
+
+
 def run_watchdog(ctx: Ctx) -> None:
     st = ctx.stage
     window = timedelta(hours=float(st.get("window_hours", 24)))
@@ -92,8 +107,13 @@ def run_watchdog(ctx: Ctx) -> None:
     state: dict = {}
     total = missed_all = 0
     max_reads = int(st.get("max_record_reads", 60))
+    on = _switched_on(ctx)
     for rule in st.get("expect") or []:
         name = str(rule.get("name") or rule["when"].get("event"))
+        if on is not None and not on.get(name.strip().lower()):
+            ctx.out.tally["%s: not checked (%s)" % (
+                name, "switched off in DataSift" if name.strip().lower() in on else "no sequence by that name")] = 1
+            continue
         triggers = [e for e in activity.events(rule["when"].get("event") or "", since=since, until=until)
                     if e["resource"] and _matches(e, rule["when"])]
         # One trigger per record is enough: a tag added twice in a day is one expectation.

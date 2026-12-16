@@ -660,6 +660,22 @@ def _run(check, tmp, store, activity, attempts, audit, budget, gate, lanecheck, 
           "each sequence that missed is named with what it failed to produce")
     check(sw.tally.get("Sold tag to Sold: fired") == 1, "a record that already had the status counts as fired, read off the record")
 
+    # Stonebridge (Jeff 2026-12-16): a sequence switched off in DataSift, or one the account does not have, is not checked
+    crm_off = FakeCRM([q1, q2, q3, q4])
+    crm_off.log_rows = copy.deepcopy(crm_q.log_rows)
+    plain_call = crm_off.call
+    def _seq_call(path, method="GET", body=None, headers=None, _plain=plain_call):
+        if path.startswith("/api/internal/sequence/"):
+            return {"results": [{"title": "Sold tag to Sold", "is_active": False}]}
+        return _plain(path, method, body, headers)
+    crm_off.call = _seq_call
+    activity.reset()
+    sw2 = sweep.run("k_watch", crm=crm_off, now=T0, pol=pol)
+    check(not sw2.problems and sw2.acted == 0
+          and sw2.tally.get("Sold tag to Sold: not checked (switched off in DataSift)") == 1
+          and sw2.tally.get("Call New Lead: not checked (no sequence by that name)") == 1,
+          "a sequence that is off, or not in this account, is skipped and says why, never called a miss")
+
     # ------------------------------------------------------------------ the touch audit
     print("  touch audit")
     activity.reset()

@@ -34,8 +34,39 @@ def _is_discord(url: str) -> bool:
     return "discord.com" in (url or "")
 
 
+def _post_as_quinn(text: str, blocks: Optional[list] = None) -> bool:
+    """Jeff 2026-12-16: Quinn owns texting, so on the Stonebridge box these posts go to #quinn-ops under
+    Quinn's name and picture (set only by the box in live mode). Any failure returns False and the
+    webhook below is used, so an alert is never lost."""
+    import os
+    tok = os.getenv("SMS_AGENT_QUINN_BOT_TOKEN", "").strip()
+    ch = os.getenv("SMS_AGENT_QUINN_CHANNEL", "").strip()
+    if not (tok and ch):
+        return False
+    body: dict = {"channel": ch, "text": text, "unfurl_links": False}
+    if blocks:
+        body["blocks"] = blocks
+    for k in ("username", "icon_url"):
+        v = os.getenv("SMS_AGENT_QUINN_" + k.upper(), "").strip()
+        if v:
+            body[k] = v
+    try:
+        r = requests.post("https://slack.com/api/chat.postMessage", json=body, timeout=15,
+                          headers={"Authorization": "Bearer " + tok})
+        ans = r.json()
+    except (requests.RequestException, ValueError) as exc:
+        log.warning("post as Quinn failed (%s); using the webhook", exc)
+        return False
+    if ans.get("ok"):
+        return True
+    log.warning("post as Quinn refused (%s); using the webhook", ans.get("error"))
+    return False
+
+
 def _post(text: str, blocks: Optional[list] = None,
           program: str = "") -> bool:
+    if program not in ("buyer", "dispo") and _post_as_quinn(text, blocks):
+        return True
     if program in ("buyer", "dispo"):
         url = (config.DISPO_SLACK_WEBHOOK_URL
                or config.SLACK_WEBHOOK_URL)

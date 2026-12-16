@@ -1096,7 +1096,7 @@ stages:
     kind: leadtasks
     job: stabm
     owner: ops
-    mode: "plan"     # Stonebridge (Jeff 2026-12-16): practice first; Jeff sees the exact list, then live
+    mode: "live"     # Stonebridge (Jeff 2026-12-16): practice run showed the list; Jeff: "switch it live and change it right now"
     schedule: "07:47 Mon-Fri"   # after lead_tasks (07:45) made the missing tasks, before lead_check (07:50)
     summary: "Every lead's STABM: assigned (to the lead manager when nobody is), its card on the Lead Management board in its status's column, and its own stage's task in place of another stage's. Leads holding a task a person made are named, never touched."
     # Jeff 2026-12-16: "the goal was for Micah to make sure that every lead had the perfect STABM cause he handles leads".

@@ -37,7 +37,7 @@ from .. import store
 from . import activity, budget, drips, gate, lanes, ledger, windows
 from . import leadclock
 from . import leadroutes as routes
-from .stages import Ctx, addr, phone_payload, phone_tier, tag_titles
+from .stages import Ctx, addr, assignee_of, phone_payload, phone_tier, tag_titles
 
 log = logging.getLogger(__name__)
 
@@ -264,7 +264,7 @@ def run_weekly(ctx: Ctx) -> None:
         for u, row in rows.items():
             owner = (row.get("owner") or {}).get("uuid") or ""
             talked, how = leadclock.last_conversation(owner, u, seconds=conv, notes=False)
-            if any_note and talked:
+            if any_note and talked and st.get("note_gaps", True):   # Stonebridge (Jeff 12-16): note_gaps false
                 if not _note_since(u, owner, talked - timedelta(minutes=5)):
                     found["a conversation with no note after it"].append("%s (a %s on %s)" % (
                         addr(row), how, routes.nice_day(talked, tz)))
@@ -408,14 +408,16 @@ def new_distress(ctx: Ctx, rec: dict, row: dict | None, new_lists: list[str]) ->
                                                              "task": routes.task_id(r)}, now=ctx.now, tz=tz)
         ctx.out.tally["tasks for a lead that gained a list"] += 1
         ctx.out.line("%s: gained %s, a task for the lead manager due today%s" % (
-            addr(rec), ", ".join(new_lists), "; its confirmed number is marked to verify and it goes to research" if obit else ""))
+            addr(rec), ", ".join(new_lists), "; its confirmed number is marked to verify and it goes to research" if obit and st.get("obit_research", True) else ""))
     if not obit:
         return True
     ow = rec.get("owner") or {}
     mark = str(st.get("stale_tag") or "Verify Number")
     confirmed = [p for p in (ow.get("phones") or []) if str(p.get("status") or "").upper() == "CORRECT"
                  and mark not in tag_titles(p)]
-    if confirmed and ow.get("uuid"):
+    # Stonebridge (Jeff 2026-12-16): off here. It rewrites the owner's phones (owner records are written only
+    # when Jeff says so, and this path has wiped phone statuses before).
+    if confirmed and ow.get("uuid") and st.get("obit_mark_numbers", True):
         ctx.change(u, "phones", [phone_payload(p, phone_tier(p)) for p in confirmed], [p.get("number") for p in confirmed])
         ctx.write("mark number", ctx.crm.upsert_phones, ow["uuid"], [phone_payload(p, phone_tier(p), [mark]) for p in confirmed])
         ctx.out.tally["confirmed numbers marked to verify (a new obituary)"] += len(confirmed)
@@ -425,6 +427,8 @@ def new_distress(ctx: Ctx, rec: dict, row: dict | None, new_lists: list[str]) ->
                   "confirm who answers before talking about the house." % routes.nice_day(ctx.now, tz))
         if ctx.live:
             ledger.event(ctx.run_id, st.id, u, "lead_task", {"why": "obituary note"}, now=ctx.now, tz=tz)
+    if not st.get("obit_research", True):
+        return True       # Stonebridge (Jeff 2026-12-16): research is paid; it runs only when Jeff asks
     if queue_research(ctx, rec, row) == "waiting" and ctx.live:
         ledger.set_fact(u, "research_wanted", {"why": "a new obituary on a lead", "at": ctx.now.isoformat(timespec="seconds")})
     return True
@@ -471,8 +475,125 @@ def flush_research(ctx: Ctx, max_reads: int = 5) -> None:
             ledger.set_fact(u, "research_wanted", None)
 
 
+# ---------------------------------------------------------------------- Stonebridge: STABM, every morning
+# Jeff 2026-12-16: "the goal was for Micah to make sure that every lead had the perfect STABM cause he
+# handles leads". Status is moved by the lead clock and Task by run_missing; this job does the rest a
+# machine can do: Assignee (a lead with nobody on it goes to the lead manager), Board (the card exists and
+# sits in the column of its STATUS, the status being the boss) and the Task that belongs to another stage
+# (a sequence-made task from a different stage gives way to this stage's own). Message (the note after a
+# talk) is a person's: not listed (Jeff: Diego does not need that list).
+#
+# Card moves may fire the column's own DataSift sequence, as a drag would. Only columns whose sequence
+# mirrors the status sequence (Hot, Warm, Cold, Nurture) or has none (New Lead, No Contact, off) are ever
+# moved into: Ghosting, Dead, Not Interested and the offer columns are never touched. Those sequences clear
+# every task, so a lead holding a task a PERSON made (an appointment, a hand-dated call) is skipped and
+# named, never fixed: a task whose maker cannot be proven a machine counts as a person's.
+STABM_TARGETS = ("new_lead", "no_contact", "nurture", "cold", "warm", "hot")
+
+
+def run_stabm(ctx: Ctx) -> None:
+    st = ctx.stage
+    ph = routes.phases(st)
+    tz = ctx.policy.tz
+    lm = str(st.get("lead_manager_id") or "")
+    targets = {str(x) for x in (st.get("card_targets") or STABM_TARGETS)}
+    synced = leadclock.sync_logs(ctx, ("board", "state"))
+    rows = routes.status_rows(ctx, [str(s) for s in (st.get("statuses") or lanes.LEAD_STATUS_VALUES)],
+                              cap=int(st.get("max_scan", 2000)))
+    ctx.out.found = len(rows)
+    board = routes.stage_board(ctx, "lead", ph)
+    if not board.columns:
+        ctx.out.problem("the %s board's columns could not be read; no card was checked" % board.title)
+    where, unknown = (routes.cards_by_record(ctx.crm, list(board.columns), cap=int(st.get("max_cards", 500)))
+                      if board.columns else ({}, 0))
+    if unknown:
+        ctx.out.tally["cards whose record the log cannot name"] = unknown
+    stage_presets = {str(r.get("preset") or "").lower(): k for k, r in ph.items() if r.get("board") == "lead" and r.get("preset")}
+    max_reads, max_fix = int(st.get("max_reads", 80)), int(st.get("max_fix", 40))
+    reads = fixed = 0
+    done: dict[str, int] = defaultdict(int)
+    skipped: list[str] = []
+    state: dict = {}
+    for row in rows:
+        u, street, status = row["uuid"], addr(row), lanes.status_of(row)
+        phase = routes.status_phase(status, ph)
+        w = where.get(u) or {}
+        target = board.find(ph[phase]["column"]) if (phase in targets and board.columns) else ""
+        need_assign = bool(lm) and not assignee_of(row)
+        need_card = bool(target) and synced and w.get("column") != target
+        open_t = routes.open_tasks(u) if synced else []
+        ours = routes.our_tasks(u)
+        own_preset = str(ph[phase].get("preset") or "").lower() if phase else ""
+        wrong = [t for t in open_t if routes.made_by_machine(t, ours) and str(t["title"]).lower() in stage_presets
+                 and own_preset and str(t["title"]).lower() != own_preset]
+        if not (need_assign or need_card or wrong):
+            continue
+        if fixed >= max_fix or reads >= max_reads or state.get("broken"):
+            ctx.out.tally["left for the next run (cap)"] += 1
+            continue
+        reads += 1
+        rec = ctx.crm.record(u)
+        if lanes.status_of(rec) != status:
+            ctx.out.tally["status changed since the search (left for the next run)"] += 1
+            continue
+        if not ctx.passes(rec, "task", row=row):
+            continue
+        why: list[str] = []
+        if need_assign and not assignee_of(rec):
+            ctx.change(u, "assign", None, lm)
+            ctx.write("assign the lead manager", ctx.crm.assign, u, lm)
+            if ctx.live:
+                ledger.event(ctx.run_id, st.id, u, "stabm_assign", {"to": lm}, now=ctx.now, tz=tz)
+            done["assigned to the lead manager"] += 1
+            why.append("assigned to Diego (it had nobody)")
+        hand = [t for t in open_t if not routes.made_by_machine(t, ours)]
+        if (need_card or wrong) and hand:
+            skipped.append("%s (%s)" % (street, hand[0]["title"] or "a task"))
+        elif need_card:
+            col_name = ph[phase]["column"]
+            if w.get("card"):
+                ctx.change(u, "card_move", {"card": w["card"], "column": w["column"]}, {"card": w["card"], "column": target})
+                ctx.write("move the card to match the status", routes.move_card, ctx.crm, w["column"], w["card"], target, "")
+                done["cards moved to match the status"] += 1
+                why.append("card moved from %s to %s (status %s)" % (board.name(w["column"]) or "?", col_name, status))
+            else:
+                r = ctx.write("add the missing card", routes.create_card, ctx.crm, target, u)
+                ctx.change(u, "card_create", None, {"card": (r or {}).get("uuid") or "", "column": target, "kind": "lead"})
+                done["cards added"] += 1
+                why.append("card added in %s (it had none)" % col_name)
+        elif wrong:
+            have_own = any(str(t["title"]).lower() == own_preset for t in open_t)
+            if not have_own:
+                res = create_from_preset(ctx, rec, ph[phase]["preset"], "the task of its own stage", state)
+                if res != "created":
+                    skipped.append("%s (could not make its %s task)" % (street, ph[phase]["preset"]))
+                    continue
+            for t in wrong:
+                ctx.change(u, "task_delete", {"title": t["title"], "due": routes.iso_z(t["due"]) if t.get("due") else ""}, None)
+                ctx.write("remove the other stage's task", routes.delete_task, ctx.crm, t["task"])
+            done["tasks swapped for the stage's own"] += 1
+            why.append("%s task replaced with %s (status %s)" % (wrong[0]["title"], ph[phase]["preset"], status))
+        if why:
+            fixed += 1
+            ctx.out.line("%s: %s" % (street, "; ".join(why)))
+    for k, v in done.items():
+        ctx.out.tally[k] = v
+    if skipped:
+        ctx.out.problem("%d lead(s) left as they are because they hold a task a person made (moving the card "
+                        "would clear it): %s" % (len(skipped), "; ".join(skipped[:4])))
+    ctx.out.acted = fixed
+    if fixed:
+        ctx.out.head = "STABM: %s %d lead(s): %s." % ("fixed" if ctx.live else "would fix", fixed,
+                                                       ", ".join("%d %s" % (v, k) for k, v in done.items()))
+    else:
+        ctx.out.head = "STABM: every one of %d lead(s) has its assignee, its card in the right column and its own task." % len(rows)
+
+
 def run_leadtasks(ctx: Ctx) -> None:
     job = str(ctx.stage.get("job") or "missing").strip().lower()
+    if job == "stabm":
+        run_stabm(ctx)
+        return
     if job == "weekly":
         run_weekly(ctx)
     elif job == "nurture":

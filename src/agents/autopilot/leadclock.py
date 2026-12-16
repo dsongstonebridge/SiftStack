@@ -121,9 +121,23 @@ def fire_mode(stage) -> str:
 
 
 # ---------------------------------------------------------------------- the shared log copy
+def login_problem(ctx: Ctx) -> None:
+    """Stonebridge (Jeff 2026-12-16): with smrtPhone's login out, a voicemail cannot be told from a talk and
+    counts as one again. Said out loud on every lead stage's run for a day after it last happened."""
+    raw = store.kv_get("vmcheck:login")
+    try:
+        at = datetime.fromisoformat(raw) if raw else None
+    except ValueError:
+        at = None
+    if at and ctx.now - at < timedelta(hours=24):
+        ctx.out.problem("smrtPhone's login has run out, so long voicemails count as conversations again until it is "
+                        "renewed (update the SMRTPHONE_COOKIES secret on the box)")
+
+
 def sync_logs(ctx: Ctx, groups=("state", "calls", "texts", "board", "notes")) -> bool:
     """Bring the log groups a lead stage reads up to now. False means at least one is behind, and
     the caller must not read silence in the log as silence from the seller."""
+    login_problem(ctx)
     ok = True
     for g in groups:
         if g not in activity.GROUPS:
@@ -172,6 +186,8 @@ def is_voicemail(e: dict) -> bool:
     except Exception:  # noqa: BLE001
         return False
     if got.get("status") != "ok":
+        if got.get("status") == "login":
+            store.kv_set("vmcheck:login", datetime.now(timezone.utc).isoformat(timespec="seconds"))
         return False
     lines = [ln for ln in str(got.get("text") or "").splitlines() if ln.strip()]
     first = lines[0].split(":", 1)[-1] if lines else ""
@@ -1042,6 +1058,10 @@ def _speed_handoff(ctx: Ctx, st) -> None:
     handed: dict[str, datetime] = {}
     for e in activity.events("property.assigned", since=ctx.now - window):
         if e["resource"] and str(e["data"].get("to") or "") == lm_id:
+            # Stonebridge (Jeff 2026-12-16): Micah's STABM job assigning an unassigned old lead is not a new lead
+            # handed over, so it never starts the 5- and 15-minute pings.
+            if ledger.events(e["resource"], "stabm_assign"):
+                continue
             handed.setdefault(e["resource"], e["when"])          # the FIRST hand-off in the window
     reads = {"n": 0, "max": int(st.get("max_reads", 20))}
     open_now = ctx.policy.in_business_hours(ctx.now)

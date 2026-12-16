@@ -359,7 +359,7 @@ stages:
   sequence_watchdog:
     kind: watchdog
     owner: ops
-    mode: "plan"     # ships in plan; CLAUDE.md, Demo, plan, live, says how to turn a job on
+    mode: "live"     # Stonebridge (Jeff 2026-12-16): live. "They do more than look: they alert in Slack."
     schedule: "07:20 daily"
     summary: Yesterday's sequence triggers checked against what each sequence should have produced; only failures are posted.
     # A sequence that does not fire leaves no error anywhere. The sold sequence missed about half of
@@ -392,7 +392,7 @@ stages:
   touch_audit:
     kind: audit
     owner: ops
-    mode: "plan"     # ships in plan; CLAUDE.md, Demo, plan, live, says how to turn a job on
+    mode: "live"     # Stonebridge (Jeff 2026-12-16): live. "They do more than look: they alert in Slack."
     schedule: "07:30 daily"
     summary: Every dial and mail piece from yesterday checked against the gate; anything that should not have gone out is named.
     call_hours: "09:00-19:00"   # people call until 7pm Eastern (plan 4.6)
@@ -434,7 +434,7 @@ stages:
   lead_check:
     kind: leadcheck
     owner: ops
-    mode: "plan"     # ships in plan; CLAUDE.md, Demo, plan, live, says how to turn a job on
+    mode: "live"     # Stonebridge (Jeff 2026-12-16): live. "They do more than look: they alert in Slack."
     schedule: "07:50 Mon-Fri"   # Stonebridge: before the 08:00 digest that carries its findings
     summary: Every lead checked for an open task, an assignee and a confirmed number; what is missing goes to the lead manager.
     # Plan 2.7 and 2.12. The missing task itself is created by lead_tasks five minutes earlier; this
@@ -447,6 +447,8 @@ stages:
     gate_allow: []
     research_per_day: 2
     stale_tag: Verify Number
+    obit_mark_numbers: false   # Stonebridge (Jeff 2026-12-16): never rewrite the owner's phones from here
+    obit_research: false       # Stonebridge (Jeff 2026-12-16): research is paid; only when Jeff asks
     # Stonebridge: the people who work leads (Diego = lead manager, Jeff takes leads over after).
     # Stage-level so Russell's full_attempt (people.callers) is not changed. Never Eric (fired 12-08).
     callers: [Diego, Jeff]
@@ -830,7 +832,7 @@ stages:
   autopilot_digest:
     kind: digest
     owner: ops
-    mode: "plan"     # ships in plan; CLAUDE.md, Demo, plan, live, says how to turn a job on
+    mode: "live"     # Stonebridge (Jeff 2026-12-16): live. "They do more than look: they alert in Slack."
     schedule: "08:00 Mon-Fri"
     summary: The morning readout of the three pipelines, what the autopilot did, what it cost, what waits on a person.
     # Stonebridge (Jeff 2026-12-08): every call rung, the deep prospecting rungs and Tier 2, by his titles. Mail is
@@ -843,8 +845,9 @@ stages:
     capture_lines: false      # Stonebridge (Quinn step 5e): calls come from the KPI post + check-ins, not Ty's daily capture
     # Stonebridge (Jeff 2026-12-15): the read-only report jobs post nothing on their own (plan mode,
     # AGENTS_PLAN_POSTS=off); their headline and top problems ride in this one morning post.
-    report_stages: [kpi_alarms, lead_check, account_checks, sequence_watchdog, touch_audit, outreach_limits, contact_rate,
-                    cadence_tuner, research_results, lead_weekly]
+    # Jeff 2026-12-16: the checks are live and post their own alerts (problems to the issues channel), so only
+    # the report jobs still in plan ride here; the live ones would say it twice.
+    report_stages: [contact_rate, cadence_tuner, research_results]
     report_hours: 26
     report_problems: 2
     task_lines:
@@ -1089,11 +1092,30 @@ stages:
     max_create: 50
     max_reads: 80
 
+  lead_stabm:
+    kind: leadtasks
+    job: stabm
+    owner: ops
+    mode: "plan"     # Stonebridge (Jeff 2026-12-16): practice first; Jeff sees the exact list, then live
+    schedule: "07:47 Mon-Fri"   # after lead_tasks (07:45) made the missing tasks, before lead_check (07:50)
+    summary: "Every lead's STABM: assigned (to the lead manager when nobody is), its card on the Lead Management board in its status's column, and its own stage's task in place of another stage's. Leads holding a task a person made are named, never touched."
+    # Jeff 2026-12-16: "the goal was for Micah to make sure that every lead had the perfect STABM cause he handles leads".
+    drive: status
+    follow_on: {nurture: {status: "Nurture New Lead"}}
+    gate_allow: [lead]
+    board: Lead Management
+    task_assignee: preset
+    lead_manager_id: "49dc300f-a1e1-422d-a7f6-c78991a40905"   # Diego (Stonebridge lead manager). When the lead manager changes, change this.
+    card_targets: [new_lead, no_contact, nurture, cold, warm, hot]   # columns whose sequence mirrors the status one, or has none
+    max_fix: 40
+    max_reads: 80
+
   lead_weekly:
     kind: leadtasks
     job: weekly
     owner: ops
-    mode: "plan"     # ships in plan; CLAUDE.md, Demo, plan, live, says how to turn a job on
+    mode: "live"     # Stonebridge (Jeff 2026-12-16): live. "They do more than look: they alert in Slack."
+    note_gaps: false   # Stonebridge (Jeff 2026-12-16): Diego does not need the conversation-with-no-note list
     schedule: "Wed 08:20"
     summary: The weekly deeper pass on every lead, card against status, notes after conversations, overdue and undated tasks, and the check presets themselves.
     # Plan 2.7. Reads only.
@@ -1390,7 +1412,7 @@ stages:
   outreach_limits:
     kind: limits
     owner: ops
-    mode: "plan"     # ships in plan; CLAUDE.md, Demo, plan, live, says how to turn a job on
+    mode: "live"     # Stonebridge (Jeff 2026-12-16): live. "They do more than look: they alert in Slack."
     schedule: ["19:20 Mon-Fri", "07:25 daily"]   # the evening run checks today so far, the morning run all of yesterday
     summary: The day's dials and texts checked against the outreach limits; every one broken is named by caller and by a number's last four digits.
     # Plan 4.6. These numbers are also what every text stage asks before it stages anything
@@ -1528,7 +1550,7 @@ stages:
   kpi_alarms:
     kind: alarms
     owner: ops
-    mode: "plan"     # ships in plan; CLAUDE.md, Demo, plan, live, says how to turn a job on
+    mode: "live"     # Stonebridge (Jeff 2026-12-16): live. "They do more than look: they alert in Slack."
     schedule: "19:25 Mon-Fri"
     summary: The day's numbers checked against the catalog's alarms; each one is said once, with what to check first and the list to move to.
     covers: [kpi]
@@ -2126,7 +2148,7 @@ stages:
   account_checks:
     kind: accountchecks
     owner: ops
-    mode: "plan"     # ships in plan; CLAUDE.md, Demo, plan, live, says how to turn a job on
+    mode: "live"     # Stonebridge (Jeff 2026-12-16): live. "They do more than look: they alert in Slack."
     schedule: "07:25 Mon-Fri"
     summary: The account's own automations read for what they get wrong (a sequence text that keeps failing, a sequence that texts records that are not leads, tasks on someone who is not a caller, tasks that do not fit their record).
     window_days: 7              # the sequence text checks read this many days of the log copy

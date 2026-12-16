@@ -128,6 +128,7 @@ Every agent on docs/agents.json (the public org chart), the team workflow that r
 | lead_clock | autopilot stage | none: not on the org chart yet |
 | lead_drips | autopilot stage | none: not on the org chart yet |
 | lead_tasks | autopilot stage | none: not on the org chart yet |
+| lead_stabm | autopilot stage | none: not on the org chart yet |
 | lead_weekly | autopilot stage | none: not on the org chart yet |
 | lead_exits | autopilot stage | none: not on the org chart yet |
 | ftm_registry_scrub | autopilot stage | none: not on the org chart yet |

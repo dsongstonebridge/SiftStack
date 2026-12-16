@@ -251,15 +251,24 @@ def spread_number(numbers: list[str], load: dict) -> str:
     batch is split across every number that passes instead of one. Load is
     today's real sends plus what this batch has already given each number.
     """
+    # Clean first (Jeff, 2026-12-16): a number no carrier flags is used before one with a flag; a
+    # flagged number takes new starts only once every cleaner number is full for the day.
     ranked = []
     for n in numbers:
         if not available_health(n) or not _clean_enough(n):
             continue
-        ranked.append((store.sends_today(n) + load.get(n, 0), n))
+        used = store.sends_today(n) + load.get(n, 0)
+        cap = cap_for(n)
+        full = 1 if cap and used >= cap else 0
+        flags = 0
+        if config.NUMBER_HEALTH_CHECK:
+            from . import number_health
+            flags = number_health.flag_count(n) or 0
+        ranked.append((full, flags, used, n))
     if not ranked:
         log.warning("no healthy number to start deep-prospect records on today")
         return ""
-    return min(ranked)[1]
+    return min(ranked)[3]
 
 
 def daily_number(numbers: list[str]) -> str:

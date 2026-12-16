@@ -989,7 +989,7 @@ stages:
     # Both pings go to the lead manager. A new lead manager = change lead_manager_id (and people) only.
     start_on: handoff
     lead_manager_id: "49dc300f-a1e1-422d-a7f6-c78991a40905"   # Diego
-    lead_statuses: ["New Lead", "Warm Lead", "Hot Lead"]
+    lead_statuses: ["New Lead", "Warm Lead", "Hot Lead", "Cold Lead"]   # Jeff 2026-12-16: Cold Lead pings too
     also_stops: ["a8b50d91-e051-40fa-975d-b92c8e6b0aa4"]      # Jeff: his call counts too
     lead_manager: "Diego"       # fallback name if the call log has never named the lead manager
     owner_label: Jeff           # Ty's path only (start_on unset)

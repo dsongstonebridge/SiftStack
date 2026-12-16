@@ -48,6 +48,26 @@ MIN_GAP = 55 * 60         # seconds between checks once today's first post is ou
 ERROR_POST_HOUR = 11     # still unreadable by then and nothing posted: say so once
 
 
+def _pool() -> set[str]:
+    """The numbers that send texts now (SMRTPHONE_NUMBERS), as 10 digits. Empty = not set."""
+    out = set()
+    for raw in os.getenv("SMRTPHONE_NUMBERS", "").split(","):
+        d = "".join(ch for ch in raw if ch.isdigit())[-10:]
+        if len(d) == 10:
+            out.add(d)
+    return out
+
+
+def only_pool(data: dict) -> dict:
+    """Jeff 2026-12-16: a number deleted from smrtPhone (12-15: ...6446, ...1187, ...9459) stays on
+    NumberVerifier but gets no new checks, so the post listed it as "today's check not in yet" and
+    promised an update that never came. Only numbers in the sending pool are shown and waited for.
+    With no pool set (or none of them monitored) everything is shown, as before."""
+    pool = _pool()
+    kept = {n: row for n, row in data.items() if n[-10:] in pool}
+    return kept if pool and kept else data
+
+
 def _fmt(n: str) -> str:
     return f"({n[:3]}) {n[3:6]}-{n[6:]}"
 
@@ -164,7 +184,7 @@ def run(now: dt.datetime, dry: bool = False, fetch=number_health.fetch) -> str:
     tags = [t.strip() for t in os.getenv("NUMBER_HEALTH_TAG_SLACK_IDS", "").split(",") if t.strip()]
 
     try:
-        data = fetch()
+        data = only_pool(fetch() or {})
         if not data:
             raise RuntimeError("NumberVerifier returned no monitored numbers")
     except Exception as exc:  # noqa: BLE001 - retried on the next run

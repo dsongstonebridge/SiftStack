@@ -215,3 +215,35 @@ per-reply cost, Jeff's call. Parked ideas, not to build unprompted: text touch
 N on the day of call attempt N; Slack thread per replying number (needs a
 Slack app, the webhook cannot thread).
 
+
+## Realtor text blast from 918-921-7981 (Jeff, 2026-12-16)
+
+One text about a possible listing to agents at Tulsa low-fee brokerages. These people are not in
+DataSift; the list lives in `output/realtor_blast/` (gitignored: names and phones never go in git)
+and in the `realtor_blast` table of the SMS agent database. Code: `src/sms_agent/realtor_blast.py`.
+
+- **921-7981 is its own "Realtor" pool** in `SMRTPHONE_NUMBERS` (box `sms.env` and PC `.env`); Diego's
+  seller pool is the other 5. The fallback pool never offers a reserved pool's number
+  (`SMS_AGENT_RESERVED_POOLS`, default `realtor`). About 500 seller threads already on 7981 keep it
+  (sticky): their follow-ups still go out from 7981.
+- **Cap 50 a day on 7981, counting every text it sends** (seller follow-ups included), rechecked before
+  each text; whoever is not reached rolls to the next day (`day <= N`).
+- **Wordings are Jeff's** (`<SMS_AGENT_DATA_DIR>/realtor_blast/wordings.txt`, blocks separated by `---`,
+  `{first}` = first name). Nothing sends while the file is empty or holds a placeholder.
+- **Replies:** `engine.handle_inbound` hands a reply from a texted agent to `realtor_blast.handle_reply`
+  before any CRM lookup. Never an automatic answer. STOP / wrong number is suppressed + smrtPhone
+  do-not-text; everything else posts to #SMS (webhook, not the Micah bot) tagging Jeff
+  (`SMS_AGENT_REALTOR_SLACK_ID`).
+- **Who is on the list:** OREC roster agents at a LOCAL branch of Platinum, Epique, HomeSmart, Realty
+  ONE Group Dreamers, eXp (Tulsa branches), Fathom (Tulsa), JPAR Reliance. Numbers only when marked
+  cell/mobile or of unclear type (never office/main, the office number, or one shared by 3+ agents).
+  Epique's license is statewide, so an Epique agent counts as local only with a 918/539 number.
+  Built by `output/realtor_blast/build_sheet.py` from `output/realtor_blast/phones/`.
+- **Phone sources that worked:** HomeSmart agent finder feed (virtusmart `franchise/agents/search`),
+  Epique directory feed (`epiquerealty.com/api-site/agent/search/condition`, carries the license
+  number). **Blocked or none:** realtor.com (429 block page 12-16), eXp (reCAPTCHA), Platinum, Realty
+  ONE Group, Fathom (no public roster found). Homes.com numbers are call-tracking proxies: never use.
+- **On the box:** `python -m agents.sms_run realtor_blast load --sheet ... | stage --day N | status`;
+  the send runs detached: `setsid nohup python -m agents.sms_run realtor_blast send --day N --confirm
+  > /data/sms_agent/logs/realtor_blast.log 2>&1 &`. Undo the pool change: restore
+  `/data/sms_agent/sms.env.before-realtor-1216` (PC: `output/env.before-realtor-1216`).

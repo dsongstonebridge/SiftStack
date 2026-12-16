@@ -65,7 +65,9 @@ def _post_as_quinn(text: str, blocks: Optional[list] = None) -> bool:
 
 def _post(text: str, blocks: Optional[list] = None,
           program: str = "") -> bool:
-    if program not in ("buyer", "dispo") and _post_as_quinn(text, blocks):
+    # program "realtor" (the realtor blast, Jeff 2026-12-16: "sms channel is fine") skips the bot and
+    # goes to the #SMS webhook below.
+    if program not in ("buyer", "dispo", "realtor") and _post_as_quinn(text, blocks):
         return True
     if program in ("buyer", "dispo"):
         url = (config.DISPO_SLACK_WEBHOOK_URL

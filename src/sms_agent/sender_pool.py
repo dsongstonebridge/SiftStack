@@ -166,6 +166,9 @@ def forced_pool():
     return _FORCED_POOL
 
 
+RESERVED_POOLS = {p.strip().lower() for p in config._env("SMS_AGENT_RESERVED_POOLS", "realtor").split(",") if p.strip()}
+
+
 def pool(owner: str = "") -> list[str]:
     """The numbers available to this caller, or everything when unbound."""
     if _FORCED_POOL:
@@ -181,7 +184,11 @@ def pool(owner: str = "") -> list[str]:
             if name and name.strip().lower() == owner.strip().lower():
                 return list(numbers)
         log.warning("no number pool for %r; falling back to the full pool", owner)
-    return config.numbers()
+    # A reserved pool (the realtor blast number, Jeff 2026-12-16) never starts a seller or buyer
+    # conversation through the fallback. A thread already on it keeps it (assign()'s sticky check).
+    reserved = {n for name, nums in pools.items()
+                if (name or "").strip().lower() in RESERVED_POOLS for n in nums}
+    return [n for n in config.numbers() if n not in reserved]
 
 
 # Which PROGRAM a number belongs to. The pools are disjoint by

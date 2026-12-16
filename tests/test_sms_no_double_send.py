@@ -93,7 +93,7 @@ check("undelivered texts recorded (delivered ignored)", r1.get("new_failures") =
 # Jeff 2026-12-16: 3 spam blocks of one pool wording (on 100% of its sends here) retire it automatically, with
 # Quinn's own post (a proposal needs an AI key; none in tests). The delivery post says it was retired.
 alerts = [p for p in posted if p[0] == "SMS delivery problem"]
-retires = [p for p in posted if p[0].startswith("Quinn: retired")]
+retires = [p for p in posted if p[0].endswith(": retired a text wording carriers keep blocking")]
 check("one #SMS post listing them", len(alerts) == 1 and "4 text(s) NOT delivered" in alerts[0][1])
 check("same wording with different names counts together, retired automatically",
       len(retires) == 1 and "RETIRED automatically" in alerts[0][1] and "3 of 3 sends" in retires[0][1])

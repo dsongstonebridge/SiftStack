@@ -28,6 +28,11 @@ from datetime import datetime, timedelta, timezone
 from . import config, store
 from .knowledge import touches
 
+
+def _ops_name() -> str:
+    """Who posts for texting on the box (Jeff 2026-12-16: Quinn became Micah); the box sets the name."""
+    return (os.environ.get("SMS_AGENT_QUINN_USERNAME") or "Micah").strip() or "Micah"
+
 log = logging.getLogger(__name__)
 
 MIN_BLOCKS = 3
@@ -268,7 +273,7 @@ def run(now: datetime | None = None, ask=None, post=None) -> list[dict]:
                 lines.append("Why: " + why)
         else:
             lines.append("No replacement proposed: " + why)
-        (post or escalate.alert)("Quinn: retired a text wording carriers keep blocking", "\n".join(lines),
+        (post or escalate.alert)(_ops_name() + ": retired a text wording carriers keep blocking", "\n".join(lines),
                                  kind="delivery")
     store.set_meta(META, json.dumps(have + new))
     return new

@@ -449,6 +449,16 @@ check("fallback: not needed when the owner has a Dial First",
       res["family_fallback"]["status"] == "not needed" and DAUGHTER not in scored_numbers
       and "CLOSE FAMILY ADDED" not in ok_fake.board[0])
 
+# A Dial First owner number Tracerfy found (not in SmartSkip): family NOT scored.
+TIER_BY.update({OWNER: "Dial Third", SHARED: "Dial Fourth"})
+tr_fake = FakeAPI(phones=[{"number": "9185559888", "tags": ["Tracerfy", "Dial First"]}])
+dp._api = tr_fake
+scored_numbers[:] = []
+res = dp.write_record(REC, live_plan, research=LIVE_RESEARCH, dry_run=False, fallback_plan=live_fb)
+check("fallback: not needed when a Tracerfy owner number on the record is Dial First",
+      res["family_fallback"]["status"] == "not needed" and DAUGHTER not in scored_numbers)
+TIER_BY.clear()
+
 # Dry run with unscored owner numbers: nothing bought, family round only counted.
 dry_fake = FakeAPI()
 dp._api = dry_fake

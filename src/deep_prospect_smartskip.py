@@ -597,7 +597,10 @@ def choose_living_plan(crm: dict, plan: dict, fallback_plan: dict, known_tiers: 
     extra = sorted(scored_numbers(fallback_plan) - first - on_record - set(tiers))
     extra_people = [b["name"] for b in fallback_plan["board"]
                     if any(ph["number"] in extra for ph in b["phone_list"])]
-    got = [tiers[n] for n in first if n in tiers]
+    # On a living owner's record every number already there is the owner's
+    # (Tracerfy/DataSift found it): a Dial First there means family is not needed.
+    rec_t = record_tiers(crm)
+    got = [tiers[n] for n in first if n in tiers] + [t for n, t in rec_t.items() if n not in first]
     best = min(got, key=lambda t: split.TIER_ORDER.get(t, 99)) if got else "no score"
     info = {"round_one": len(first), "round_one_best": best, "round_one_unscored": len(unknown),
             "family_numbers": len(extra), "family_people": extra_people,

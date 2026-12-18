@@ -427,6 +427,18 @@ check("fallback: board post says why family was added",
 check("fallback: the living owner's own numbers are never removed",
       OWNER not in res["removable"] and SHARED not in res["removable"])
 
+# An owner number Tracerfy found (SmartSkip did not return it), Dial Fourth,
+# stays when a family number lands Dial First.
+TIER_BY.update({OWNER: "Dial Third", SHARED: "Dial Fourth"})
+OLD = "9185559777"
+old_fake = FakeAPI(phones=[{"number": OLD, "tags": ["Tracerfy", "Dial Fourth"], "status": "UNKNOWN"}])
+dp._api = old_fake
+scored_numbers[:] = []
+res = dp.write_record(REC, live_plan, research=LIVE_RESEARCH, dry_run=False, fallback_plan=live_fb)
+check("fallback: an owner number already on the record (not in SmartSkip) is never removed",
+      res["family_fallback"]["status"] == "used" and OLD not in res["removable"]
+      and not old_fake.removed and OLD in {p["number"] for p in old_fake.phones})
+
 # Owner already has a Dial First on the record: family is NOT scored.
 TIER_BY.clear()
 ok_fake = FakeAPI(phones=[{"number": OWNER, "tags": ["Dial First"]}])

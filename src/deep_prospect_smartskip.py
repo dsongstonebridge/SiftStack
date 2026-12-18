@@ -643,8 +643,13 @@ def write_record(rec: dict, plan: dict, *, research: dict, dry_run: bool = True,
         rows = split.phone_rows(_api.get_property(uuid)) if not dry_run else split.phone_rows(crm)
         remove = split.removable_after_post(rows)
         if fallback and fallback["status"] == "used":
-            # The owner is alive: their own numbers stay even below Dial Second.
-            remove = [n for n in remove if n not in set(fallback["owner_numbers"])]
+            # The owner is alive: their own numbers stay even below Dial Second,
+            # and on a living owner's record every number there before this run
+            # is the owner's (Tracerfy/DataSift found it, SmartSkip may not have).
+            before = {sta.norm_phone(p.get("number"))
+                      for p in ((crm.get("owner") or {}).get("phones") or [])}
+            keep = set(fallback["owner_numbers"]) | before
+            remove = [n for n in remove if n not in keep]
         kept = split.on_record_now(rows) - set(remove)
         people_rows = split.people_from_plan(plan, res.get("tiers") or {}, research)
         holder = split.title_holder(_api.get_message_board(owner_uuid)) or county_holder

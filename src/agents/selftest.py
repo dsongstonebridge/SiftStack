@@ -180,6 +180,7 @@ def main() -> int:
     # Stonebridge (Jeff 2026-12-16): the voicemail check reads smrtPhone; off here, and its own section
     # turns it on with a fake transcript.
     __import__("os").environ["AGENTS_VM_CHECK"] = "0"
+    __import__("os").environ["AGENTS_INBOUND_FILL"] = "0"   # never reach smrtPhone from the selftest
     config.SLACK_VOICE = "plain"
     from . import slack_app, slack_socket
     slack_app._http = slack_socket._http = NoNetwork()

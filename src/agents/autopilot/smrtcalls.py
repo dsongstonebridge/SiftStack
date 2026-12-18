@@ -144,6 +144,7 @@ def inbound_calls(number: str, since, until) -> dict:
         if st != "ok":
             return dict(d, status=st, calls=out)
         out.append({"id": str(item.get("id") or ""), "at": at, "seconds": int(d.get("duration") or 0),
+                    "line": str(item.get("smrtphone_number") or d.get("smrtphone_number") or ""),
                     "user_name": str(d.get("user_name") or ""), "status": str(d.get("call_status") or ""),
                     "recording": str(d.get("recording_url") or next(iter(d.get("recording_urls") or []), "") or "")})
     return {"status": "ok", "calls": out}

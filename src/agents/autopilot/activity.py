@@ -301,9 +301,86 @@ def sync(crm, group: str, now: datetime | None = None, floor_days: int = FLOOR_D
         cutoff = (now - timedelta(days=KEEP_DAYS)).isoformat(timespec="seconds")
         with store._LOCK, store._db() as c:
             c.execute("DELETE FROM ap_log WHERE at<?", (cutoff,))
+    filled = 0
+    if "owner.call.answered" in types:
+        try:
+            filled = fill_inbound(now)
+        except Exception:  # noqa: BLE001  (a smrtPhone hiccup must never stop the log)
+            log.exception("inbound call fill from smrtPhone failed")
     through = synced_through(group)
-    return {"group": group, "added": added, "calls": calls, "complete": complete,
+    return {"group": group, "added": added, "calls": calls, "complete": complete, "filled": filled,
             "through": through.isoformat(timespec="seconds") if through else ""}
+
+
+# ---------------------------------------------------------------------- inbound calls, filled from smrtPhone
+# Stonebridge (Jeff 2026-12-18): the CRM writes an inbound call at the ring, with no length, no person and
+# no recording. A 4-minute call back from a Hot seller read as nothing, so the lead clock could call that
+# lead quiet and the new hire's call back was never graded. smrtPhone keeps all three. After each read of
+# the call log, every such call is looked up there once (read only) and ONE row per call is filled, so no
+# count that reads the log sees the call twice.
+FILL_MIN_AGE = timedelta(minutes=15)    # the call may still be going on when the CRM writes it
+FILL_MAX_AGE = timedelta(days=3)
+FILL_PER_RUN = 40
+
+
+def smrtphone_names() -> dict:
+    """smrtPhone's full name -> the name the call log writes (a DataSift first name). Unlisted: the first word.
+    AGENTS_SMRTPHONE_NAMES="Francisco Parra=Frank,..." on the box."""
+    import os
+    out = {}
+    for part in (os.environ.get("AGENTS_SMRTPHONE_NAMES") or "").split(","):
+        if "=" in part:
+            k, v = part.split("=", 1)
+            if k.strip() and v.strip():
+                out[" ".join(k.split()).casefold()] = v.strip()
+    return out
+
+
+def log_name(smrtphone_name: str) -> str:
+    full = " ".join(str(smrtphone_name or "").split())
+    return smrtphone_names().get(full.casefold()) or (full.split()[0] if full else "")
+
+
+def fill_inbound(now: datetime | None = None) -> int:
+    import os
+    from . import smrtcalls
+    if smrtcalls.INBOUND is None and os.environ.get("AGENTS_INBOUND_FILL") == "0":
+        return 0                                    # the selftest: never reach smrtPhone
+    now = now or datetime.now(timezone.utc)
+    rows = [e for e in events(("owner.call.answered", "owner.call.received"), since=now - FILL_MAX_AGE, until=now - FILL_MIN_AGE)
+            if (e["event_type"] == "owner.call.received" or e["data"].get("direction") == "inbound")
+            and not int(e["data"].get("duration") or 0) and not e["data"].get("caller") and e["data"].get("number")
+            and not store.kv_get("autopilot:inbound_fill:%s" % e["id"])]
+    by_call: dict = {}
+    for e in rows:
+        by_call.setdefault(e["data"].get("call") or e["id"], []).append(e)
+    filled = looked = 0
+    for key, group in by_call.items():
+        if looked >= FILL_PER_RUN:
+            break
+        # One row per call carries the call: the answered row when there is one.
+        group.sort(key=lambda e: (e["event_type"] != "owner.call.answered", e["at"]))
+        first = group[0]
+        looked += 1
+        got = smrtcalls.inbound_calls(first["data"]["number"], first["when"] - timedelta(minutes=10),
+                                      first["when"] + timedelta(minutes=60)) or {}
+        if got.get("status") != "ok":
+            log.info("inbound call fill: smrtPhone %s (%s); tried again next read", got.get("status"), got.get("why", ""))
+            break                                   # a login or outage: nothing is marked, the next read retries
+        line = _digits(first["data"].get("line"))[-10:]
+        talked = [c for c in got.get("calls") or [] if int(c.get("seconds") or 0) > 0 and c.get("user_name")
+                  and (not line or not c.get("line") or _digits(c["line"])[-10:] == line)]
+        if talked:
+            best = min(talked, key=lambda c: abs((c["at"] - first["when"]).total_seconds()))
+            first["data"].update({"duration": int(best["seconds"]), "caller": log_name(best["user_name"]),
+                                  "recording": best.get("recording") or "", "status": best.get("status") or "completed",
+                                  "filled_from": "smrtphone"})
+            with store._LOCK, store._db() as c:
+                c.execute("UPDATE ap_log SET data=? WHERE id=?", (json.dumps(first["data"], default=str), first["id"]))
+            filled += 1
+        for e in group:
+            store.kv_set("autopilot:inbound_fill:%s" % e["id"], "filled" if (talked and e is first) else "checked")
+    return filled
 
 
 def events(types=(), resource: str = "", since: datetime | None = None, until: datetime | None = None,

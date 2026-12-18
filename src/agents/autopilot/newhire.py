@@ -111,15 +111,24 @@ VM_RX = re.compile(r"\b(leave (me |us )?(a |your )?(brief |short )?message|at th
                    r"is not available|cannot take your call|can't take your call|unable to take your call|"
                    r"please hang up|when you have finished recording|google (voice|subscriber)|"
                    r"the (person|party|number) you (are trying to reach|have dialed|called))\b", re.I)
+# Stonebridge (Jeff 2026-12-18, grading from 60 seconds): more machine words, read on 46 real 60-89 second
+# calls. "You have reached ... leave your name and number" greetings, call screening ("record your name
+# and reason for calling", "stay on the line", "state your name ... Google Voice") and voicemail menus.
+MACHINE_RX = re.compile(r"\b(you('ve| have) reached|leave (me |us )?(your |a )?(name|number)|please leave|"
+                        r"leave a message|unavailable to take|come to the phone|record your name|reason for calling|"
+                        r"stay on the line|state your name|try to connect you|see if this person is available|"
+                        r"please hold|forwarded to|voice messaging|to replay your message|to continue recording|"
+                        r"re-?record|press (pound|star|\d)|welcome to voice ?mail)\b", re.I)
 
 
 def looks_like_voicemail(text: str) -> bool:
-    """True when smrtPhone's transcript is a greeting or a message left, not a conversation."""
+    """True when smrtPhone's transcript is a greeting, a screen or a message left, not a conversation.
+    A conversation needs the other side to say at least two things of its own: a line with a machine's
+    words, or with no words at all (keypad digits), does not count. smrtPhone sometimes labels a greeting
+    as the agent, so only the seller's real lines are counted, never the agent's."""
     seller = [ln.split(":", 1)[1] for ln in str(text or "").splitlines() if ln.upper().startswith("SELLER:")]
-    if not seller:
-        return True
-    greeting = any(VM_RX.search(t) for t in seller)
-    return greeting and len(seller) <= 2
+    human = [t for t in seller if re.search(r"[A-Za-z]", t) and not VM_RX.search(t) and not MACHINE_RX.search(t)]
+    return len(human) < 2
 
 
 def free_transcript(c: dict) -> tuple[str, str]:

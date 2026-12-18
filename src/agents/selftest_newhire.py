@@ -295,6 +295,22 @@ def run(check, tmp: Path) -> None:
               "SELLER: I might sell, I can't take your call at work though, call me tonight\nAGENT: Sure\n"
               "SELLER: Thanks\nAGENT: Talk soon"),
           "a voicemail greeting or a call with no seller is a voicemail; a real conversation is not, even with voicemail words")
+    # Stonebridge (Jeff 2026-12-18, grading from 60 s): the five that slipped through on 46 real 60-89 s calls.
+    check(vm("SELLER: Hello, you have reached Pat. Please leave your name and number, and I will get back to you.\n"
+             "AGENT: At the tone, please record your message.")
+          and vm("AGENT: Please leave your message for.\nSELLER: 55, 12, 8, 40.\nAGENT: Hey Pat, it's Sam again")
+          and vm("SELLER: Hi. If you record your name and reason for calling, I'll see if this person is available.\n"
+                 "AGENT: My name is Sam.\nSELLER: Thanks. Please stay on the line.\nSELLER: I'm sorry, this person is not available.\n"
+                 "AGENT: Hey Pat, Sam here")
+          and vm("SELLER: Hello. Please state your name after the tone, and Google Voice will try to connect you.\n"
+                 "AGENT: Sam.\nSELLER: The Google subscriber you have called is not available. Please leave a message.")
+          and not vm("SELLER: Hi. If you record your name and reason for calling, I'll see if this person is available.\n"
+                     "AGENT: Sam, for Greg.\nSELLER: Thanks. Please stay on the line.\nSELLER: Hello? Yeah, hello.\n"
+                     "AGENT: Hi Greg\nSELLER: Oh, no, no. It's not selling.")
+          and not vm("SELLER: Hello?\nAGENT: Is this Maria?\nSELLER: This is she.\nAGENT: About the house\n"
+                     "SELLER: Um, no, we're not interested in selling."),
+          "a greeting asking for a name and number, a menu read out, call screening that ends in not available, or keypad "
+          "digits is a voicemail; a screened call the person then picks up, or a short real no, is a conversation")
     calls_seen = []
     saved_lookup = newhire.smrtcalls.LOOKUP
     newhire.smrtcalls.LOOKUP = lambda num, url: calls_seen.append((num, url)) or {"status": "ok", "text": "SELLER: hi\nAGENT: hey"}
@@ -444,6 +460,33 @@ def _inbound_from_smrtphone(check, newhire) -> None:
         off, _ = newhire.calls_of(frank, date(2026, 12, 1), "America/New_York", dict(cfg, inbound=False))
     finally:
         newhire.smrtcalls.INBOUND = saved
+    # The log itself is filled (activity.fill_inbound): one call written twice by the CRM (ring + answer) gets
+    # ONE row with the length, the person (smrtPhone's name mapped to the log's) and the recording.
+    ring = call_ev("fill-r", et(12, 8, 15, 0), "own-fill", "", 0, "", inbound=True, kind="received")
+    ans = call_ev("fill-a", et(12, 8, 15, 0), "own-fill", "", 0, "", inbound=True, kind="answered")
+    ans["payload"]["call"]["uuid"] = ring["payload"]["call"]["uuid"]
+    activity._store([ring, ans])
+    rec2 = "https://rec.smrtphone.io/RE" + "e" * 32 + ".mp3"
+    newhire.smrtcalls.INBOUND = lambda number, since, until: {"status": "ok", "calls": [
+        {"id": "9", "at": et(12, 8, 15, 1), "seconds": 262, "user_name": "Francisco Parra", "status": "completed",
+         "recording": rec2, "line": ""}]}
+    keep_names = os.environ.get("AGENTS_SMRTPHONE_NAMES")
+    os.environ["AGENTS_SMRTPHONE_NAMES"] = "Francisco Parra=Frank"
+    try:
+        n_fill = activity.fill_inbound(et(12, 8, 16, 0))
+        again = activity.fill_inbound(et(12, 8, 16, 5))
+    finally:
+        newhire.smrtcalls.INBOUND = saved
+        if keep_names is None:
+            os.environ.pop("AGENTS_SMRTPHONE_NAMES", None)
+        else:
+            os.environ["AGENTS_SMRTPHONE_NAMES"] = keep_names
+    rows = activity.events(("owner.call.answered", "owner.call.received"), resource="own-fill")
+    full = [r for r in rows if int(r["data"].get("duration") or 0)]
+    check(n_fill == 1 and again == 0 and len(full) == 1 and full[0]["event_type"] == "owner.call.answered"
+          and full[0]["data"]["caller"] == "Frank" and full[0]["data"]["recording"] == rec2 and full[0]["data"]["duration"] == 262,
+          "an inbound call the CRM wrote empty is filled once from smrtPhone, on one row, with the length, the person "
+          "under the log's name and the recording; a second read looks nothing up again")
     one = [c["seconds"] for c in got] == [262] and got[0]["recording"] == rec and got[0]["owner"] in ("own-in", "own-in2")
     check(one and skipped.get("shorter than 90 seconds (a greeting or a hang-up)", 0) >= 1 and not off and asked,
           "an inbound call the CRM logs with no length or person is read from smrtPhone: the new hire's own call "

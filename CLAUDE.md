@@ -319,6 +319,8 @@ From Call coaching (docs/claude/datasift.md, "Tulsa call coaching"):
 
 From Probate (docs/claude/probate.md): "SmartSkip: one order, paid from the balance, never the card (2026-11-02)" and "Never deep prospect a record whose number was ever Primary (Jeff, 2026-12-10)" are hard rules; read those subsections before any SmartSkip order or deep prospect.
 
+Deep prospecting Trestle scope (Jeff, 2026-12-18; details in docs/claude/ty-upstream.md, "Trestle scope"): a living owner scores only the owner + spouse, BUT when the owner is alive or not verified and none of the owner + spouse numbers is Dial First/Second (and the record has no Dial First/Second from any other source), `deep_prospect_run.py finish` automatically scores close family too: parents, children, siblings, never in-laws or catch-all relatives. The property board post and the PDF say "CLOSE FAMILY ADDED" and why, and the owner's own numbers are never removed. It came from Jeffrey Whitewater. On 12-18 it was back-applied to Whitewater, Thang Lian Khup, Mitchell Hauke, Michael Monroe, Rebecca Harris and Claude Slayton (40 numbers, about $0.60). Wanda Figueroa had no close-family numbers to score.
+
 ## Moved reference: topic files (NOT loaded at startup)
 
 Moved word for word, nothing deleted. Open the file when a task touches the topic:

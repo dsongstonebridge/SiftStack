@@ -942,7 +942,11 @@ and only for:
   `finish` scores close family too (parents, children, siblings; never in-laws or
   catch-all relatives), adds a "CLOSE FAMILY ADDED" line to the board post and PDF
   saying why, and never removes the living owner's own numbers. Automatic when
-  `--owner-status alive`. A dry run whose owner numbers are not scored yet prints
+  `--owner-status alive` or `unverified` (Jeff added NOT VERIFIED owners the same
+  day). Any Dial First/Second already on the record, from any source, means family
+  is not needed. Applied back on 12-18 to Whitewater, Thang Lian Khup, Mitchell
+  Hauke, Michael Monroe, Rebecca Harris, Claude Slayton (Wanda Figueroa had no close
+  family numbers to score). A dry run whose owner numbers are not scored yet prints
   `PENDING` with the family round's count and cost (that is the most it can spend);
   `--commit` scores the owner + spouse first and only then decides.
 - **Deceased owner:** never the dead owner's own numbers; close family only: spouse,

@@ -404,6 +404,56 @@ dp._api = fake2
 check("promote with no relatives post is refused",
       raises(lambda: dp.promote_record("100 Fake St", "Tulsa", "OK", dry_run=False)))
 
+# ── living owner, no Dial First/Second: close family next (Jeff, 2026-12-18) ──
+LIVE_RESEARCH = {"status": ["Robert Testman: LIVING (filing)"], "basis": "b", "labels": {}}
+live_plan = dp.build_plan(REC, ["subject"], OVR)
+live_fb = dp.build_plan(REC, ["subject"], OVR, close_family=True)
+
+TIER_BY.update({OWNER: "Dial Third", SHARED: "Dial Fourth"})
+fb_fake = FakeAPI()
+dp._api = fb_fake
+scored_numbers[:] = []
+res = dp.write_record(REC, live_plan, research=LIVE_RESEARCH, dry_run=False, fallback_plan=live_fb)
+fb = res["family_fallback"]
+check("fallback: owner below Dial Second -> close family scored", fb["status"] == "used")
+check("fallback: children scored, nephew never", DAUGHTER in scored_numbers and SON in scored_numbers
+      and NEPHEW not in scored_numbers)
+check("fallback: each number scored once (owner's not re-bought in round two)",
+      len(scored_numbers) == len(set(scored_numbers)))
+check("fallback: daughter's Dial First number reaches the record, tagged Daughter",
+      "Daughter" in fb_fake.tag_calls[0].get(DAUGHTER, []))
+check("fallback: board post says why family was added",
+      "CLOSE FAMILY ADDED" in fb_fake.board[0] and "Dial Third" in fb_fake.board[0])
+check("fallback: the living owner's own numbers are never removed",
+      OWNER not in res["removable"] and SHARED not in res["removable"])
+
+# Owner already has a Dial First on the record: family is NOT scored.
+TIER_BY.clear()
+ok_fake = FakeAPI(phones=[{"number": OWNER, "tags": ["Dial First"]}])
+dp._api = ok_fake
+scored_numbers[:] = []
+res = dp.write_record(REC, live_plan, research=LIVE_RESEARCH, dry_run=False, fallback_plan=live_fb)
+check("fallback: not needed when the owner has a Dial First",
+      res["family_fallback"]["status"] == "not needed" and DAUGHTER not in scored_numbers
+      and "CLOSE FAMILY ADDED" not in ok_fake.board[0])
+
+# Dry run with unscored owner numbers: nothing bought, family round only counted.
+dry_fake = FakeAPI()
+dp._api = dry_fake
+scored_numbers[:] = []
+res = dp.write_record(REC, live_plan, research=LIVE_RESEARCH, dry_run=True, fallback_plan=live_fb)
+fb = res["family_fallback"]
+check("fallback dry run: pending, the family round counted",
+      fb["status"] == "pending" and fb["family_numbers"] == 2 and DAUGHTER not in scored_numbers)
+
+# Known tiers from an earlier finish (Whitewater): decided in the dry run itself.
+dry_fake = FakeAPI()
+dp._api = dry_fake
+res = dp.write_record(REC, live_plan, research=LIVE_RESEARCH, dry_run=True, fallback_plan=live_fb,
+                      known_tiers={OWNER: "Dial Third", SHARED: "Dial Fourth"})
+check("fallback dry run with known owner tiers: used, says why",
+      res["family_fallback"]["status"] == "used" and "CLOSE FAMILY ADDED" in res["post_text"])
+
 check("nothing is ever posted to an OWNER board (Jeff, 2026-10-21/23)", not OWNER_POSTS)
 
 os.unlink(tmp.name)

@@ -717,6 +717,16 @@ def cmd_finish(a) -> int:
     problems = split.research_problems(research, split.people_from_plan(plan, {}, research), a.primary or [])
     if problems:
         raise SystemExit("REFUSED, nothing written:\n  " + "\n  ".join(problems))
+    # Living owner: owner + spouse first; if none of their numbers is Dial
+    # First/Second, close family is scored too (Jeff, 2026-12-18).
+    fallback_plan = None
+    if (status == "alive" and not a.decedent and not getattr(a, "owner_deceased", False)
+            and not getattr(a, "close_family", False)):
+        fallback_plan = dps.build_plan(
+            rec, a.primary or [], overrides, score_add=getattr(a, "score", None),
+            score_drop=(getattr(a, "no_score", None) or []) + list(research.get("dead") or [])
+            + list(research.get("not_family") or []),
+            outside_primary=bool(research.get("call_first_outside")), close_family=True)
     dry = not a.commit
     # No probate post on a SiftMap-pulled record, so the county title comes from
     # the free owner profile; otherwise every post said "not found" (2026-11-16).
@@ -731,7 +741,18 @@ def cmd_finish(a) -> int:
                 break
     res = dps.write_record(rec, plan, research=research, dry_run=dry, repost=a.repost,
                            status_line=status_line, known_tiers=state.get("tiers"),
-                           county_holder=county_holder)
+                           county_holder=county_holder, fallback_plan=fallback_plan)
+    fb = res.get("family_fallback")
+    if fb:
+        if fb.get("note"):
+            status_line = f"{status_line}\n{fb['note']}"
+        print(f"LIVING-OWNER FAMILY RULE: {fb['status'].upper()}. Owner + spouse: "
+              f"{fb['round_one']} number(s), best {fb['round_one_best']}"
+              + (f", {fb['round_one_unscored']} not scored yet" if fb['round_one_unscored'] else "")
+              + f". Close family round: {fb['family_numbers']} number(s), about "
+              f"${fb['family_cost']:.2f} ({', '.join(fb['family_people']) or 'nobody'})"
+              + (" - scored only if owner + spouse get no Dial First/Second."
+                 if fb["status"] == "pending" else "."))
 
     notes_file = getattr(a, "notes", None)
     notes = Path(notes_file).read_text(encoding="utf-8") if notes_file else ""

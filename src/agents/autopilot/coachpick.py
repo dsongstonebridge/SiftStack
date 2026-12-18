@@ -240,9 +240,11 @@ def run_coachpick(ctx: Ctx) -> None:
     rookies = new_hires(ctx, cat, today)
     # A person in their first week is graded on every call by new_hire_week (newhire.py), with the notes
     # to the owner first; a daily pack here as well would put two sets of notes on the same calls.
+    graded_daily: set[str] = set()
     try:
         from . import newhire
-        rookies = set(rookies) - set(newhire.in_first_week(ctx.policy, today))
+        graded_daily = set(newhire.in_first_week(ctx.policy, today))
+        rookies = set(rookies) - graded_daily
     except Exception:  # noqa: BLE001  (no new_hire_week stage in the playbook: nothing to subtract)
         pass
     best_n, worst_n = int(cat.value("coaching.best_calls")), int(cat.value("coaching.worst_calls"))
@@ -256,6 +258,10 @@ def run_coachpick(ctx: Ctx) -> None:
             continue
         if not ev["caller"]:
             no_name += 1
+        elif ev["caller"] in graded_daily:
+            # Stonebridge (Jeff 2026-12-18): new_hire_week grades every call of the first two weeks,
+            # so the weekly pack waits until those weeks are over (no second set of notes on his calls).
+            ctx.out.tally["calls left to new-hire week (every call graded there)"] += 1
         elif not capture.is_cold_caller(ev["caller"]) and ev["caller"] not in rookies:
             # Stonebridge (Jeff 2026-12-16): cold callers only, until a lead manager is hired and Diego
             # stops cold calling. Same not-a-caller list as the floors (AGENTS_KPI_CHECKIN_NOT_CALLERS).

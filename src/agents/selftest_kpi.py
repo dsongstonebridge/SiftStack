@@ -1132,6 +1132,20 @@ def _coachpick(check) -> None:
     one = K.go("coaching_picks", KCRM([]), FRI, task={"id": 79})
     check(one.acted == 3 and len([p for p in coachpick.picks() if p["caller"] == "Emerson"]) == 2,
           "how many calls are picked is the catalog's figure")
+    # Stonebridge (Jeff 2026-12-18): a caller new_hire_week grades every call of is left out of the
+    # weekly pack too, so the owner never reads two sets of notes on the same calls.
+    setup(first_day="2026-11-05")
+    kpi.override(c)
+    from .autopilot import newhire as _nh
+    _real = _nh.in_first_week
+    _nh.in_first_week = lambda pol, today: {"Emerson"}
+    try:
+        skip = K.go("coaching_picks", KCRM([]), FRI, task={"id": 80})
+    finally:
+        _nh.in_first_week = _real
+    check(not [p for p in coachpick.picks() if p["caller"] == "Emerson"]
+          and skip.tally.get("calls left to new-hire week (every call graded there)", 0) > 0,
+          "a caller new-hire week grades every call of gets no weekly pack while those weeks last")
 
 
 # ====================================================================== research results (plan 3.11)

@@ -1621,7 +1621,7 @@ stages:
   coaching_picks:
     kind: coachpick
     owner: ops
-    mode: "plan"     # ships in plan; CLAUDE.md, Demo, plan, live, says how to turn a job on
+    mode: "live"     # Stonebridge (Jeff 2026-12-18): on. A caller in new_hire_week is left to it until those weeks end.
     schedule: "19:30 Mon-Fri"      # after the capture; weekly picks on weekly_on, a new hire's every day
     summary: The two best and two worst calls of each caller picked from the call log and queued for call coaching, daily in a new hire's first week.
     covers: [callpull]
@@ -1967,14 +1967,15 @@ stages:
   new_hire_week:
     kind: newhire
     owner: ops
-    mode: "plan"     # ships in plan; CLAUDE.md, Demo, plan, live, says how to turn a job on
+    mode: "live"     # Stonebridge (Jeff 2026-12-18): on for Frank, the cold caller hired 12-17
     schedule: ["18:45 Mon-Fri"]    # after the calling day ends (18:00), before coaching_picks (19:30)
     summary: Every answered call a new hire made that day, transcribed and graded on the rubric of their role each evening of their first week; the notes are staged for the owner to touch up and release before the new hire sees them.
     covers: [coldcoach, lmcoach, closercoach]
     # Ty, 2026-11-15: "New-hire first week: every call graded daily, with the coaching notes coming to
     # you before the caller." Nothing reaches a new hire until a releaser types release batch N and
     # confirm N; a reply "edit N: <your version>" replaces the draft, and both are kept.
-    people: []
+    people:
+      - {name: "Frank", role: caller, start: "2026-12-17", slack_user: "U0CT7N4H2A1", uuid: "4b88dcbc-18e3-4b14-bdb9-4efae231f748"}   # Frank Parra (Jeff 2026-12-17)
     #   - {name: "Dana", role: caller, start: "2026-11-16", slack_user: "U0EXAMPLE1"}
     #   - {name: "Rae Example", role: lead manager, start: "2026-11-23"}   # no Slack id: the team channel
     #   name: exactly as the call log names the caller (a DataSift user's first name); uuid: optional user id

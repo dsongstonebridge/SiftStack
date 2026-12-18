@@ -46,6 +46,7 @@ import logging
 import os
 import re
 import sys
+import shutil
 import time
 from datetime import date
 from pathlib import Path
@@ -753,6 +754,12 @@ def cmd_finish(a) -> int:
               f"${fb['family_cost']:.2f} ({', '.join(fb['family_people']) or 'nobody'})"
               + (" - scored only if owner + spouse get no Dial First/Second."
                  if fb["status"] == "pending" else "."))
+    if not dry:
+        # Save paid scores now: a failure after this (the PDF upload, 2026-12-18
+        # Whitewater) must not lose them and make the next run buy them again.
+        state["tiers"] = {n: t for n, t in {**(state.get("tiers") or {}),
+                                             **(res.get("tiers") or {})}.items() if t}
+        _save(run, state)
 
     notes_file = getattr(a, "notes", None)
     notes = Path(notes_file).read_text(encoding="utf-8") if notes_file else ""
@@ -774,6 +781,17 @@ def cmd_finish(a) -> int:
         print(f"PDF built ({pdf}) but NOT uploaded: this record already has a research PDF "
               "post. Pass --repost to upload another.")
         return 0 if res.get("ok", True) else 2
+    # DataSift refuses a second document with the same file name (a --repost on
+    # 2026-12-18 hit this): give the new PDF a dated name.
+    have = {d.get("filename") for d in _api.list_property_documents(state["property_uuid"])}
+    if os.path.basename(pdf) in have:
+        stem, n = os.path.splitext(pdf)[0] + f"_{date.today().isoformat()}", 1
+        new = stem + ".pdf"
+        while os.path.basename(new) in have:
+            n += 1
+            new = f"{stem}_{n}.pdf"
+        shutil.copyfile(pdf, new)
+        pdf = new
     _api.set_dry_run(dry)
     try:
         doc = _api.upload_property_document(state["property_uuid"], pdf)

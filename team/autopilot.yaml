@@ -2152,7 +2152,7 @@ stages:
     schedule: "07:25 Mon-Fri"
     summary: The account's own automations read for what they get wrong (a sequence text that keeps failing, a sequence that texts records that are not leads, tasks on someone who is not a caller, tasks that do not fit their record).
     window_days: 7              # the sequence text checks read this many days of the log copy
-    callers: [Diego, Jeff]      # Stonebridge (Quinn step 5c): who should hold tasks. Never Eric (fired 12-08)
+    callers: [Diego, Jeff, Frank]   # Stonebridge (Quinn step 5c): who should hold tasks. Frank = cold caller (hired 12-17). Never Eric (fired 12-08)
     match_seconds: 120          # a sequence's text and the card, task or assignment the same run made land this close
     min_failures: 3             # a sequence is named once this many of its texts failed...
     fail_share: 0.5             # ...and at least this share of what it sent

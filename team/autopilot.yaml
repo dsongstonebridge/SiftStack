@@ -1968,8 +1968,8 @@ stages:
     kind: newhire
     owner: ops
     mode: "live"     # Stonebridge (Jeff 2026-12-18): on for Frank, the cold caller hired 12-17
-    schedule: ["18:45 Mon-Fri"]    # after the calling day ends (18:00), before coaching_picks (19:30)
-    summary: Every answered call a new hire made that day, transcribed and graded on the rubric of their role each evening of their first week; the notes are staged for the owner to touch up and release before the new hire sees them.
+    schedule: ["06:45 Mon-Fri"]    # Stonebridge (Jeff 2026-12-18): 6:45 AM, grading the day before (Friday's on Monday); was 18:45
+    summary: Every answered call a new hire made that day, transcribed and graded on the rubric of their role the next morning, through their first weeks; the notes are staged for the owner to touch up and release before the new hire sees them.
     covers: [coldcoach, lmcoach, closercoach]
     # Ty, 2026-11-15: "New-hire first week: every call graded daily, with the coaching notes coming to
     # you before the caller." Nothing reaches a new hire until a releaser types release batch N and
@@ -1982,13 +1982,13 @@ stages:
     #   role: caller, lead manager or closer (picks the rubric); start: the first day, YYYY-MM-DD
     # Stonebridge (Jeff 2026-12-15): the first TWO weeks, calls of 60 seconds or more (90 until 12-18), graded on the
     # Stonebridge rubric (team/rubrics), smrtPhone's own transcript (free; never OpenRouter), voicemails cut
-    # by a free check before any grading, one PDF for Jeff each evening.
+    # by a free check before any grading, one PDF for Jeff each morning (6:45, for the day before).
     first_week_days: 10            # business days graded every day, counted from the start
     max_calls_per_day: 25          # calls sent to be graded, per new hire per day
     daily_usd: 2                   # this stage's dollars a day (Claude grading only, about a penny a call)
     min_seconds: 60                # Jeff 12-18: 60 s (was 90), now that the voicemail check reads machine words and screening
     smrtphone_transcripts: true
-    catch_up_days: 1               # an evening the box missed is written up the next evening
+    catch_up_days: 2               # Stonebridge: 2 so a morning the box missed is still written up the next morning (the morning run already looks one day back)
     include_inbound: true          # Stonebridge (Jeff 2026-12-18): call backs count; read from smrtPhone (the CRM logs them with no length)
     points: 3                      # things to keep and to change per call, 1 to 3
 

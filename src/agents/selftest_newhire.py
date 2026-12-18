@@ -405,6 +405,12 @@ def _rules(check, newhire) -> None:
     check(newhire.recent_days(date(2026, 11, 16), 1, days) == [date(2026, 11, 13), date(2026, 11, 16)]
           and newhire.recent_days(date(2026, 11, 17), 0, days) == [date(2026, 11, 17)],
           "a run looks at today and the business days before it it may catch up (Friday, on a Monday)")
+    # Stonebridge (Jeff 2026-12-18): the run is at 6:45 AM for the day before; that day is over, today is not.
+    am = datetime(2026, 11, 16, 6, 45)
+    look = newhire.recent_days(am.date(), 2, days)
+    check(look == [date(2026, 11, 12), date(2026, 11, 13), date(2026, 11, 16)]
+          and newhire._over(date(2026, 11, 13), am, pol.hours) and not newhire._over(am.date(), am, pol.hours),
+          "a 6:45 AM Monday run writes up Friday (and Thursday, if a morning was missed) and leaves Monday for tomorrow")
     check(newhire.parse_edit("edit 12: Dana, two things\nfrom today") == (12, "Dana, two things\nfrom today")
           and newhire.parse_edit("Edit batch #12: x &amp; y") == (12, "x & y")
           and newhire.parse_edit("edit 12 later today") is None and newhire.parse_edit("edit 12:   ") is None,

@@ -107,6 +107,48 @@ def _get(s, path: str, params: dict | None = None) -> tuple[str, dict]:
     return "ok", (body.get("data") if isinstance(body, dict) else None) or {}
 
 
+INBOUND = None      # selftest stand-in for inbound_calls: (number, since, until) -> its answer
+
+
+def _when(v):
+    from datetime import datetime
+    try:
+        return datetime.fromisoformat(str(v).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def inbound_calls(number: str, since, until) -> dict:
+    """The inbound calls from one number between two UTC times, from smrtPhone itself (Jeff 2026-12-18).
+    The CRM's call log writes an inbound call at the ring, with no length, no person and no recording, so a
+    new hire's 4-minute call back was invisible. smrtPhone keeps all three. Read only.
+    {"status": ok | login | error, "calls": [{"id", "at", "seconds", "user_name", "recording", "status"}]}"""
+    if INBOUND is not None:
+        return INBOUND(number, since, until)
+    phone = e164(number)
+    if not phone:
+        return {"status": "error", "why": "no phone number to look up", "calls": []}
+    s = _session()
+    if s is None:
+        return {"status": "login", "why": "SMRTPHONE_COOKIES is not set on the box", "calls": []}
+    status, data = _get(s, LIST_PATH, {"phone_number": phone, "segment_type": "inbound_call", "page": 1,
+                                       "pageSize": 50, "order": "desc"})
+    if status != "ok":
+        return dict(data, status=status, calls=[])
+    out = []
+    for item in data.get("items") or []:
+        at = _when(item.get("interaction_at"))
+        if at is None or not (since <= at < until) or item.get("segment_type") != "inbound_call":
+            continue
+        st, d = _get(s, "%s/%s" % (LIST_PATH, item.get("id")))
+        if st != "ok":
+            return dict(d, status=st, calls=out)
+        out.append({"id": str(item.get("id") or ""), "at": at, "seconds": int(d.get("duration") or 0),
+                    "user_name": str(d.get("user_name") or ""), "status": str(d.get("call_status") or ""),
+                    "recording": str(d.get("recording_url") or next(iter(d.get("recording_urls") or []), "") or "")})
+    return {"status": "ok", "calls": out}
+
+
 def transcript(number: str, recording_url: str) -> dict:
     if LOOKUP is not None:
         return LOOKUP(number, recording_url)

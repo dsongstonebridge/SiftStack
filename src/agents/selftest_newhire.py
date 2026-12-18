@@ -322,6 +322,7 @@ def run(check, tmp: Path) -> None:
     store.init()
     try:
         _rules(check, newhire)
+        _inbound_from_smrtphone(check, newhire)
         _quiet(check, newhire)
         _first_day(check, store, newhire, cc, claude, fake)
         _release(check, store, newhire, fake)
@@ -418,6 +419,37 @@ def _quiet(check, newhire) -> None:
 
 
 # ---------------------------------------------------------------------- a first-week day, plan then live
+def _inbound_from_smrtphone(check, newhire) -> None:
+    """Stonebridge (Jeff 2026-12-18): Frank's 4:22 call back on 12-17 was invisible. The CRM logs an inbound
+    call at the ring with no length, person or recording; smrtPhone has all three."""
+    print("  inbound calls read from smrtPhone")
+    from .autopilot import activity
+    activity._store([call_ev("in1", et(12, 1, 19, 28), "own-in", "", 0, "", inbound=True, kind="received"),
+                     call_ev("in2", et(12, 1, 19, 29), "own-in2", "", 0, "", inbound=True, kind="received")])
+    asked = []
+    rec = "https://rec.smrtphone.io/RE" + "b" * 32 + ".mp3"
+
+    def stub(number, since, until):
+        asked.append(number)
+        return {"status": "ok", "calls": [
+            {"id": "1", "at": et(12, 1, 19, 28), "seconds": 262, "user_name": "Francisco Parra", "status": "completed", "recording": rec},
+            {"id": "2", "at": et(12, 1, 19, 40), "seconds": 300, "user_name": "Diego Hoemann", "status": "completed", "recording": rec.replace("b", "c")},
+            {"id": "3", "at": et(12, 1, 19, 50), "seconds": 20, "user_name": "Francisco Parra", "status": "completed", "recording": rec.replace("b", "d")}]}
+    saved = newhire.smrtcalls.INBOUND
+    newhire.smrtcalls.INBOUND = stub
+    try:
+        frank = {"name": "Frank", "smrtphone_name": "Francisco Parra", "uuid": ""}
+        cfg = {"inbound": True, "min_seconds": 90}
+        got, skipped = newhire.calls_of(frank, date(2026, 12, 1), "America/New_York", cfg)
+        off, _ = newhire.calls_of(frank, date(2026, 12, 1), "America/New_York", dict(cfg, inbound=False))
+    finally:
+        newhire.smrtcalls.INBOUND = saved
+    one = [c["seconds"] for c in got] == [262] and got[0]["recording"] == rec and got[0]["owner"] in ("own-in", "own-in2")
+    check(one and skipped.get("shorter than 90 seconds (a greeting or a hang-up)", 0) >= 1 and not off and asked,
+          "an inbound call the CRM logs with no length or person is read from smrtPhone: the new hire's own call "
+          "back counts once, another person's call and a short one do not, and with inbound off none is looked up")
+
+
 def _seed_dana_tuesday() -> None:
     from .autopilot import activity
     activity._store([

@@ -1975,7 +1975,7 @@ stages:
     # you before the caller." Nothing reaches a new hire until a releaser types release batch N and
     # confirm N; a reply "edit N: <your version>" replaces the draft, and both are kept.
     people:
-      - {name: "Frank", role: caller, start: "2026-12-17", slack_user: "U0CT7N4H2A1", uuid: "4b88dcbc-18e3-4b14-bdb9-4efae231f748"}   # Frank Parra (Jeff 2026-12-17)
+      - {name: "Frank", smrtphone_name: "Francisco Parra", role: caller, start: "2026-12-17", slack_user: "U0CT7N4H2A1", uuid: "4b88dcbc-18e3-4b14-bdb9-4efae231f748"}   # Frank Parra (Jeff 2026-12-17)
     #   - {name: "Dana", role: caller, start: "2026-11-16", slack_user: "U0EXAMPLE1"}
     #   - {name: "Rae Example", role: lead manager, start: "2026-11-23"}   # no Slack id: the team channel
     #   name: exactly as the call log names the caller (a DataSift user's first name); uuid: optional user id
@@ -1989,7 +1989,7 @@ stages:
     min_seconds: 90                # Jeff: under 90 seconds is never graded
     smrtphone_transcripts: true
     catch_up_days: 1               # an evening the box missed is written up the next evening
-    include_inbound: false         # true grades the new hire's answered inbound calls too
+    include_inbound: true          # Stonebridge (Jeff 2026-12-18): call backs count; read from smrtPhone (the CRM logs them with no length)
     points: 3                      # things to keep and to change per call, 1 to 3
 
   complete_records:

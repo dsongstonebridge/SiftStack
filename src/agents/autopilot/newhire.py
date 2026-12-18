@@ -79,7 +79,7 @@ ROLES = {"caller": "cold_call", "cold caller": "cold_call", "cold call": "cold_c
          "lead manager": "lead_management", "lead management": "lead_management",
          "closer": "closing", "closing": "closing"}
 ROLE_WORDS = {"cold_call": "caller", "lead_management": "lead manager", "closing": "closer"}
-PERSON_KEYS = {"name", "role", "start", "slack_user", "uuid"}
+PERSON_KEYS = {"name", "role", "start", "slack_user", "uuid", "smrtphone_name"}
 SLACK_ID = re.compile(r"^[UW][A-Z0-9]{6,}$")
 WHY = "a new hire's first week, where every answered call is graded"
 # What the engine's triage calls a call it does not grade, in the words the notes use.
@@ -162,7 +162,8 @@ def people(st) -> list[dict]:
         pipe, start = _role(raw.get("role")), _start(raw.get("start"))
         if name and pipe and start:
             out.append({"name": name, "first": name.split()[0], "pipeline": pipe, "role": ROLE_WORDS[pipe], "start": start,
-                        "slack_user": str(raw.get("slack_user") or "").strip(), "uuid": str(raw.get("uuid") or "").strip()})
+                        "slack_user": str(raw.get("slack_user") or "").strip(), "uuid": str(raw.get("uuid") or "").strip(),
+                        "smrtphone_name": " ".join(str(raw.get("smrtphone_name") or "").split())})
     return out
 
 
@@ -299,11 +300,16 @@ def calls_of(person: dict, day: date, tz: str, cfg: dict) -> tuple[list[dict], C
     """The new hire's answered calls of one day with a recording, oldest first, and what was passed over."""
     start = kpi.day_start(day, tz)
     out, skipped, seen = [], Counter(), set()
+    inbound_numbers: dict[str, str] = {}      # number -> owner, for the inbound calls the log cannot tie to anyone
     for e in activity.events(("owner.call.answered", "owner.call.received"), since=start, until=start + timedelta(days=1)):
         d = e["data"]
+        inbound = e["event_type"] == "owner.call.received" or d.get("direction") == "inbound"
+        if inbound and cfg["inbound"] and not d.get("caller") and not d.get("caller_uuid") and d.get("number"):
+            inbound_numbers.setdefault(str(d["number"]), e["resource"])
+            continue
         if not theirs(d, person):
             continue
-        if (e["event_type"] == "owner.call.received" or d.get("direction") == "inbound") and not cfg["inbound"]:
+        if inbound and not cfg["inbound"]:
             continue
         cid = str(d.get("call") or e["id"])
         if cid in seen:
@@ -319,6 +325,33 @@ def calls_of(person: dict, day: date, tz: str, cfg: dict) -> tuple[list[dict], C
         out.append({"call": cid, "caller": str(d.get("caller") or "").strip(), "owner": e["resource"], "when": e["when"],
                     "at": e["when"].isoformat(timespec="seconds"), "seconds": secs, "recording": str(d["recording"]),
                     "number": str(d.get("number") or "")})
+    # Stonebridge (Jeff 2026-12-18): the CRM logs an inbound call at the ring with no length, no person and
+    # no recording, so a call back the new hire took (Frank, 4:22, 12-17) never reached here. smrtPhone has
+    # all three: each such number is looked up there, and a call its own log gives to the new hire counts.
+    names = {_norm(x) for x in (person.get("name"), person.get("smrtphone_name")) if x}
+    have = {smrtcalls.recording_sid(c["recording"]) for c in out}
+    for number, owner in inbound_numbers.items():
+        got = smrtcalls.inbound_calls(number, start, start + timedelta(days=1)) or {}
+        if got.get("status") != "ok":
+            skipped["inbound calls smrtPhone could not be read for (%s)" % (got.get("status") or "error")] += 1
+        for c in got.get("calls") or []:
+            if _norm(c.get("user_name")) not in names:
+                continue
+            sid = smrtcalls.recording_sid(c.get("recording"))
+            if sid and sid in have:
+                continue
+            secs = int(c.get("seconds") or 0)
+            if secs < cfg["min_seconds"]:
+                skipped["shorter than %d seconds (a greeting or a hang-up)" % cfg["min_seconds"]] += 1
+                continue
+            if not c.get("recording"):
+                skipped["no recording in the call log"] += 1
+                continue
+            have.add(sid)
+            out.append({"call": "smrt-%s" % c["id"], "caller": person["name"], "owner": owner, "when": c["at"],
+                        "at": c["at"].isoformat(timespec="seconds"), "seconds": secs, "recording": c["recording"],
+                        "number": number})
+    out.sort(key=lambda c: c["when"])
     return out, skipped
 
 

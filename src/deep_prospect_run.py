@@ -718,10 +718,10 @@ def cmd_finish(a) -> int:
     problems = split.research_problems(research, split.people_from_plan(plan, {}, research), a.primary or [])
     if problems:
         raise SystemExit("REFUSED, nothing written:\n  " + "\n  ".join(problems))
-    # Living owner: owner + spouse first; if none of their numbers is Dial
+    # Living or NOT VERIFIED owner (Jeff 12-18): owner + spouse first; if none is Dial
     # First/Second, close family is scored too (Jeff, 2026-12-18).
     fallback_plan = None
-    if (status == "alive" and not a.decedent and not getattr(a, "owner_deceased", False)
+    if (status in ("alive", "unverified") and not a.decedent and not getattr(a, "owner_deceased", False)
             and not getattr(a, "close_family", False)):
         fallback_plan = dps.build_plan(
             rec, a.primary or [], overrides, score_add=getattr(a, "score", None),

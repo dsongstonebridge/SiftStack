@@ -545,7 +545,7 @@ def _write_phones(property_uuid: str, owner_uuid: str, rec: dict, people: list[d
 #: is scored too, the deceased-owner scope (Jeff, 2026-12-18, after Jeffrey
 #: Whitewater: Dial Third and Fourth only, parents/children/siblings never scored).
 FALLBACK_NOTE = ("CLOSE FAMILY ADDED: the owner and spouse numbers scored no better than {best}, "
-                 "so close family (parents, children, siblings) was scored too. Living-owner rule: "
+                 "so close family (parents, children, siblings) was scored too. Rule for a living or not-verified owner: "
                  "when the owner and spouse have no Dial First or Dial Second, family is called next.")
 
 

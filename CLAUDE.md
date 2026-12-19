@@ -280,17 +280,21 @@ still stop for his numbered answers. Jeff explicitly OK'd these owner-record edi
    (OwnerName1/2: "c/o James & Linda ...", "FBO <name>", full names for single-name records);
    then the Assessor Sales/Documents deed history (`tulsa_assessor.get_parcel_sales_history`)
    for insider transfers, e.g. a $0 quit claim from the couple into their family trust.
-3. ONE numbered table, most obvious first: A one person named / B two+ people / C judgment
+3. Free death check (`src/obituary_check.py`, search the mailing-address state, and read any
+   Tulsa funeral-home hit, e.g. Floral Haven) on every name BEFORE the table, not after the
+   edit. "No record found" is not proof of life. On 12-18 it ran after the edit and found 2 of
+   17 names already dead (a trust's first-named husband who died in 2018; a widow who died in
+   2024): a dead first-named person -> propose the living co-trustee/spouse; no living person
+   named -> it is an heir case, say so in the table.
+4. ONE numbered table, most obvious first: A one person named / B two+ people / C judgment
    call / D no person. Wait for Jeff's answers by number.
-4. Edit only what he approves: `datasift_api.update_owner_name(first, last)` with the trust
+5. Edit only what he approves: `datasift_api.update_owner_name(first, last)` with the trust
    name KEPT in `company` (so type often stays "trust"); mailing address, phones, tags, status
    untouched. Back up each owner first, skip if it changed since read, read back owner AND
    property. A shared owner record (one trust, several houses) is one edit.
-5. One PROPERTY Message Board post per property (also on ones checked but not changed),
+6. One PROPERTY Message Board post per property (also on ones checked but not changed),
    starting "OWNER NAME UPDATE <date>.": was -> now, where the name came from, and every
    spouse / co-trustee / co-owner found on the trust or deeds. Read each back.
-6. Free death check (`src/obituary_check.py`, search the mailing-address state) on the names
-   used; "no record found" is not proof of life.
 7. No trustee anywhere: the deed picture via LOCCAT in Chrome
    (`ais-usc-tulsacounty-web.azurewebsites.net/ParcelDocuments?parcel=<acct without R>`),
    only with Jeff's yes that session. Delete only records Jeff names (confirm, then 404 read-back).

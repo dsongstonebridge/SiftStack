@@ -48,7 +48,36 @@ KPI = kpi_keeper.KPI
 STATE = KPI / "checkins_state.json"
 LATE = timedelta(minutes=45)
 TICK_S = 60
-DAY_START, DAY_END = dtime(9, 0), dtime(18, 0)     # the calling day the pace is worked back over
+# The calling day the pace is worked back over. Stonebridge (Jeff 2026-12-21): Frank (Francisco), the cold
+# caller, is on 10 AM to 8 PM Central with an hour of breaks in there, so 9 hours of calling for the 200-dial
+# floor: about 22 dials an hour from 10 AM (noon = ~44, 4 PM = ~133), the full 200 expected by 7 PM, and the
+# break hour is slack. Ty's day was 9 AM to 6 PM with no break (noon = ~67).
+# AGENTS_KPI_CALLING_HOURS changes the span ("09:00-18:00"); AGENTS_KPI_BREAK_MINUTES the breaks in it.
+CALLING_HOURS_DEFAULT = "10:00-20:00"
+BREAK_MINUTES_DEFAULT = 60
+
+
+def break_minutes() -> int:
+    try:
+        return max(0, int(os.environ.get("AGENTS_KPI_BREAK_MINUTES") or BREAK_MINUTES_DEFAULT))
+    except ValueError:
+        return BREAK_MINUTES_DEFAULT
+
+
+def calling_hours() -> tuple[dtime, dtime]:
+    raw = (os.environ.get("AGENTS_KPI_CALLING_HOURS") or CALLING_HOURS_DEFAULT).strip()
+    try:
+        a, b = (x.strip() for x in raw.split("-"))
+        start, end = (dtime(int(t.split(":")[0]), int(t.split(":")[1])) for t in (a, b))
+        if start < end:
+            return start, end
+    except ValueError:
+        pass
+    log.warning("AGENTS_KPI_CALLING_HOURS %r is not HH:MM-HH:MM; using %s", raw, CALLING_HOURS_DEFAULT)
+    a, b = CALLING_HOURS_DEFAULT.split("-")
+    return dtime(int(a[:2]), int(a[3:])), dtime(int(b[:2]), int(b[3:]))
+
+
 PRACTICE_CHANNEL = "micah-ops"
 
 
@@ -129,11 +158,15 @@ def pull_today(day: date) -> tuple[dict | None, str]:
 
 # ---------------------------------------------------------------- the words
 def _fraction(now: datetime) -> float:
-    start = datetime.combine(now.date(), DAY_START, TZ)
-    end = datetime.combine(now.date(), DAY_END, TZ)
+    day_start, day_end = calling_hours()
+    start = datetime.combine(now.date(), day_start, TZ)
+    end = datetime.combine(now.date(), day_end, TZ)
     if now <= start:
         return 0.0
-    return min(1.0, (now - start) / (end - start))
+    calling = (end - start) - timedelta(minutes=break_minutes())
+    if calling <= timedelta(0):
+        calling = end - start
+    return min(1.0, (now - start) / calling)
 
 
 def _clock(t) -> str:

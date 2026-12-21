@@ -307,6 +307,25 @@ the beneficiary, not the decision maker); "Equity Trust Company Custodian FBO X"
 self-directed IRA investor). The record list and backups stay out of the repo (owner data):
 `output/backups/p1_trust_owner_backup_2026-12-18.json`.
 
+## Micah (the ops agent on the Fly box `stonebridge-ai-team`): standing rules (2026-12-21)
+
+Code: branch `roma-agents` in `C:\Users\dsong\SiftStack-agents`; step log `output/quinn_setup_log.md` there.
+Deploy: `fly deploy -c fly.agents.toml --remote-only` after the selftest. No deploys, restarts or
+secret changes 8 AM-7 PM weekdays unless Jeff okays it.
+
+- **Turning a job on needs BOTH: `mode: "live"` in `team/autopilot.yaml` AND the job's id in the
+  `AGENTS_SCHEDULE_ONLY` Fly secret** (plus `AGENTS_LIVE_STAGES` when it spends). The clock fires
+  only jobs on that list. Missed twice: `new_hire_week` + `coaching_picks` (found 12-21 morning) and
+  `lead_stabm` (live 12-16, never fired at 7:47 until added 12-21; Jeff noticed). After switching a
+  job live, read the box secret back and check the job's next run.
+- **A commit to `roma-agents` is not on Micah until deployed.** Before saying a Micah fix is done,
+  check the box file matches (md5 of `/app/<path>` vs the repo). The 12-21 8 AM cold-call rubric fix
+  sat undeployed until 12-21 afternoon.
+- **The box KPI copy (`kpi-engine/pull_kpis.py` in roma-agents) must match main's.** The daily post
+  runs on GitHub from main; the box copy is the fallback. Change main, then copy the file over.
+- **Diego's calls are left out of the KPI post's call numbers while a cold caller (Frank) is on the
+  team** (Jeff 12-21): `calls_left_out` in `pull_kpis.py`. Details in `docs/claude/kpi.md`.
+
 ## Backup / safety net (set up 2026-11-24/25)
 
 Nothing important should exist only on this PC. The backup lives in the company OneDrive, and

@@ -161,6 +161,12 @@ def trace_contacts(contacts: list[dict], timeout_sec: int = 900) -> list[dict]:
                 continue
             if isinstance(result_data, list):
                 if not result_data:
+                    # Empty = still running OR finished with zero hits. 2026-12-21:
+                    # a 1-record miss (job done in seconds) waited the full 15 min
+                    # because empty was always read as "still running".
+                    if _queue_pending(queue_id) is False:
+                        logger.info("Tracerfy: job %s finished, 0 record(s) returned", queue_id)
+                        return []
                     continue
                 # The queue endpoint returns rows WHILE the job is still
                 # running. 2026-12-01: a 102-row job was read after 7s with 4
@@ -563,7 +569,10 @@ def batch_skip_trace(
 
             # Handle both response formats
             if isinstance(result_data, list):
-                if not result_data:
+                if not result_data and _queue_pending(queue_id) is False:
+                    result_data = []            # finished with zero hits (2026-12-21)
+                    records = []
+                elif not result_data:
                     # Empty list = still processing, keep polling
                     if attempt % 6 == 5:
                         logger.info("  Tracerfy batch still processing (%ds)...",

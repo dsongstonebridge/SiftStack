@@ -186,6 +186,28 @@ def test_tracerfy_waits_for_job():
         tst.requests.post, tst.requests.get, tst.time.sleep, tst.cfg.TRACERFY_API_KEY = o
     check("Tracerfy: a failed poll does not throw away a paid job", len(rows) == 83)
 
+    # 2026-12-21 (Maldonado): a finished job with zero hits returns an empty
+    # list; it was read as "still running" and waited the full 15 minutes.
+    seen = {"q": 0, "pend": 0}
+
+    def empty_done_get(url, **kw):
+        if url == tst.TRACERFY_QUEUES_URL:
+            seen["pend"] += 1
+            return _Resp(200, [{"id": 777, "pending": seen["pend"] < 3}])
+        seen["q"] += 1
+        return _Resp(200, [])
+
+    o = (tst.requests.post, tst.requests.get, tst.time.sleep, tst.cfg.TRACERFY_API_KEY)
+    tst.requests.post, tst.requests.get = fake_post, empty_done_get
+    tst.time.sleep = lambda s: None
+    tst.cfg.TRACERFY_API_KEY = "k"
+    try:
+        rows = tst.trace_contacts([{"first_name": "A", "last_name": "B"}], timeout_sec=900)
+    finally:
+        tst.requests.post, tst.requests.get, tst.time.sleep, tst.cfg.TRACERFY_API_KEY = o
+    check("Tracerfy: an empty job keeps waiting while pending, stops once finished",
+          rows == [] and seen["q"] == 3, f"rows={rows} polls={seen['q']}")
+
 
 # ── 4. parallel resolve / writeback match sequential ────────────────
 def _fake_record(i):

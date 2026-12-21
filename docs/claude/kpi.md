@@ -2,6 +2,16 @@
 
 Moved word for word from CLAUDE.md on 2026-12-09 so it stops loading into every session. New dated status notes for this topic go here, not in CLAUDE.md.
 
+## Micah's pace check-ins: Frank's 10 AM-8 PM day (Jeff, 2026-12-21)
+
+Jeff: Frank (Francisco) calls 10 AM to 8 PM Central with an hour of breaks in there, so the
+200-dial floor is spread over 9 hours of calling. Micah's noon and 4 PM "pace check" had worked
+it back over Ty's 9 AM-6 PM day, so at noon it wanted ~67 and called him behind. Now
+(`src/agents/kpi_checkins.py` on `roma-agents`, the box code): about 22 dials an hour from
+10 AM, so noon = ~44, 4 PM = ~133, the full 200 by 7 PM (the break hour is slack). The 8 PM
+wrap is unchanged (it checks the full 200). Settings on the box if his hours change:
+`AGENTS_KPI_CALLING_HOURS` (default "10:00-20:00") and `AGENTS_KPI_BREAK_MINUTES` (default 60).
+
 ## Diego's calls left out of the call numbers (Jeff, 2026-12-21)
 
 Jeff: Diego is the lead manager and almost never cold calls, so his calls muddy the cold-call

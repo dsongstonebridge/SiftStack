@@ -321,8 +321,10 @@ secret changes 8 AM-7 PM weekdays unless Jeff okays it.
 - **A commit to `roma-agents` is not on Micah until deployed.** Before saying a Micah fix is done,
   check the box file matches (md5 of `/app/<path>` vs the repo). The 12-21 8 AM cold-call rubric fix
   sat undeployed until 12-21 afternoon.
-- **The box KPI copy (`kpi-engine/pull_kpis.py` in roma-agents) must match main's.** The daily post
-  runs on GitHub from main; the box copy is the fallback. Change main, then copy the file over.
+- **The box KPI copy (`kpi-engine/pull_kpis.py` in roma-agents) must match main's.** Micah's KPI
+  keeper tries GitHub (main's copy) first and builds the post on the box when GitHub refuses; as of
+  12-21 its health reads `"via": "box"`, so the BOX copy is what posts. Change main, copy the file
+  to roma-agents, then deploy, or the post does not change.
 - **Diego's calls are left out of the KPI post's call numbers while a cold caller (Frank) is on the
   team** (Jeff 12-21): `calls_left_out` in `pull_kpis.py`. Details in `docs/claude/kpi.md`.
 

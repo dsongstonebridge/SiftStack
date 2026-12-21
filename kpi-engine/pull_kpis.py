@@ -73,6 +73,13 @@ DEFAULT_BENCHMARKS = {
                       "Cold Lead", "Warm Lead", "Hot Lead", "Ghosting Lead"],
     "qualified_statuses": ["Cold Lead", "Warm Lead", "Hot Lead"],
     "excluded_callers": [],
+    # Calls these people make or answer are left out of the CALLS numbers (dials, dial hours,
+    # reached, conversations, talk time, records reached out to, contact rate) and their BY CALLER
+    # dial line. Their Correct marks and the leads they set still count. Jeff, 2026-12-21: Diego
+    # is the lead manager, not a cold caller, and his calls muddy the cold-call stats while a cold
+    # caller (Frank) is on the team. Empty this list to count Diego's calls again.
+    # Matched on the name (DataSift and smrtPhone) or the login email, any capital letters.
+    "calls_left_out": ["Diego Hoemann"],
 }
 
 CORRECT_STATES = {"CORRECT", "CORRECT_DNC"}
@@ -295,6 +302,12 @@ def caller_of(ev):
         return ("inbound", "Inbound")
     eu = call.get("external_user") or {}
     return (_login(eu.get("email")) or "unknown", eu.get("name") or eu.get("email") or "Unknown")
+
+
+def calls_left_out(bench: dict, *who) -> bool:
+    """Is this person on bench["calls_left_out"]? who = their email and/or name."""
+    left = {str(s).strip().lower() for s in bench.get("calls_left_out") or [] if str(s).strip()}
+    return bool(left) and any(str(w or "").strip().lower() in left for w in who)
 
 
 def author_of(ev):
@@ -625,8 +638,14 @@ def pull(token: str, day_from: str, day_to: str, tz, bench: dict) -> dict:
                     seen.add((et, k))
             if et in CALL_EVENTS:
                 email, name = caller_of(ev)
-                names[email] = name
                 call = (ev.get("payload") or {}).get("call") or {}
+                # outbound: the caller; inbound: whoever answered
+                eu = call.get("external_user") or {}
+                if calls_left_out(bench, eu.get("email"), eu.get("name")):
+                    if _login(eu.get("email")):   # still shown by name on his BY CALLER line
+                        names[_login(eu.get("email"))] = eu.get("name") or eu.get("email")
+                    continue
+                names[email] = name
                 if et == "owner.call.made":
                     bump(email, day, "dials")
                     sp = dial_span.setdefault((email, day), [dt, dt])
@@ -826,6 +845,9 @@ def pull(token: str, day_from: str, day_to: str, tz, bench: dict) -> dict:
             email = caller_of(e)[0]
             if email.lower() in excluded or email in ("system", "unknown"):
                 continue
+            eu = c.get("external_user") or {}
+            if calls_left_out(bench, eu.get("email"), eu.get("name")):
+                continue
             log_dials += 1
         if log_dials != acct["dials"]:
             log(f"WARNING: account log shows {log_dials} dials, engine counted {acct['dials']}")
@@ -924,14 +946,18 @@ def add_smrtphone(res: dict, day_from: str, day_to: str, bench: dict) -> None:
     missed_in = {}                                       # number -> (day, user, earliest missed time)
     for c in calls:
         user = str(c["user"] or "").strip()
+        left_out = calls_left_out(bench, user)
         if c["direction"] == "outbound":
-            out_dials += 1
-            sp_ = span.setdefault((user, c["day"]), [c["when"], c["when"]])
-            sp_[0], sp_[1] = min(sp_[0], c["when"]), max(sp_[1], c["when"])
+            if not left_out:
+                out_dials += 1
+                sp_ = span.setdefault((user, c["day"]), [c["when"], c["when"]])
+                sp_[0], sp_[1] = min(sp_[0], c["when"]), max(sp_[1], c["when"])
         elif (c["duration"] <= 0 or str(c["status"]).lower() in MISSED_STATUSES) and _digits10(c["number"]):
             n = _digits10(c["number"])
             if n not in missed_in or c["when"] < missed_in[n][2]:
                 missed_in[n] = (c["day"], user, c["when"])
+        if left_out:      # missed callbacks above still count; the call itself does not
+            continue
         kind = _sp_is_talk(c, res.get("marked_correct", set()), res.get("marked_wrong", set()),
                            res.get("vm_note_days", set()), res.get("num_recs", {}))
         if c["duration"] >= mean_s and kind in (None, "vm"):
@@ -1348,6 +1374,10 @@ def slack_lines(res: dict, bench: dict, texts: tuple, note: str = "", ledger: di
     if callers:
         lines += ["", "*BY CALLER*"]
         for email, c in callers:
+            if calls_left_out(bench, email, res["names"].get(email)):   # Jeff 2026-12-21: lead manager
+                lines.append(f"• {res['names'].get(email, email)}: calls not counted (lead manager) · "
+                             f"{c['correct_numbers']} correct marked · {c['leads']} leads")
+                continue
             if not c["dials"]:       # marked numbers / set statuses but didn't dial: no dial goals
                 lines.append(f"• {res['names'].get(email, email)}: no dials · {c['correct_numbers']} correct "
                              f"marked · {c['leads']} leads")

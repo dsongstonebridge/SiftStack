@@ -152,7 +152,10 @@ them; the team works on the property board. `datasift_api.post_property_message_
 / `get_property_message_board` (`/api/internal/property/{uuid}/message/`, the route
 `probate_pr_note.py` and `obituary_crm_push.py` use; it is NOT in the published
 spec.yaml, which lists only the owner board). **The CRM is otherwise READ-ONLY here**;
-a test fails if the script calls any other DataSift write or any owner-board call. Not on Ty's org chart (Jeff's call).
+a test fails if the script calls any other DataSift write or any owner-board call. **Future owner: Atlas** (Jeff, 2026-12-21): when Atlas, the
+data manager, is built, this check moves to him with every rule here intact (property
+board only, CRM read-only except those posts, flags wait for Jeff). Not Russell, not
+Micah. Until then it stays on the Monday Windows task.
 Live copies: `~/.claude/skills/tinstar-sale-check/` and `.claude/agents/auction-date-agent.md`
 (`.claude/` is gitignored). Backups committed in `skills/tinstar-sale-check/` (agent under
 `agents/`); after editing a live copy, copy it there and commit. No dist archive on purpose

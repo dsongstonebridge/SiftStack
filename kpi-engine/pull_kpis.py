@@ -282,17 +282,24 @@ def local_dt(ts: str, tz):
         return None
 
 
+def _login(email) -> str:
+    """One spelling per person. smrtPhone sent Frank's login as "Getsumkiko@..." and
+    DataSift as "getsumkiko@...", so his 12-18 dials and his 9 Correct marks landed on two
+    rows (Jeff, 2026-12-21). Every caller/author key goes through here."""
+    return str(email or "").strip().lower()
+
+
 def caller_of(ev):
     call = (ev.get("payload") or {}).get("call") or {}
     if call.get("direction") == "inbound":
         return ("inbound", "Inbound")
     eu = call.get("external_user") or {}
-    return (eu.get("email") or "unknown", eu.get("name") or eu.get("email") or "Unknown")
+    return (_login(eu.get("email")) or "unknown", eu.get("name") or eu.get("email") or "Unknown")
 
 
 def author_of(ev):
     info = ev.get("author_extra_info") or {}
-    email = info.get("email") or ev.get("author") or "system"
+    email = _login(info.get("email") or ev.get("author")) or "system"
     return (email, (f"{info.get('first_name', '')} {info.get('last_name', '')}".strip() or email))
 
 
@@ -640,7 +647,7 @@ def pull(token: str, day_from: str, day_to: str, tz, bench: dict) -> dict:
                         # number's status: callbacks often come from a number that is not
                         # marked Correct, or not on the record at all (Jeff, 2026-10-02).
                         # Credit it to whoever answered, when DataSift says who.
-                        who = (call.get("external_user") or {}).get("email")
+                        who = _login((call.get("external_user") or {}).get("email"))
                         if who:
                             email = who
                             names[who] = (call.get("external_user") or {}).get("name") or who
@@ -681,7 +688,7 @@ def pull(token: str, day_from: str, day_to: str, tz, bench: dict) -> dict:
                     bump(email, day, "noanswer")
             elif et == "owner.sms.sent":
                 eu = ((ev.get("payload") or {}).get("sms") or {}).get("external_user") or {}
-                bump(eu.get("email") or author_of(ev)[0], day, "sms_sent")
+                bump(_login(eu.get("email")) or author_of(ev)[0], day, "sms_sent")
             elif et == "owner.sms.received":
                 acct["sms_received"] += 1
             elif et == "owner.phone.status.updated":

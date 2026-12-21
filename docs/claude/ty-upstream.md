@@ -936,7 +936,19 @@ number" rule; applies to ANY skip trace that returns relatives, not only this
 runner, see Spend discipline).** Only numbers NOT already in the CRM are ever scored,
 and only for:
 - **Living owner:** the owner (traced subject) and their spouse. Never relatives,
-  children, in-laws or catch-all "Relative" rows.
+  children, in-laws or catch-all "Relative" rows...
+  **...unless none of the owner + spouse numbers comes back Dial First or Dial Second
+  (Jeff, 2026-12-18, after Jeffrey Whitewater: Dial Third and Fourth only).** Then
+  `finish` scores close family too (parents, children, siblings; never in-laws or
+  catch-all relatives), adds a "CLOSE FAMILY ADDED" line to the board post and PDF
+  saying why, and never removes the living owner's own numbers. Automatic when
+  `--owner-status alive` or `unverified` (Jeff added NOT VERIFIED owners the same
+  day). Any Dial First/Second already on the record, from any source, means family
+  is not needed. Applied back on 12-18 to Whitewater, Thang Lian Khup, Mitchell
+  Hauke, Michael Monroe, Rebecca Harris, Claude Slayton (Wanda Figueroa had no close
+  family numbers to score). A dry run whose owner numbers are not scored yet prints
+  `PENDING` with the family round's count and cost (that is the most it can spend);
+  `--commit` scores the owner + spouse first and only then decides.
 - **Deceased owner:** never the dead owner's own numbers; close family only: spouse,
   children, parents, siblings, PR. No catch-all relatives, no in-laws.
 "Deceased" means deceased by Claude's research first (obituary, probate, board,

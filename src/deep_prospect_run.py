@@ -46,6 +46,7 @@ import logging
 import os
 import re
 import sys
+import shutil
 import time
 from datetime import date
 from pathlib import Path
@@ -717,6 +718,16 @@ def cmd_finish(a) -> int:
     problems = split.research_problems(research, split.people_from_plan(plan, {}, research), a.primary or [])
     if problems:
         raise SystemExit("REFUSED, nothing written:\n  " + "\n  ".join(problems))
+    # Living or NOT VERIFIED owner (Jeff 12-18): owner + spouse first; if none is Dial
+    # First/Second, close family is scored too (Jeff, 2026-12-18).
+    fallback_plan = None
+    if (status in ("alive", "unverified") and not a.decedent and not getattr(a, "owner_deceased", False)
+            and not getattr(a, "close_family", False)):
+        fallback_plan = dps.build_plan(
+            rec, a.primary or [], overrides, score_add=getattr(a, "score", None),
+            score_drop=(getattr(a, "no_score", None) or []) + list(research.get("dead") or [])
+            + list(research.get("not_family") or []),
+            outside_primary=bool(research.get("call_first_outside")), close_family=True)
     dry = not a.commit
     # No probate post on a SiftMap-pulled record, so the county title comes from
     # the free owner profile; otherwise every post said "not found" (2026-11-16).
@@ -731,7 +742,24 @@ def cmd_finish(a) -> int:
                 break
     res = dps.write_record(rec, plan, research=research, dry_run=dry, repost=a.repost,
                            status_line=status_line, known_tiers=state.get("tiers"),
-                           county_holder=county_holder)
+                           county_holder=county_holder, fallback_plan=fallback_plan)
+    fb = res.get("family_fallback")
+    if fb:
+        if fb.get("note"):
+            status_line = f"{status_line}\n{fb['note']}"
+        print(f"LIVING-OWNER FAMILY RULE: {fb['status'].upper()}. Owner + spouse: "
+              f"{fb['round_one']} number(s), best {fb['round_one_best']}"
+              + (f", {fb['round_one_unscored']} not scored yet" if fb['round_one_unscored'] else "")
+              + f". Close family round: {fb['family_numbers']} number(s), about "
+              f"${fb['family_cost']:.2f} ({', '.join(fb['family_people']) or 'nobody'})"
+              + (" - scored only if owner + spouse get no Dial First/Second."
+                 if fb["status"] == "pending" else "."))
+    if not dry:
+        # Save paid scores now: a failure after this (the PDF upload, 2026-12-18
+        # Whitewater) must not lose them and make the next run buy them again.
+        state["tiers"] = {n: t for n, t in {**(state.get("tiers") or {}),
+                                             **(res.get("tiers") or {})}.items() if t}
+        _save(run, state)
 
     notes_file = getattr(a, "notes", None)
     notes = Path(notes_file).read_text(encoding="utf-8") if notes_file else ""
@@ -753,6 +781,17 @@ def cmd_finish(a) -> int:
         print(f"PDF built ({pdf}) but NOT uploaded: this record already has a research PDF "
               "post. Pass --repost to upload another.")
         return 0 if res.get("ok", True) else 2
+    # DataSift refuses a second document with the same file name (a --repost on
+    # 2026-12-18 hit this): give the new PDF a dated name.
+    have = {d.get("filename") for d in _api.list_property_documents(state["property_uuid"])}
+    if os.path.basename(pdf) in have:
+        stem, n = os.path.splitext(pdf)[0] + f"_{date.today().isoformat()}", 1
+        new = stem + ".pdf"
+        while os.path.basename(new) in have:
+            n += 1
+            new = f"{stem}_{n}.pdf"
+        shutil.copyfile(pdf, new)
+        pdf = new
     _api.set_dry_run(dry)
     try:
         doc = _api.upload_property_document(state["property_uuid"], pdf)
@@ -774,6 +813,10 @@ def cmd_finish(a) -> int:
         state.update(finished=True, primary=a.primary, basis=research.get("basis"),
                      owner_status=status_line, tiers=tiers)
         _save(run, state)
+        # The SMS agent runs in the cloud and reads this folder for new numbers and dead
+        # names: copy it up now (Jeff, 2026-12-14). A failed copy never fails the finish.
+        import dp_cloud_sync
+        dp_cloud_sync.push_after_finish(run)
     print(("DRY RUN - nothing written, nothing billed. " if dry else "") + json.dumps(res))
     print(f"PDF: {pdf}" + ("" if dry else f" (uploaded: {doc.get('filename') or doc})"))
     return 0 if res.get("ok", True) else 2

@@ -1209,8 +1209,42 @@ def build_slack_message(sheet):
     return {"blocks": blocks}
 
 
+def post_as_quinn(payload: dict) -> bool:
+    """Quinn (2026-12-15, Jeff): on the Stonebridge box the post goes out under Quinn's name and picture
+    through the team's Slack app (a webhook always shows its own name). Only when the box sets
+    KPI_POST_BOT_TOKEN and KPI_POST_CHANNEL; anything else, or any failure, returns False and the
+    caller sends it through the webhook as before, so a post is never lost."""
+    import json as _json, os as _os, urllib.request as _rq
+    tok = _os.environ.get("KPI_POST_BOT_TOKEN", "").strip()
+    ch = _os.environ.get("KPI_POST_CHANNEL", "").strip()
+    if not (tok and ch):
+        return False
+    body = dict(payload, channel=ch)
+    body.setdefault("text", "KPI update")
+    for k in ("username", "icon_url"):
+        v = _os.environ.get("KPI_POST_" + k.upper(), "").strip()
+        if v:
+            body[k] = v
+    try:
+        req = _rq.Request("https://slack.com/api/chat.postMessage", data=_json.dumps(body).encode(),
+                          headers={"Content-Type": "application/json; charset=utf-8",
+                                   "Authorization": "Bearer " + tok}, method="POST")
+        with _rq.urlopen(req, timeout=30) as r:
+            ans = _json.loads(r.read().decode("utf-8"))
+        if ans.get("ok"):
+            return True
+        print("post as Quinn refused (%s); sending through the webhook" % ans.get("error"))
+    except Exception as e:  # noqa: BLE001
+        print("post as Quinn failed (%s); sending through the webhook" % e)
+    return False
+
+
 def post_to_slack(payload):
     """Send the message to Slack."""
+    if post_as_quinn(payload):
+        print(f"✅ Slack message posted as Quinn at {datetime.now().strftime('%I:%M %p')}")
+        archive_post(payload)
+        return
     resp = requests.post(
         SLACK_WEBHOOK_URL,
         json=payload,

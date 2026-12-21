@@ -1,0 +1,30 @@
+# Quinn (2026-12-15): hands the records-reached ledger (kept in this repo's Actions cache by
+# kpi-posts.yml) to the Stonebridge box, which now sends the KPI posts itself. Posts nothing,
+# reads nothing from DataSift: restore the newest cached ledger, attach it to the run.
+name: KPI ledger export
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Restore the records-reached ledger
+        uses: actions/cache/restore@v4
+        with:
+          path: kpi-engine/reports/ledger.json
+          key: kpi-ledger-export-${{ github.run_id }}
+          restore-keys: kpi-ledger-
+      - name: Attach it
+        uses: actions/upload-artifact@v4
+        with:
+          name: kpi-ledger-${{ github.run_id }}
+          path: kpi-engine/reports/ledger.json
+          if-no-files-found: error
+          retention-days: 7

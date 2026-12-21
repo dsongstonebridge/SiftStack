@@ -105,6 +105,7 @@ class Orders(unittest.TestCase):
         with mock.patch.object(run, "_smartskip", return_value=ss), \
                 mock.patch.object(run.dps, "_resolve", return_value=("u", "o", rec)), \
                 mock.patch.object(run, "prior_run_reason", return_value=None), \
+                mock.patch.object(run.dp_primary_gate, "check", return_value={"skip": False, "restore": {}}), \
                 mock.patch.object(run, "build_input_row", side_effect=row), \
                 mock.patch.object(run, "decedent_from_board", return_value=None), \
                 mock.patch.object(run, "known_family_from_board", return_value=[]), \

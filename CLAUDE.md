@@ -264,6 +264,46 @@ DataSift sequence (trigger property.assigned, condition assignee = X)
 - `src/assignee_alerts.py` is the earlier polling version (every 15 min, needs the PC). Its
   Windows task "Assignee alerts" is DISABLED, kept as a fallback; enabling it double-alerts.
 
+## Incomplete / trust owners -> a person's name (Jeff's method, first run 2026-12-18)
+
+"Fix the trust owners in <preset>" / "the incomplete records" = this method, done by hand with
+Jeff on preset "P1- 00 Needs Skipped" (38 records, 22 incomplete; 20 renamed, 1 deleted on
+his say, 1 special needs trust left alone). **Jeff's standing rule: when this is handed to an
+AI agent (likely Atlas, the data manager), it must do EXACTLY these steps on his behalf**, and
+still stop for his numbered answers. Jeff explicitly OK'd these owner-record edits; the
+"never write to owner records" rule still applies to everything else.
+
+1. Read ONLY the preset Jeff names (never sweep the account). Incomplete = owner `type` not
+   `person` (trust, incomplete, single-name).
+2. Name sources, in order: the trust name itself ("Smith John Rev Trust" -> John Smith; "Ttee"
+   = the trustee; two people -> the first named); then the Tulsa Assessor owner of record
+   (OwnerName1/2: "c/o James & Linda ...", "FBO <name>", full names for single-name records);
+   then the Assessor Sales/Documents deed history (`tulsa_assessor.get_parcel_sales_history`)
+   for insider transfers, e.g. a $0 quit claim from the couple into their family trust.
+3. Free death check (`src/obituary_check.py`, search the mailing-address state, and read any
+   Tulsa funeral-home hit, e.g. Floral Haven) on every name BEFORE the table, not after the
+   edit. "No record found" is not proof of life. On 12-18 it ran after the edit and found 2 of
+   17 names already dead (a trust's first-named husband who died in 2018; a widow who died in
+   2024): a dead first-named person -> propose the living co-trustee/spouse; no living person
+   named -> it is an heir case, say so in the table.
+4. ONE numbered table, most obvious first: A one person named / B two+ people / C judgment
+   call / D no person. Wait for Jeff's answers by number.
+5. Edit only what he approves: `datasift_api.update_owner_name(first, last)` with the trust
+   name KEPT in `company` (so type often stays "trust"); mailing address, phones, tags, status
+   untouched. Back up each owner first, skip if it changed since read, read back owner AND
+   property. A shared owner record (one trust, several houses) is one edit.
+6. One PROPERTY Message Board post per property (also on ones checked but not changed),
+   starting "OWNER NAME UPDATE <date>.": was -> now, where the name came from, and every
+   spouse / co-trustee / co-owner found on the trust or deeds. Read each back.
+7. No trustee anywhere: the deed picture via LOCCAT in Chrome
+   (`ais-usc-tulsacounty-web.azurewebsites.net/ParcelDocuments?parcel=<acct without R>`),
+   only with Jeff's yes that session. Delete only records Jeff names (confirm, then 404 read-back).
+
+Judgment calls Jeff accepted: special needs trust = leave alone (the named person is usually
+the beneficiary, not the decision maker); "Equity Trust Company Custodian FBO X" = X (a
+self-directed IRA investor). The record list and backups stay out of the repo (owner data):
+`output/backups/p1_trust_owner_backup_2026-12-18.json`.
+
 ## Backup / safety net (set up 2026-11-24/25)
 
 Nothing important should exist only on this PC. The backup lives in the company OneDrive, and
@@ -318,6 +358,8 @@ From Call coaching (docs/claude/datasift.md, "Tulsa call coaching"):
 > SCORED** (Diego, 2026-10-26, enforced in code).
 
 From Probate (docs/claude/probate.md): "SmartSkip: one order, paid from the balance, never the card (2026-11-02)" and "Never deep prospect a record whose number was ever Primary (Jeff, 2026-12-10)" are hard rules; read those subsections before any SmartSkip order or deep prospect.
+
+Deep prospecting Trestle scope (Jeff, 2026-12-18; details in docs/claude/ty-upstream.md, "Trestle scope"): a living owner scores only the owner + spouse, BUT when the owner is alive or not verified and none of the owner + spouse numbers is Dial First/Second (and the record has no Dial First/Second from any other source), `deep_prospect_run.py finish` automatically scores close family too: parents, children, siblings, never in-laws or catch-all relatives. The property board post and the PDF say "CLOSE FAMILY ADDED" and why, and the owner's own numbers are never removed. It came from Jeffrey Whitewater. On 12-18 it was back-applied to Whitewater, Thang Lian Khup, Mitchell Hauke, Michael Monroe, Rebecca Harris and Claude Slayton (40 numbers, about $0.60). Wanda Figueroa had no close-family numbers to score.
 
 ## Moved reference: topic files (NOT loaded at startup)
 

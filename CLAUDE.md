@@ -328,6 +328,23 @@ secret changes 8 AM-7 PM weekdays unless Jeff okays it.
 - **Diego's calls are left out of the KPI post's call numbers while a cold caller (Frank) is on the
   team** (Jeff 12-21): `calls_left_out` in `pull_kpis.py`. Details in `docs/claude/kpi.md`.
 
+## Every program-made message board post is SIGNED (Jeff, 2026-12-21, standing rule)
+
+Every post goes out under one CRM user's API key, so a program's note looked like a person wrote it.
+**Any message board post (property or owner) that a person did not type starts with "<name> here,"
+on its own first line:** an agent on Micah's box signs as itself (Atlas, Diggs, Russell, Micah; a
+box job with no agent = Micah); anything run on this PC or by Claude in a session signs "Claude here,".
+- Built once, in `src/board_sign.py`, called by every CRM connection that writes a board
+  (`datasift_api._request`, `datasift_api_upload.Api.call`, `sms_agent/crm_standalone`). The box
+  worker sets the agent per task (`agents/worker.py run_task`); a released script gets
+  `AGENTS_BOARD_SIGNER`. Never hand-write the signature into a post, and never add a new CRM client
+  that posts to a board without calling `board_sign.sign_request` / `strip_response`.
+- Board READS come back with our signature taken off (kept in `signed_by`), so every "is my post
+  already there?" check compares bare text and an old unsigned post still counts. People's posts are
+  never changed; only our names (Claude, Micah, Atlas, Diggs, Russell, Quinn) are stripped.
+- Left out on purpose: the dialer's note box (`src/dialer/sift.py`): a caller types those.
+- Old posts are not re-signed. Tests: `agents/selftest_boardsign.py` (roma-agents).
+
 ## Backup / safety net (set up 2026-11-24/25)
 
 Nothing important should exist only on this PC. The backup lives in the company OneDrive, and

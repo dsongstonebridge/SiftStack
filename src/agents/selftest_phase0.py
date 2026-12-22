@@ -753,12 +753,12 @@ def _run(check, tmp, store, activity, attempts, audit, budget, gate, lanecheck, 
           and any("3 or more times" in p for p in au.problems),
           "a dial after hours, a dial to a number already marked wrong and a number dialed three times are each counted")
     check("should not have happened" in au.head and not crm_u.writes, "the audit reads only, and says how many touches should not have happened")
-    check(au.tally.get("caller ID lines used") == 1 and au.tally.get("most dials on one line in a day") == 6
-          and not any("caller ID line" in p for p in au.problems), "dials are counted per caller ID line, and six on one line is under the cap")
+    check(au.tally.get("caller ID lines used") == 1 and au.tally.get("most dials on one line in a day") == 7
+          and not any("caller ID line" in p for p in au.problems), "dials are counted per caller ID line, and seven on one line is under the cap")
     pol_l = policy.parse({**copy.deepcopy(PLAYBOOK), "stages": {**copy.deepcopy(PLAYBOOK["stages"]), "k_audit": {
         **copy.deepcopy(PLAYBOOK["stages"]["k_audit"]), "line_cap": 3}}}, EMPLOYEES)
     au_l = sweep.run("k_audit", crm=crm_u, now=T0, pol=pol_l)
-    check(any("more than 3 dials in a day" in p and "ending 0000 made 6" in p for p in au_l.problems),
+    check(any("more than 3 dials in a day" in p and "ending 0000 made 7" in p for p in au_l.problems),
           "a line worked past its daily cap is named by its last four digits, with its count")
 
     # ------------------------------------------------------------------ the daily capture

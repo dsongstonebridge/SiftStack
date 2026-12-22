@@ -811,7 +811,13 @@ def cmd_finish(a) -> int:
         # run skip every number as "already scored" (2026-11-16).
         tiers = {n: t for n, t in {**(state.get("tiers") or {}), **(res.get("tiers") or {})}.items() if t}
         state.update(finished=True, primary=a.primary, basis=research.get("basis"),
-                     owner_status=status_line, tiers=tiers)
+                     owner_status=status_line, tiers=tiers,
+                     finish_args={"owner_status": status, "decedent": bool(a.decedent),
+                                  "owner_deceased": bool(getattr(a, "owner_deceased", False)),
+                                  "close_family": bool(getattr(a, "close_family", False)),
+                                  "relationship": a.relationship or [],
+                                  "score": getattr(a, "score", None) or [],
+                                  "no_score": getattr(a, "no_score", None) or []})
         _save(run, state)
         # The SMS agent runs in the cloud and reads this folder for new numbers and dead
         # names: copy it up now (Jeff, 2026-12-14). A failed copy never fails the finish.
@@ -820,6 +826,223 @@ def cmd_finish(a) -> int:
     print(("DRY RUN - nothing written, nothing billed. " if dry else "") + json.dumps(res))
     print(f"PDF: {pdf}" + ("" if dry else f" (uploaded: {doc.get('filename') or doc})"))
     return 0 if res.get("ok", True) else 2
+
+
+# ── automatic family re-check (Jeff, 2026-12-21) ──────────────────────
+# A living or NOT VERIFIED owner whose Dial First/Second numbers all turn out
+# Wrong or Dead gets close family scored, with no one asking: the same rule
+# `finish` applies when Trestle gives no Dial First/Second. Jeff approved this
+# spend standing (~$0.015 a number). Only deep prospected records (the run
+# folders) are read, never the whole account.
+
+RECHECK_LOG = "family_recheck.json"
+
+
+def _status_code(state: dict) -> str | None:
+    fa = state.get("finish_args") or {}
+    if fa:
+        if fa.get("decedent") or fa.get("owner_deceased") or fa.get("close_family"):
+            return None
+        return fa.get("owner_status")
+    text = state.get("owner_status") or ""
+    if text.startswith("OWNER STATUS: LIVING"):
+        return "alive"
+    if text.startswith("OWNER STATUS: NOT VERIFIED"):
+        return "unverified"
+    return None          # deceased, or a run from before owner status was recorded
+
+
+def labelled_not_scored(research: dict) -> list[str]:
+    """People research explicitly left unscored ("likely a different family, not
+    scored"): an earlier call by Claude or Jeff, kept on the re-check."""
+    return [n for n, lab in (research.get("labels") or {}).items()
+            if "not scored" in (lab or "").lower()]
+
+
+_POSTED_TIER = re.compile(r"(\d{3})-(\d{3})-(\d{4})\s*(?:[A-Z_]+)?\s*\(([^)]+)\)")
+
+
+def board_tiers(posts: list[dict]) -> dict[str, str]:
+    """Dial tiers as the family posts printed them ("918-555-0104 DEAD(Dial Fourth)").
+    Runs from before 2026-11-16 saved blank tiers in state.json; the post is the
+    only record of what was paid for, so the re-check never buys a score twice."""
+    out: dict[str, str] = {}
+    for post in sorted(posts, key=lambda p: p.get("created") or ""):   # newest wins
+        text = post.get("message") or ""
+        if split.POST_MARKER not in text:
+            continue
+        for a3, b3, c4, tier in _POSTED_TIER.findall(text):
+            if tier in split.TIER_ORDER:
+                out[a3 + b3 + c4] = tier
+    return out
+
+
+MAX_WRITE_ATTEMPTS = 2
+
+
+def recheck_tiers(state: dict, crm: dict, posts: list[dict]) -> dict[str, str]:
+    """Scores already paid for. A board-read tier is only used to avoid buying a
+    score twice, never to tag a number already on the record: that number keeps
+    the tag it has (phone tags cannot be removed, so a wrong one is forever)."""
+    on_record = {sta.norm_phone(p.get("number"))
+                 for p in ((crm.get("owner") or {}).get("phones") or [])}
+    known = {n: t for n, t in board_tiers(posts).items() if n not in on_record}
+    known.update({n: t for n, t in (state.get("tiers") or {}).items() if t})
+    return known
+
+
+def _posted_today(posts: list[dict]) -> bool:
+    today = date.today().isoformat()
+    return any(split.POST_MARKER in (p.get("message") or "") and (p.get("created") or "").startswith(today)
+               for p in posts)
+
+
+def recheck_plans(run: Path, state: dict, research: dict) -> tuple[dict, dict, dict]:
+    """Rebuild finish's round-one plan and the close-family plan for one run."""
+    fa = state.get("finish_args") or {}
+    rec = dps.pick_record(smartskip_parse.parse(str(run / state["export"])), None)
+    rec.update(property_address=state["street"], property_city=state["city"],
+               property_state=state["state"])
+    overrides = {**dps._overrides(fa.get("relationship")), **(research.get("relationships") or {})}
+    drop = (list(fa.get("no_score") or []) + list(research.get("dead") or [])
+            + list(research.get("not_family") or []))
+    if not fa:
+        drop += labelled_not_scored(research)
+    kw = dict(score_add=fa.get("score") or None, score_drop=drop,
+              outside_primary=bool(research.get("call_first_outside")))
+    primary = state.get("primary") or ["subject"]
+    plan = dps.build_plan(rec, primary, overrides, **kw)
+    fallback = dps.build_plan(rec, primary, overrides, close_family=True, **kw)
+    return rec, plan, fallback
+
+
+def cmd_recheck(a) -> int:
+    root = Path(a.root) if getattr(a, "root", None) else RUNS_DIR
+    if getattr(a, "scheduled", False):
+        # The Windows task fires on logon/unlock/wake/every 15 min: once a day is enough.
+        log = root / RECHECK_LOG
+        if log.exists():
+            last = json.loads(log.read_text(encoding="utf-8"))
+            mostly_failed = len(last.get("errors") or []) > max(1, last.get("checked", 0)) // 2
+            if last.get("date") == date.today().isoformat() and last.get("commit") and not mostly_failed:
+                return 0
+        a.commit = True
+        logging.getLogger().setLevel(logging.WARNING)
+    commit = bool(a.commit)
+    summary = {"checked": 0, "fine": 0, "added": [], "no_family": [], "pending": [], "errors": [],
+               "skipped_status": 0, "cost": 0.0}
+    for run in sorted(d for d in root.iterdir() if (d / "state.json").exists()):
+        state = _load(run)
+        if not state.get("finished") or not state.get("export") or not state.get("property_uuid"):
+            continue
+        done = state.get("family_recheck") or {}
+        if done.get("done"):
+            continue
+        status = _status_code(state)
+        if status not in ("alive", "unverified"):
+            summary["skipped_status"] += 1
+            continue
+        if a.only and state["street"].lower() != a.only.lower():
+            continue
+        # A write that failed is tried at most once a day and MAX_WRITE_ATTEMPTS in all,
+        # so a broken record never re-buys scores or re-posts every 15 minutes.
+        if commit and (done.get("last_attempt") == date.today().isoformat()
+                       or done.get("attempts", 0) >= MAX_WRITE_ATTEMPTS):
+            continue
+        summary["checked"] += 1
+        try:
+            research = split.load_research(run) or {}
+            rec, plan, fallback = recheck_plans(run, state, research)
+            crm = _api.get_property(state["property_uuid"])
+            posts = _api.get_property_message_board(state["property_uuid"])
+            known = recheck_tiers(state, crm, posts)
+            _, _, info = dps.choose_living_plan(crm, plan, fallback, known, dry_run=True)
+        except (Exception, SystemExit) as e:          # one bad run never stops the rest
+            summary["errors"].append(f"{state.get('street')}: {e}")
+            continue
+        if info["status"] == "not needed":
+            summary["fine"] += 1
+            continue
+        if info["status"] == "pending":
+            summary["pending"].append(state["street"])
+            continue
+        line = (f"{state['street']}: {info['family_numbers']} family number(s) "
+                f"({', '.join(info['family_people']) or 'nobody'}), about ${info['family_cost']:.2f}")
+        if not info["family_numbers"]:
+            summary["no_family"].append(state["street"])
+            if commit:
+                state["family_recheck"] = {"done": True, "date": date.today().isoformat(),
+                                           "result": "owner numbers bad, no close family numbers to score"}
+                _save(run, state)
+            continue
+        summary["cost"] += info["family_cost"]
+        if not commit:
+            summary["added"].append("WOULD ADD " + line)
+            continue
+        county_holder = ""
+        prof_json = run / "owner_profile.json"
+        if prof_json.exists():
+            for sec in json.loads(prof_json.read_text(encoding="utf-8")).get("sections") or []:
+                sit = (sec.get("data") or {}).get("situs") if isinstance(sec, dict) else None
+                if sit and sit.get("owner"):
+                    county_holder = f"{sit['owner']} (Tulsa County Assessor)"
+                    break
+        if _posted_today(posts):
+            summary["errors"].append(f"{state['street']}: already has a family post from today, not posting again")
+            state["family_recheck"] = {**done, "last_attempt": date.today().isoformat(),
+                                       "attempts": done.get("attempts", 0) + 1}
+            _save(run, state)
+            continue
+        state["family_recheck"] = {**done, "last_attempt": date.today().isoformat(),
+                                   "attempts": done.get("attempts", 0) + 1}
+        _save(run, state)      # saved BEFORE the write: a crash still counts as the attempt
+        try:
+            res = dps.write_record(rec, plan, research=research, dry_run=False, repost=True,
+                                   status_line=state.get("owner_status") or "",
+                                   known_tiers=known, county_holder=county_holder,
+                                   fallback_plan=fallback)
+        except (Exception, SystemExit) as e:
+            summary["errors"].append(f"{state['street']}: write failed: {e}")
+            continue
+        state["tiers"] = {n: t for n, t in {**known, **(res.get("tiers") or {})}.items() if t}
+        fb = res.get("family_fallback") or {}
+        ok = fb.get("status") == "used" and res.get("posted") and res.get("ok", True)
+        # Once the post landed the record is done even if a later step failed:
+        # trying again would only post the same thing twice.
+        state["family_recheck"] = {**state["family_recheck"],
+                                   "done": bool(fb.get("status") == "used" and res.get("posted")),
+                                   "date": date.today().isoformat(), "result": line,
+                                   "posted": bool(res.get("posted"))}
+        _save(run, state)
+        if ok:
+            summary["added"].append(line)
+            try:
+                import dp_cloud_sync
+                dp_cloud_sync.push_after_finish(run)
+            except Exception as e:   # the cloud copy never fails the re-check
+                logging.warning("cloud copy failed for %s: %s", state["street"], e)
+        else:
+            summary["errors"].append(f"{state['street']}: not confirmed ({fb.get('status')}, "
+                                     f"posted={res.get('posted')}, ok={res.get('ok', True)})")
+    summary["cost"] = round(summary["cost"], 2)
+    summary["date"] = date.today().isoformat()
+    summary["commit"] = commit
+    if commit:
+        (root / RECHECK_LOG).write_text(json.dumps(summary, indent=1), encoding="utf-8")
+    print(("" if commit else "DRY RUN - nothing written, nothing billed. ") + json.dumps(summary, indent=1))
+    if getattr(a, "scheduled", False) and (summary["added"] or summary["errors"]):
+        body = (f"Close family scored on {len(summary['added'])} record(s), about ${summary['cost']:.2f}: "
+                + "; ".join(x.split(":")[0] for x in summary["added"])
+                + (f". {len(summary['errors'])} error(s), see {RECHECK_LOG}." if summary["errors"] else "."))
+        try:
+            import subprocess
+            subprocess.run(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle",
+                            "Hidden", "-File", str(Path(__file__).resolve().parent.parent / "tools" / "toast_notify.ps1"),
+                            "-Title", "Deep prospect family re-check", "-Body", body],
+                           timeout=60, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        except Exception as e:
+            logging.warning("toast failed: %s", e)
+    return 2 if summary["errors"] else 0
 
 
 def main(argv=None) -> int:
@@ -856,6 +1079,13 @@ def main(argv=None) -> int:
                    help="street of each record Jeff named for this run; repeat. Required to pay: "
                         "the order must hold exactly these, one row each")
     c.add_argument("--wait", type=int, default=1200)
+    r = sub.add_parser("recheck", help="living/not-verified owners whose Dial First/Second all went "
+                       "Wrong or Dead: score close family (dry run until --commit)")
+    r.add_argument("--root", help=f"run folders (default {RUNS_DIR})")
+    r.add_argument("--only", help="one street, e.g. \"123 Main St\"")
+    r.add_argument("--commit", action="store_true", help="BILLS Trestle on family numbers, writes")
+    r.add_argument("--scheduled", action="store_true",
+                   help="the daily Windows task: --commit, once a day, toast when family is added")
     f = sub.add_parser("finish", help="write phones/board/PDF (dry run until --commit)")
     f.add_argument("--run", required=True)
     f.add_argument("--primary", action="append",
@@ -897,7 +1127,8 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     logging.getLogger("ddgs").setLevel(logging.ERROR)
-    return {"batch": cmd_batch, "start": cmd_start, "charge": cmd_charge, "finish": cmd_finish}[a.cmd](a)
+    return {"batch": cmd_batch, "start": cmd_start, "charge": cmd_charge, "finish": cmd_finish,
+            "recheck": cmd_recheck}[a.cmd](a)
 
 
 if __name__ == "__main__":

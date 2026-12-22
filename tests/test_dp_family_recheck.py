@@ -112,3 +112,9 @@ def test_posted_today():
     assert run._posted_today([{"created": today + "T10:00:00Z", "message": "DEEP PROSPECT NUMBERS (x)"}])
     assert not run._posted_today([{"created": "2026-11-16T10:00:00Z", "message": "DEEP PROSPECT NUMBERS"}])
     assert not run._posted_today([{"created": today + "T10:00:00Z", "message": "vm left"}])
+
+
+def test_posted_today_uses_local_date_not_utc():
+    from datetime import datetime, timezone
+    now_utc = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    assert run._posted_today([{"created": now_utc, "message": "DEEP PROSPECT NUMBERS"}])

@@ -891,9 +891,19 @@ def recheck_tiers(state: dict, crm: dict, posts: list[dict]) -> dict[str, str]:
     return known
 
 
+def _local_day(created: str) -> str:
+    """A board post's UTC time as the local (Central) date: after 6 PM Central the
+    UTC date is already tomorrow (found on the first live run, 2026-12-21)."""
+    from datetime import datetime
+    try:
+        return datetime.fromisoformat(created.replace("Z", "+00:00")).astimezone().date().isoformat()
+    except ValueError:
+        return created[:10]
+
+
 def _posted_today(posts: list[dict]) -> bool:
     today = date.today().isoformat()
-    return any(split.POST_MARKER in (p.get("message") or "") and (p.get("created") or "").startswith(today)
+    return any(split.POST_MARKER in (p.get("message") or "") and _local_day(p.get("created") or "") == today
                for p in posts)
 
 

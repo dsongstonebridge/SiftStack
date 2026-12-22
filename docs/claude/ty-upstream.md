@@ -963,7 +963,9 @@ and only for:
   a record (property uuid ae4598e4) whose Dial First was Wrong and both Dial Seconds Dead; its only
   family were "parents" aged 109/105 (now excluded) and a same-name relative the research
   ruled out, so nothing to add. Dry run 12-21: 149 records checked, 138 still have a working
-  Dial First/Second, 6 to add (44 numbers, ~$0.65), 5 with no family to add.
+  Dial First/Second, 6 to add (44 numbers, ~$0.65), 5 with no family to add. Run live the
+  same evening on Jeff's yes; all 6 boards read back with one CLOSE FAMILY ADDED post each.
+  **Owner: Diggs when built (Jeff, 2026-12-21); the Windows task is the stopgap.**
 - **Deceased owner:** never the dead owner's own numbers; close family only: spouse,
   children, parents, siblings, PR. No catch-all relatives, no in-laws.
 "Deceased" means deceased by Claude's research first (obituary, probate, board,

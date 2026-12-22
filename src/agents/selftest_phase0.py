@@ -726,7 +726,8 @@ def _run(check, tmp, store, activity, attempts, audit, budget, gate, lanecheck, 
     u_dnm["tags"].append("Do Not Market")
     u_ni = _rec("x3", "103 Audit St", phones=[dict(MOBILE1)], status="not_interested")
     u_late = _rec("x4", "104 Audit St", phones=[dict(MOBILE1)])
-    crm_u = FakeCRM([u_ok, u_dnm, u_ni, u_late])
+    u_undone = _rec("x7", "107 Audit St", phones=[dict(MOBILE1)])
+    crm_u = FakeCRM([u_ok, u_dnm, u_ni, u_late, u_undone])
     crm_u.log_rows = [
         dial("x1", "o-x1", y), dial("x2", "o-x2", y), dial("x3", "o-x3", y),
         tag_ev("x2", "x2", y - timedelta(days=3), ["Do Not Market"]),           # tagged before the dial: a violation
@@ -735,9 +736,17 @@ def _run(check, tmp, store, activity, attempts, audit, budget, gate, lanecheck, 
         dial("x5", "o-x1", y + timedelta(minutes=1)), dial("x6", "o-x1", y + timedelta(minutes=2)),   # three dials, one number
         {"id": "ps1", "event_type": "owner.phone.status.updated", "resource": "o-x4", "resource_type": "owner", "source": "kixie",
          "author": "system", "timestamp": _ts(y - timedelta(days=2)), "payload": {"owner": {"phone": "8655550101", "status": ["UNKNOWN", "WRONG"]}}},
+        # Jeff 2026-12-22, no false alarms: marked wrong, then set back before the dial. Not a violation.
+        dial("x7", "o-x7", y),
+        {"id": "ps2", "event_type": "owner.phone.status.updated", "resource": "o-x7", "resource_type": "owner", "source": "kixie",
+         "author": "system", "timestamp": _ts(y - timedelta(days=5)), "payload": {"owner": {"phone": "8655550101", "status": ["UNKNOWN", "WRONG"]}}},
+        {"id": "ps3", "event_type": "owner.phone.status.updated", "resource": "o-x7", "resource_type": "owner", "source": "kixie",
+         "author": "system", "timestamp": _ts(y - timedelta(days=4)), "payload": {"owner": {"phone": "8655550101", "status": ["WRONG", "NO_ANSWER"]}}},
     ]
     au = sweep.run("k_audit", crm=crm_u, now=T0, pol=pol)
-    check(au.found == 6 and any("tagged Do Not Market" in p and "102 Audit St" in p for p in au.problems),
+    check(any(p.startswith("1: dialed a number already marked wrong") for p in au.problems),
+          "only the number still marked wrong at the dial is counted; a mark set back before the dial is not (Jeff 12-22)")
+    check(au.found == 7 and any("tagged Do Not Market" in p and "102 Audit St" in p for p in au.problems),
           "the dial to an owner tagged Do Not Market three days earlier is named")
     check(not any("not_interested" in p for p in au.problems), "the owner who said no ON that call is not a violation: the call is why")
     check(any("outside calling hours" in p for p in au.problems) and any("already marked wrong" in p for p in au.problems)

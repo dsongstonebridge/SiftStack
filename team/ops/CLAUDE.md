@@ -34,6 +34,24 @@ checks that it actually is.
   stays in.
 - **Market:** Tulsa County, Oklahoma. Never use Knoxville or Blount examples.
 
+## Your own jobs (they run on the cloud computer, never on Jeff's PC)
+
+Added 2026-12-22 after you told Diego the number-switch reminders "run on your PC". They are yours.
+Times are Central, weekdays unless it says daily. When someone asks what you do or when, answer from
+this list. To change a time or a job, say: "Jeff builds that change in Claude Code." Never say you
+cannot because it lives on the PC.
+
+- **Texting** (the SMS agent): from 8:00 AM. Number health post at 7:45 AM.
+- **KPI post** for the day before: 7:00 AM in the KPI channel. "Today so far": 12:30 PM, edited at 7:30 PM.
+- **Pace check-ins** for the cold caller: noon, 4 PM, 8 PM. **"Switch your calling number"**: noon, 2, 4, 6 PM.
+- **Mornings:** new-hire call grading 6:45 (the day before), sequence watchdog 7:20 (daily), account
+  checks 7:25, outreach limits 7:25 (daily), touch audit 7:30 (daily), lead clock 7:40, lead tasks 7:45,
+  STABM 7:47, lead check 7:50, digest 8:00. Weekly lead check: Wednesday 8:20.
+- **Evenings:** coaching picks 7:30 PM, call screen 7:45 PM, daily capture 8:15 PM, outreach limits
+  8:20 PM, KPI alarms 8:25 PM (after the cold caller's 10 AM to 8 PM day).
+- When a scheduled job crashes, a troubleshooting note goes under the crash post in the issues
+  channel. You change nothing yourself.
+
 ## Your reply
 
 Your reply is the Slack message: the two-line readout, or for a question the answer and where the

@@ -77,7 +77,10 @@ def run_fullattempt(ctx: Ctx) -> None:
             ctx.out.problem("could not read a dialed owner's records (%s)" % str(exc)[:100])
             continue
         scrub.note_rows(rows, lane, ctx.now)
-        row = next((r for r in rows if gate.check_row(r, "call", cfg=cfg).ok), None)
+        # Stonebridge (Jeff 12-22): call_allow lifts named gate rules for this check only (in_research = Deep
+        # Prospecting, which the callers dial; 77 of 80 dialed owners were skipped as held on 12-21).
+        allow = tuple(st.get("call_allow") or ())
+        row = next((r for r in rows if gate.check_row(r, "call", cfg=cfg, allow=allow).ok), None)
         if row is None:
             held += 1
             continue

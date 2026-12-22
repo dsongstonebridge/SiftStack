@@ -429,6 +429,7 @@ stages:
     text_by: "17:30"
     reached_seconds: 60
     tiers_only: true              # Stonebridge (Jeff 2026-12-09): only Dial First / Dial Second numbers count
+    call_allow: [in_research]     # Stonebridge (Jeff 12-22): Deep Prospecting records are called, so they are checked; Not Interested and leads stay out
     skip_correct_primary: true    # Stonebridge (Jeff 2026-12-09): a record with a Correct + primary number is settled
 
   lead_check:
@@ -1427,6 +1428,7 @@ stages:
     owner_texts_day: 1
     owner_texts_week: 5
     owner_dials_number_day: 1   # one call per owner a day: a number is not dialed twice
+    repeat_dial_alarm: false    # Stonebridge (Jeff 12-22): a number dialed twice in a day is not reported (double dials are on purpose)
     platform_cap: 3             # Smarter Contact: three campaign texts in seven days, then fourteen days of rest
     platform_window_days: 7
     platform_rest_days: 14

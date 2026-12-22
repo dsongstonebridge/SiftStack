@@ -113,6 +113,7 @@ class Limits:
     platform_window_days: int = 7
     platform_rest_days: int = 14
     count_record_counter: bool = True
+    repeat_dial_alarm: bool = True             # Stonebridge (Jeff 12-22): off = a number dialed twice in a day is not reported
 
     @property
     def day_capacity(self) -> int:
@@ -175,6 +176,8 @@ def read_block(st) -> tuple[Limits, list[str]]:
         setattr(out, key, v)
     if st.get("count_record_counter") is not None:
         out.count_record_counter = bool(st.get("count_record_counter"))
+    if st.get("repeat_dial_alarm") is not None:
+        out.repeat_dial_alarm = bool(st.get("repeat_dial_alarm"))
     return out, bad
 
 
@@ -756,6 +759,8 @@ def day_breaches(start: datetime, end: datetime, lim: Limits, tz: str, policy=No
     # --- one call per owner a day: the same number of an owner dialed again
     per_owner_number: Counter = Counter((e["resource"], e["data"].get("number") or "") for e in dials if e["data"].get("number"))
     again = sorted(((n, num) for (_, num), n in per_owner_number.items() if n > int(lim.owner_dials_number_day)), reverse=True)
+    if not lim.repeat_dial_alarm:
+        again = []     # Stonebridge (Jeff 12-22): Frank double-dials on purpose; not a problem to report
     often = "once" if lim.owner_dials_number_day == 1 else "%d times" % lim.owner_dials_number_day
     add("an owner's number was dialed more than %s in the day" % often,
         len(again), ["the number ending %s, %d times" % (num[-4:], n) for n, num in again])

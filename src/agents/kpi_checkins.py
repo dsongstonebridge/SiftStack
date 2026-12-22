@@ -18,7 +18,7 @@ twice); a slot more than 45 minutes late is skipped, never posted stale.
 
 AGENTS_KPI_CHECKINS: off (default) | practice (posts in #quinn-ops only) | live (posts in the team channel).
 AGENTS_KPI_CHECKIN_TIMES  default "12:00,16:00,20:00" (the last one is the wrap)
-AGENTS_KPI_ROTATE_TIMES   default "10:00,12:00,14:00,16:00,18:00" ("" = no reminders; Frank's 10-8 day, Jeff 12-22)
+AGENTS_KPI_ROTATE_TIMES   default "12:00,14:00,16:00,18:00" ("" = no reminders; noon to 6 PM, Jeff 12-22)
 AGENTS_KPI_CHECKIN_CHANNEL default "ai-team"; practice always goes to "quinn-ops".
 
 Jeff, 2026-12-15: only while a COLD CALLER is actively dialing. Diego and Jeff are not cold callers
@@ -103,7 +103,7 @@ def checkin_times() -> list[dtime]:
 
 
 def rotate_times() -> list[dtime]:
-    return _times("AGENTS_KPI_ROTATE_TIMES", "10:00,12:00,14:00,16:00,18:00")   # every 2 h of Frank's 10 AM-8 PM day (Jeff 12-22)
+    return _times("AGENTS_KPI_ROTATE_TIMES", "12:00,14:00,16:00,18:00")   # every 2 h, first at noon, last at 6 PM (Diego's ask, Jeff 12-22)
 
 
 def not_callers() -> set[str]:

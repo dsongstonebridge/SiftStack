@@ -132,14 +132,19 @@ def run_audit(ctx: Ctx) -> None:
             worst_line, worst_n = max(over, key=lambda x: x[1])
             examples[label].append("the line ending %s made %d" % (worst_line[-4:], worst_n))
     # numbers already marked bad before the dial
+    # Stonebridge (Jeff 2026-12-22, "I don't want any false alarms"): only the number's LATEST mark before the
+    # dial counts. Any bad mark from any time used to count, so a number marked wrong on 11-16 and set back to
+    # no answer on 11-20 was flagged; 4 of the 6 flagged on 12-21 were marks already undone before the dial.
     for ou, evs in by_owner.items():
-        marks = [x for x in activity.events("owner.phone.status.updated", resource=ou)
-                 if str(x["data"].get("to") or "").upper() in gate.BAD_PHONE]
+        marks = sorted(activity.events("owner.phone.status.updated", resource=ou), key=lambda x: x["when"])
         for e in evs:
-            for mk in marks:
-                if mk["data"].get("number") == e["data"].get("number") and mk["when"] < e["when"]:
-                    findings["dialed a number already marked wrong, dead or do-not-call"] += 1
-                    break
+            before = [mk for mk in marks if mk["data"].get("number") == e["data"].get("number") and mk["when"] < e["when"]]
+            if before and str(before[-1]["data"].get("to") or "").upper() in gate.BAD_PHONE:
+                label = "dialed a number already marked wrong, dead or do-not-call"
+                findings[label] += 1
+                examples[label].append("%s, number ending %s, marked %s on %s" % (
+                    e["data"].get("caller") or "a caller", str(e["data"].get("number") or "")[-4:],
+                    str(before[-1]["data"].get("to") or "").lower(), before[-1]["when"].astimezone(zone).strftime("%b %d")))
 
     # --- the gate, per owner (one search and a few record reads each, so capped)
     max_owners = int(st.get("max_owners", 150))

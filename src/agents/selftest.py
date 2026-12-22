@@ -152,6 +152,7 @@ EXTRA_SECTIONS: list[tuple[str, str]] = [
     ("buildable lots in slack: the lot finder in the background, owners from the account", "selftest_buildable_lots"),
     ("mls offers: every listing in a market, on the install's own key", "selftest_mls_offers"),
     ("message board posts signed with the agent's name (Jeff 12-21)", "selftest_boardsign"),
+    ("crash troubleshooting notes; the kpi snapshot edits only its own channel's post (Jeff 12-21)", "selftest_troubleshoot"),
 ]
 
 
@@ -183,6 +184,10 @@ def main() -> int:
     __import__("os").environ["AGENTS_VM_CHECK"] = "0"
     __import__("os").environ["AGENTS_INBOUND_FILL"] = "0"   # never reach smrtPhone from the selftest
     config.SLACK_VOICE = "plain"
+    # The crash troubleshooting note (Jeff 2026-12-21) would ask the real model when this machine's .env
+    # holds a key: a fake that writes nothing, so the note falls back to the bare error. Its own section sets its own.
+    from . import troubleshoot
+    troubleshoot.ASK = lambda system, user: ("", 0, 0)
     from . import slack_app, slack_socket
     slack_app._http = slack_socket._http = NoNetwork()
     config.RUN_CAP_USD, config.DAILY_CAP_USD, config.MODE = 5.0, 25.0, "dry"

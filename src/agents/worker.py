@@ -144,7 +144,7 @@ def _board_result(task: dict, text: str, emp) -> bool:
     return True
 
 
-def _fail(task: dict, roster, err: str) -> None:
+def _fail(task: dict, roster, err: str, tb: str = "") -> None:
     store.finish(task["id"], "failed", error=err)
     emp = _employee(roster, task["agent"])
     what = task["workflow"].replace("_", " ")
@@ -154,7 +154,21 @@ def _fail(task: dict, roster, err: str) -> None:
         if voice.first_today(task["workflow"], "failed: " + err):
             said = ("this check crashed partway through and did not finish. The error: %s. It runs again at its next "
                     "scheduled time. If it crashes again, it needs a fix." % err[:300].rstrip(". "))
-            _route(task, [{"kind": "issues", "text": voice.issue_text(task["workflow"], said, task["id"])}], emp, roster)
+            channel = slack_app.channel_for("issues", emp, roster)
+            parent_ts = slack_app.post(channel, voice.issue_text(task["workflow"], said, task["id"]), employee=emp)
+            if parent_ts and not task.get("slack_channel"):
+                store.set_slack(task["id"], channel, parent_ts)
+                task["slack_channel"] = channel
+            # Jeff 2026-12-21: a short troubleshooting note as a reply under that post, ending "Build this fix in
+            # Claude Code." It names the error and the file, so it sits in the thread and the channel stays plain.
+            # Nothing is changed; it is a reminder for Jeff. A failure here never touches the crash issue.
+            try:
+                from . import troubleshoot
+                fix = troubleshoot.note(task["workflow"], err, tb, task["id"])
+                if fix and parent_ts:
+                    slack_app.post(channel, fix, thread_ts=parent_ts, employee=emp)
+            except Exception as exc:  # noqa: BLE001
+                log.warning("troubleshoot note failed: %s", exc)
         return
     _post(task, ":x: *%s failed* on %s (task %s)\n%s" % (what, task.get("subject") or task.get("record_uuid") or
                                                           "this request", task["id"], err), emp, roster)
@@ -187,8 +201,9 @@ def _direct(task: dict, roster) -> dict | None:
     except BaseException as exc:  # noqa: BLE001  (dream100_dp gates raise SystemExit)
         if isinstance(exc, KeyboardInterrupt):
             raise
-        log.error("task %s failed: %s\n%s", task["id"], exc, traceback.format_exc())
-        _fail(task, roster, "%s: %s" % (type(exc).__name__, str(exc)[:500]))
+        tb = traceback.format_exc()
+        log.error("task %s failed: %s\n%s", task["id"], exc, tb)
+        _fail(task, roster, "%s: %s" % (type(exc).__name__, str(exc)[:500]), tb)
         return None
     store.finish(task["id"], "done", result=result)
     if _routed(task):

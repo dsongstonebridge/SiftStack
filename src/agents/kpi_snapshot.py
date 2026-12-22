@@ -91,7 +91,9 @@ def _send(st: dict, text: str) -> str:
     """Edit today's message if there is one, else post it. Returns "" or the error."""
     from . import slack_app
     from .autopilot import kpisinks
-    if st.get("ts") and st.get("channel_id"):
+    # Edit only a message posted to the channel the snapshot posts to now: on 2026-12-21 the switch from
+    # practice to live would have edited the 12:30 practice post in #micah-ops instead of posting in the KPI channel.
+    if st.get("ts") and st.get("channel_id") and st.get("target", channel()) == channel():
         ok, err = slack_app.update(st["channel_id"], st["ts"], text)
         if ok:
             return ""
@@ -103,7 +105,7 @@ def _send(st: dict, text: str) -> str:
     if r.get("error") == "not_in_channel" and kpisinks._slack("conversations.join", {"channel": channel()}).get("ok"):
         r = kpisinks._slack("chat.postMessage", body)
     if r.get("ok") and r.get("ts"):
-        st["ts"], st["channel_id"] = str(r["ts"]), str(r.get("channel") or "")
+        st["ts"], st["channel_id"], st["target"] = str(r["ts"]), str(r.get("channel") or ""), channel()
         return ""
     return str(r.get("error") or "no answer")
 

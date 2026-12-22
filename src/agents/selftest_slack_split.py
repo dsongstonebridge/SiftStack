@@ -231,9 +231,14 @@ def _checks(check, sent: list) -> None:
     sent.clear()
     day[0] = "2026-11-18"
     worker._fail(dict(task, slack_channel=""), None, "RuntimeError: the CRM answered 502")
-    check(len(sent) == 1 and sent[0][0] == "CISSUE" and ":x:" not in sent[0][1] and "RuntimeError" not in sent[0][1]
-          and "502" in sent[0][1],
+    top = [s for s in sent if not s[2]]
+    check(len(top) == 1 and top[0][0] == "CISSUE" and ":x:" not in top[0][1] and "RuntimeError" not in top[0][1]
+          and "502" in top[0][1],
           "a scheduled stage that crashed is said in the issues channel, without the programmer's words")
+    replies = [s for s in sent if s[2]]
+    check(len(replies) == 1 and replies[0][0] == "CISSUE" and replies[0][2] == "1700.1"
+          and "Build this fix in Claude Code." in replies[0][1],
+          "the troubleshooting note goes as a reply under the crash post, ending with the Claude Code reminder (Jeff 12-21)")
     sent.clear()
     worker._fail(dict(task, slack_channel=""), None, "RuntimeError: the CRM answered 502")
     check(sent == [], "and only once that day")

@@ -248,7 +248,11 @@ def _agent(task: dict, roster) -> dict | None:
 
 
 def run_task(task: dict) -> dict | None:
-    with config.task_scope(task):      # a person's ask for a command on AGENTS_LIVE_WORKFLOWS runs live
+    import board_sign
+    emp = _employee(_roster(), task.get("agent") or "")
+    # Jeff 2026-12-21: every message board post a task makes is signed by the agent it belongs to
+    # ("Russell here,"); a task with no agent signs as the box default (Micah).
+    with config.task_scope(task), board_sign.signing_as(getattr(emp, "display_name", None)):
         return _run_task(task)
 
 

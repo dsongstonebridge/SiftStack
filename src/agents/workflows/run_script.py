@@ -101,6 +101,8 @@ def child_env(scrub: bool) -> dict:
     env["PYTHONPATH"] = src + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
     env["PYTHONUNBUFFERED"] = "1"
     env["PYTHONIOENCODING"] = "utf-8"
+    import board_sign
+    env["AGENTS_BOARD_SIGNER"] = board_sign.signer()   # Jeff 2026-12-21: the script's board posts carry the asking agent's name
     return env
 
 

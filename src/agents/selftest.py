@@ -151,6 +151,7 @@ EXTRA_SECTIONS: list[tuple[str, str]] = [
     ("cold email in the brain: one home, the email channel, the cutover", "selftest_coldemail"),
     ("buildable lots in slack: the lot finder in the background, owners from the account", "selftest_buildable_lots"),
     ("mls offers: every listing in a market, on the install's own key", "selftest_mls_offers"),
+    ("message board posts signed with the agent's name (Jeff 12-21)", "selftest_boardsign"),
 ]
 
 

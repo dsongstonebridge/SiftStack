@@ -47,7 +47,8 @@ def _daily_cap() -> int:
         return 5
 
 
-_SECRET = re.compile(r"(https?://\S+|(?:key|token|secret|password|bearer)\S*\s*[=:]\s*\S+)", re.I)
+# Whole words only: "KeyError: 'owner'" is the error itself and must stay; "token=abc" and "api_key: x" go.
+_SECRET = re.compile(r"(https?://\S+|\bbearer\s+\S+|\b(?:api[_-]?key|key|token|secret|password)\b\s*[=:]\s*\S+|\bxox[a-z]-\S+)", re.I)
 
 
 def _scrub(text: str) -> str:

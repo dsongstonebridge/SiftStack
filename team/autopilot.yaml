@@ -395,7 +395,7 @@ stages:
     mode: "live"     # Stonebridge (Jeff 2026-12-16): live. "They do more than look: they alert in Slack."
     schedule: "07:30 daily"
     summary: Every dial and mail piece from yesterday checked against the gate; anything that should not have gone out is named.
-    call_hours: "09:00-19:00"   # people call until 7pm Eastern (plan 4.6)
+    call_hours: "10:00-20:00"   # Stonebridge (Jeff 12-22): Frank calls 10 AM-8 PM Central; Ty shipped 09:00-19:00
     repeat_dials: 3
     line_cap: 0                 # off: a caller ID line cap is a number-reputation tactic, and Ty does not want caller ID checks (2026-11-15)
     max_owners: 150
@@ -404,7 +404,7 @@ stages:
     kind: capture
     owner: ops
     mode: "plan"     # ships in plan; CLAUDE.md, Demo, plan, live, says how to turn a job on
-    schedule: "19:15 Mon-Fri"   # after calling hours end at 7pm
+    schedule: "20:15 Mon-Fri"   # Stonebridge (Jeff 12-22): after Frank's day ends at 8 PM (Ty: 19:15)
     summary: Each caller's day written down from the call log, dials, answers, conversations and talk time, whichever dialer was used.
     # Plan 6.2 and 6.3. A conversation is an answered call of a minute or more. The floors are the
     # newest teaching (decision D30 is yours: 150 dials a day); an alarm names what to check.
@@ -1413,11 +1413,11 @@ stages:
     kind: limits
     owner: ops
     mode: "live"     # Stonebridge (Jeff 2026-12-16): live. "They do more than look: they alert in Slack."
-    schedule: ["19:20 Mon-Fri", "07:25 daily"]   # the evening run checks today so far, the morning run all of yesterday
+    schedule: ["20:20 Mon-Fri", "07:25 daily"]   # Stonebridge (Jeff 12-22): evening run after Frank's 8 PM end (Ty: 19:20); evening = today so far, morning = all of yesterday
     summary: The day's dials and texts checked against the outreach limits; every one broken is named by caller and by a number's last four digits.
     # Plan 4.6. These numbers are also what every text stage asks before it stages anything
     # (limits.room), whatever this stage's mode.
-    call_hours: "09:00-19:00"   # people call 9am to 7pm, on the business clock and on the owner's own
+    call_hours: "10:00-20:00"   # Stonebridge (Jeff 12-22): Frank calls 10 AM-8 PM, on the business clock and on the owner's own; Ty shipped 09:00-19:00
     text_hours: "09:00-18:00"   # what the machine sends goes out 9am to 6pm, on both clocks
     calls_per_line_day: 0       # off: caller ID line rules are a number-reputation tactic (Ty, 2026-11-15: no caller ID checks)
     texts_per_line_day: 25
@@ -1551,7 +1551,7 @@ stages:
     kind: alarms
     owner: ops
     mode: "live"     # Stonebridge (Jeff 2026-12-16): live. "They do more than look: they alert in Slack."
-    schedule: "19:25 Mon-Fri"
+    schedule: "20:25 Mon-Fri"   # Stonebridge (Jeff 12-22): after the 20:15 capture (Ty: 19:25)
     summary: The day's numbers checked against the catalog's alarms; each one is said once, with what to check first and the list to move to.
     covers: [kpi]
     ready_lists:                # Stonebridge (2026-12-15): this account's own call presets, ladder order

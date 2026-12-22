@@ -24,6 +24,8 @@ def run(check, tmp: Path) -> None:
     try:
         os.environ.pop("AGENTS_TROUBLESHOOT", None)
         os.environ["AGENTS_TROUBLESHOOT_DAILY"] = "2"
+        # Earlier sections crash stages too and count toward today's cap: start this one from zero.
+        store.kv_set("troubleshoot:count:%s" % voice._today(), "0")
         troubleshoot.ASK = fake
         tb = 'File "leadclock.py", line 9, in _speed_handoff\nKeyError: owner\nhttps://hooks.slack.com/services/T/B/x'
         out = troubleshoot.note("lead_clock", "KeyError: 'owner' token=abc123", tb, 7)

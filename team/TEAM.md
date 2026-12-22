@@ -133,7 +133,7 @@ The whole team also listens in #ai-team.
 | owner_lanes | Each owner placed in one lane across all of their records; an owner sitting in two lanes is listed. | schedule (02:30 daily), ask in Slack | free | live |
 | sequence_watchdog | Yesterday's sequence triggers checked against what each sequence should have produced; only failures are posted. | schedule (07:20 daily), ask in Slack | free | live |
 | touch_audit | Every dial and mail piece from yesterday checked against the gate; anything that should not have gone out is named. | schedule (07:30 daily), ask in Slack | free | live |
-| daily_capture | Each caller's day written down from the call log, dials, answers, conversations and talk time, whichever dialer was used. | schedule (19:15 Mon-Fri), ask in Slack | free | live |
+| daily_capture | Each caller's day written down from the call log, dials, answers, conversations and talk time, whichever dialer was used. | schedule (20:15 Mon-Fri), ask in Slack | free | live |
 | lead_check | Every lead checked for an open task, an assignee and a confirmed number; what is missing goes to the lead manager. | schedule (07:50 Mon-Fri), ask in Slack | free | live |
 | ftm_mail | Foreclosures past their weekly auction run, mailed a month apart through DataSift's own mail, staged for a person to release. | schedule (10:00 Mon-Fri), ask in Slack | staged, a human releases | live |
 | top1000_mail | The Top 1,000 mail lane, six pieces a month apart through DataSift's own mail, staged for a person to release. | schedule (10:30 Mon-Fri), ask in Slack | staged, a human releases | live |
@@ -151,9 +151,9 @@ The whole team also listens in #ai-team.
 | top1000_texts | Top 1,000 owners never texted before get texts 1 to 3 from their first text, 150 owners a day, released on their own into Smarter Contact. | schedule (08:55 Mon-Fri), ask in Slack | staged, a human releases | live |
 | ftm_followup_texts | First-to-market follow-up texts after the call round, ending with the breakup text, released on its own and loaded into Smarter Contact. | schedule (10:15 Mon-Fri), ask in Slack | staged, a human releases | live |
 | top1000_followup_texts | Top 1,000 follow-up texts after the call round, ending with the breakup text, released on their own into Smarter Contact. | schedule (10:20 Mon-Fri), ask in Slack | staged, a human releases | live |
-| outreach_limits | The day's dials and texts checked against the outreach limits; every one broken is named by caller and by a number's last four digits. | schedule (19:20 Mon-Fri), schedule (07:25 daily), ask in Slack | free | live |
+| outreach_limits | The day's dials and texts checked against the outreach limits; every one broken is named by caller and by a number's last four digits. | schedule (20:20 Mon-Fri), schedule (07:25 daily), ask in Slack | free | live |
 | rehash_dial_file | Records that never answered, back in the power dialer every 90 days. | schedule (1st 07:30), ask in Slack | free | live |
-| kpi_alarms | The day's numbers checked against the catalog's alarms; each one is said once, with what to check first and the list to move to. | schedule (19:25 Mon-Fri), ask in Slack | free | live |
+| kpi_alarms | The day's numbers checked against the catalog's alarms; each one is said once, with what to check first and the list to move to. | schedule (20:25 Mon-Fri), ask in Slack | free | live |
 | goal_sheet | The revenue goal worked back to deals, leads, conversations and dials, each marked behind, at risk or on track, with a quarterly owner review on top. | schedule (Mon 07:40), ask in Slack | free | live |
 | deal_sources | Each closed deal recorded with its lane, list, channel, days from first touch and three names; each month, deals by source and cost per deal. | schedule (03:10 daily), ask in Slack | free | live |
 | cadence_tuner | Every sold record's last conversation set against its sale date; proposes follow-up intervals 15 days shorter where leads are being lost. It never edits anything. | schedule (1st 03:40), ask in Slack | free | live |

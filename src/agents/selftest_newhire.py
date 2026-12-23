@@ -356,6 +356,7 @@ def run(check, tmp: Path) -> None:
         _day_timing(check, store, newhire)
         _refusals(check, store, newhire, cc, claude)
         _free_box(check, store, newhire, claude)
+        _weekly(check, store, newhire, claude)
         _hygiene(check)
     finally:
         (cc.FETCH, cc.TRANSCRIBE, cc.CLASSIFY, cc.CLAUDE, newhire.POLICY, slack_app._http) = hooks
@@ -873,6 +874,126 @@ def _free_box(check, store, newhire, claude) -> None:
               "named in AGENTS_LIVE_STAGES the same week grades the day on that box and stages the notes for the owner")
     finally:
         config.MODE, config.LIVE_STAGES = keep
+
+
+WREN = {"name": "Wren", "role": "caller", "start": "2026-11-02"}
+PRIMARY = {"own-w7": "9180000000", "own-w8": "8650000099"}
+
+
+class WeekCRM(FakeCRM):
+    """Owner names and primary phones, and the owner behind each record (status changes are logged on the record)."""
+
+    def owner(self, uuid):
+        o = super().owner(uuid)
+        o["primary_phone"] = "+1" + PRIMARY[uuid] if uuid in PRIMARY else None
+        return o
+
+    def record(self, uuid):
+        self.records_read = getattr(self, "records_read", []) + [uuid]
+        return {"uuid": uuid, "owner": {"uuid": uuid.replace("rec-", "own-")}}
+
+
+def _status(i, rec, when, old, new):
+    return {"id": "nh-st-%s" % i, "event_type": "property.status.updated", "resource": rec, "resource_type": "property",
+            "source": "internal-api", "author": "person", "timestamp": when.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"),
+            "payload": {"property": {"status": [old, new]}}}
+
+
+def _mark(i, owner, when, new):
+    return {"id": "nh-ph-%s" % i, "event_type": "owner.phone.status.updated", "resource": owner, "resource_type": "owner",
+            "source": "internal-api", "author": "person", "timestamp": when.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"),
+            "payload": {"owner": {"phone": "8650000099", "status": ["UNKNOWN", new]}}}
+
+
+def _weekly(check, store, newhire, claude) -> None:
+    """Stonebridge (Jeff 2026-12-23): after onboarding, two best and two worst calls a week. Best = the owner became
+    a lead after the call (Hot, Warm, New, Cold); worst = missed leads first, then the lowest scores of the week's Not
+    Interested and Correct-but-not-primary calls. Only those are graded."""
+    from .autopilot import activity, ledger, policy
+    from .autopilot import newhire_week as nw
+    print("  after onboarding: the weekly best and worst calls")
+    nov = lambda d, h, m=0: et(11, d, h, m)
+    # Unit: what follows a call, including the 12-21 case (Cold Lead, then Not Interested 8 minutes later)
+    # and the 12-18 case (Not Interested, then the lead manager made it a Cold Lead three days on).
+    c = lambda cid, own, when: {"call": cid, "owner": own, "when": when, "seconds": 100, "number": "8650000099"}
+    j = {x["call"]: x for x in nw.judge(
+        [c("a", "o1", nov(9, 10)), c("b", "o2", nov(9, 11)), c("d", "o3", nov(9, 12)), c("e", "o4", nov(9, 13)),
+         c("f", "o4", nov(10, 13))],
+        {"o1": [(nov(9, 10, 5), "r1", "new_lead"), (nov(11, 9), "r1", "hot lead")],
+         "o2": [(nov(9, 11, 2), "r2", "cold lead"), (nov(9, 11, 10), "r2", "not_interested")],
+         "o3": [(nov(9, 12, 2), "r3", "not_interested"), (nov(12, 9), "r3", "cold lead")],
+         "o4": [(nov(10, 13, 5), "r4", "new_lead")]},
+        {}, nov(16, 7))}
+    check(j["a"]["kind"] == "best" and j["a"]["top"] == "hot lead",
+          "a call after which the owner became a New Lead and later a Hot Lead is a best call, ranked as a Hot Lead")
+    check(j["b"]["kind"] == "no", "a Cold Lead undone to Not Interested minutes later is a Not Interested call, never a best one")
+    check(j["d"]["kind"] == "missed" and j["d"]["top"] == "cold lead",
+          "Not Interested that the team later made a lead is a missed lead")
+    check(j["e"]["kind"] == "" and j["f"]["kind"] == "best",
+          "a status change belongs to the caller's last call to that owner before it, not to an earlier one")
+
+    for k, v in {"w1": T1, "w2": T1, "w3": T1, "w4": T1, "w5": T1, "w6": T7, "w7": T7, "w8": T7, "w9": T1}.items():
+        TRANSCRIPTS[k] = v
+    activity._store([
+        call_ev("w1", nov(9, 10), "own-w1", "Wren", 240, REC % "w1"),
+        call_ev("w2", nov(10, 11), "own-w2", "Wren", 200, REC % "w2"),
+        call_ev("w3", nov(10, 12), "own-w3", "Wren", 300, REC % "w3"),
+        call_ev("w4", nov(11, 10), "own-w4", "Wren", 90, REC % "w4"),
+        call_ev("w5", nov(11, 11), "own-w5", "Wren", 120, REC % "w5"),
+        call_ev("w6", nov(12, 10), "own-w6", "Wren", 100, REC % "w6"),
+        call_ev("w7", nov(12, 11), "own-w7", "Wren", 110, REC % "w7"),
+        call_ev("w8", nov(12, 12), "own-w8", "Wren", 130, REC % "w8"),
+        call_ev("w9", nov(13, 10), "own-w9", "Wren", 150, REC % "w9"),
+        _status("w1a", "rec-w1", nov(9, 10, 5), "", "new_lead"), _status("w1b", "rec-w1", nov(11, 15), "new_lead", "hot lead"),
+        _status("w2", "rec-w2", nov(10, 11, 5), "", "new_lead"),
+        _status("w3", "rec-w3", nov(10, 12, 5), "", "cold lead"),
+        _status("w4a", "rec-w4", nov(11, 10, 2), "", "cold lead"), _status("w4b", "rec-w4", nov(11, 10, 10), "cold lead", "not_interested"),
+        _status("w5a", "rec-w5", nov(11, 11, 2), "", "not_interested"), _status("w5b", "rec-w5", nov(13, 9), "not_interested", "cold lead"),
+        _status("w6", "rec-w6", nov(12, 10, 2), "", "not_interested"),
+        _mark("w7", "own-w7", nov(12, 11, 2), "CORRECT"), _mark("w8", "own-w8", nov(12, 12, 2), "CORRECT"),
+    ])
+    pol = policy.parse(playbook([WREN], weekly=True, first_week_days=5), EMPLOYEES)
+    newhire.POLICY = pol
+    monday = nov(16, 7)
+    check("Wren" in newhire.in_first_week(pol, monday.date()) and "Wren" not in newhire.in_first_week(
+              policy.parse(playbook([WREN], first_week_days=5), EMPLOYEES), monday.date()),
+          "with weekly on, a person past onboarding is left out of the coaching picks (one set of notes a week)")
+    config.MODE = "dry"
+    TRANSCRIBED.clear()
+    out = _sweep(STAGE, pol, monday, plan=True, crm=WeekCRM())
+    text = "\n".join([out.head] + out.lines)
+    check("Would pick Wren's best and worst calls for the week of Mon Nov 9: 3 calls became leads, 1 were missed leads, "
+          "3 ended Not Interested or with a relative" in text and not TRANSCRIBED,
+          "plan mode counts the week's leads, missed leads and Not Interested or relative calls, and grades nothing")
+    config.MODE = "live"
+    claude.calls.clear()
+    task = _task(store)
+    out = _sweep(STAGE, pol, monday, task=task, crm=WeekCRM())
+    store.finish(task["id"], "done", result=out.as_dict())
+    check(sorted(TRANSCRIBED) == ["w1", "w2", "w4", "w5", "w6", "w7"],
+          "only the picks are graded: the two best leads, the missed lead, and every Not Interested or relative call; "
+          "not the Cold Lead past the two best, the Correct number that is the owner's primary, or a call with no outcome")
+    batches = [b for b in ledger.batches(stage=STAGE) if (ledger.batch(b["id"])["items"][0]["person"] == "Wren")]
+    full = ledger.batch(batches[-1]["id"]) if batches else {}
+    draft = newhire._note(full["items"][0]["notes_id"])["draft"] if full else ""
+    check(draft.startswith("Wren, here are your best and worst calls for the week of Mon Nov 9.")
+          and "Best call 1, Mon 10:00am, 4 min" in draft and "Best call 2, Tue 11:00am, 3 min" in draft,
+          "the weekly notes name the week and head each call Best call or Worst call with its weekday and time")
+    check("the owner became a Hot Lead after it" in draft and "the owner became a New Lead after it" in draft,
+          "a best call says what the owner became, Hot Lead first")
+    check("Worst call 1, Wed 11:00am" in draft and "A lead that was let go." in draft
+          and "Worst call 2, Wed 10:00am" in draft and "(it ended Not Interested)" in draft,
+          "the missed lead comes first in the worst calls, then the lowest score of the rest")
+    check("Your week" in draft and "1 was a missed lead" in draft and "6 calls graded to pick these." in draft
+          and "Your day" not in draft and "Focus tomorrow" not in draft,
+          "the week closes on its counts, not on the day's best, lowest and focus lines")
+    check(out.head.startswith("Wren's best and worst calls for the week of Mon Nov 9 are ready"),
+          "the channel line names the week")
+    again = _sweep(STAGE, pol, monday + timedelta(hours=1), crm=WeekCRM())
+    check(again.head == "" and len(ledger.batches(stage=STAGE)) == len(batches) + sum(
+              1 for b in ledger.batches(stage=STAGE) if ledger.batch(b["id"])["items"][0]["person"] != "Wren"),
+          "a week is picked once")
+    config.MODE = "dry"
 
 
 def _hygiene(check) -> None:

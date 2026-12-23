@@ -226,6 +226,10 @@ def in_first_week(pol, today: date) -> set[str]:
             continue
         cfg = settings(st)
         out |= {p["name"] for p in people(st) if 1 <= day_number(p["start"], today, pol.days) <= cfg["days"]}
+        # Stonebridge (Jeff 2026-12-23): with weekly: true a person past onboarding gets this stage's weekly
+        # best and worst calls (newhire_week.py), so the coaching picks leave them out for good.
+        if st.get("weekly"):
+            out |= {p["name"] for p in people(st) if day_number(p["start"], today, pol.days) > cfg["days"]}
     return out
 
 
@@ -640,7 +644,7 @@ def _score_text(r: dict) -> str:
 
 # ---------------------------------------------------------------------- the notes
 def write_notes(person: dict, day: date, n: int, cfg: dict, entries: list[dict], owners: dict, tz: str,
-                houses: dict | None = None) -> dict:
+                houses: dict | None = None, week: dict | None = None) -> dict:
     """The day's notes. Returns {"draft": what the new hire gets, "owner": lines only the owner reads,
     "graded", "average", "links"}. `entries` hold each call of the day with its final status and stored
     grade. `houses` (owner -> [(street, record uuid)]) adds a House line under each call; "links" maps each
@@ -648,14 +652,23 @@ def write_notes(person: dict, day: date, n: int, cfg: dict, entries: list[dict],
     first, points = person["first"], cfg["points"]
     keep_names = person["name"].split()
     graded = [e for e in entries if e["final"] == "graded"]
-    out = ["%s, here are the notes on your calls of %s, day %d of %d." % (first, _day_label(day), n, cfg["days"]), ""]
+    # `week` (newhire_week.py) titles the notes, heads each call Best call 1 or Worst call 1 with the
+    # weekday and the reason it was picked, and closes on the week's counts instead of the day's.
+    title = week["title"] if week else "%s, here are the notes on your calls of %s, day %d of %d." % (
+        first, _day_label(day), n, cfg["days"])
+    out = [title, ""]
     owner_lines: list[str] = []
     links: dict[str, str] = {}
     totals, crit = [], defaultdict(list)
     for i, e in enumerate(graded, 1):
         r, c = e["stored"], e["call"]
         names = owners.get(c["owner"]) or []
-        head = "Call %d, %s, %s: %s" % (i, _clock(c["when"], tz), _length(c["seconds"]), _score_text(r))
+        if week:
+            local = c["when"].astimezone(ZoneInfo(tz))
+            head = "%s, %s %s, %s: %s" % (week["heads"].get(c["call"], "Call %d" % i), local.strftime("%a"),
+                                          _clock(c["when"], tz), _length(c["seconds"]), _score_text(r))
+        else:
+            head = "Call %d, %s, %s: %s" % (i, _clock(c["when"], tz), _length(c["seconds"]), _score_text(r))
         keeps_raw, changes_raw = sections(r.get("report") or "")
         if not keeps_raw and not changes_raw and isinstance(r.get("note"), dict) and r["note"].get("said"):
             n_ = r["note"]
@@ -688,6 +701,8 @@ def write_notes(person: dict, day: date, n: int, cfg: dict, entries: list[dict],
                     shown.append(st_)
                 more = len(hs) - HOUSES_SHOWN
                 block.append("House: " + "; ".join(shown) + ((" (and %d more on this owner)" % more) if more > 0 else ""))
+        if week and week["whys"].get(c["call"]):
+            block.append(week["whys"][c["call"]])
         if keeps:
             block += ["Keep doing:"] + ["- " + x for x in keeps]
         if changes:
@@ -702,19 +717,25 @@ def write_notes(person: dict, day: date, n: int, cfg: dict, entries: list[dict],
             totals.append((float(r["total"]), c))
         for k, v in _criteria(r.get("report") or "").items():
             crit[k].append(v)
-    out.append("Your day")
     avg = sum(t for t, _ in totals) / len(totals) if totals else None
-    if avg is not None:
+    if week:
+        # The week closes on its counts; the day's best/lowest and strongest/weakest lines would
+        # read two picked calls as if they were the whole week.
+        out += ["Your week"] + list(week["summary"])
+        crit = {}
+    elif avg is not None:
+        out.append("Your day")
         out.append("%d call%s graded, average %s (%s)." % (len(graded), "" if len(graded) == 1 else "s", _fmt(avg),
                                                            _grade_mod().band(avg)))
     else:
+        out.append("Your day")
         out.append("%d call%s graded." % (len(graded), "" if len(graded) == 1 else "s"))
-    if len(totals) >= 2:
+    if len(totals) >= 2 and not week:
         hi, lo = max(totals, key=lambda x: (x[0], -x[1]["when"].timestamp())), min(totals, key=lambda x: (x[0], x[1]["when"]))
         if hi[0] != lo[0]:
             out.append("Best %s at %s, lowest %s at %s." % (_fmt(hi[0]), _clock(hi[1]["when"], tz), _fmt(lo[0]),
                                                             _clock(lo[1]["when"], tz)))
-    kinds = Counter(str((e["stored"] or {}).get("call_type") or "") for e in entries if e["final"] in NO_GRADE)
+    kinds = Counter(str((e["stored"] or {}).get("call_type") or "") for e in entries if e["final"] in NO_GRADE and not week)
     if kinds:
         bits = []
         for k, v in kinds.most_common():
@@ -794,7 +815,7 @@ def trend_of(person: dict, upto: str) -> list[dict]:
 
 
 def write_pdf(path: Path, person: dict, d: date, n: int, days: int, owner_text: str, draft: str, trend: list[dict],
-              links: dict | None = None) -> bool:
+              links: dict | None = None, title: str = "") -> bool:
     """The evening PDF for the owner (Stonebridge, Jeff 2026-12-15): the owner-only lines, the trend
     day over day, then the notes the new hire would get. False when the PDF cannot be made (the text
     file still holds everything)."""
@@ -807,7 +828,8 @@ def write_pdf(path: Path, person: dict, d: date, n: int, days: int, owner_text: 
         return False
     ss = getSampleStyleSheet()
     esc = lambda t: html.escape(str(t or ""))
-    body = [Paragraph("%s: calls of %s (day %d of %d)" % (esc(person["name"]), esc(_day_label(d)), n, days), ss["Title"])]
+    body = [Paragraph(esc(title) if title else "%s: calls of %s (day %d of %d)" % (esc(person["name"]), esc(_day_label(d)), n, days),
+                      ss["Title"])]
     body += [Paragraph(esc(x), ss["Normal"]) for x in owner_text.splitlines() if x.strip()]
     body.append(Spacer(1, 10))
     if trend:
@@ -824,7 +846,8 @@ def write_pdf(path: Path, person: dict, d: date, n: int, days: int, owner_text: 
         if not line.strip():
             body.append(Spacer(1, 6))
             continue
-        style = ss["Heading3"] if (line.startswith("Call ") or line == "Your day") else ss["Normal"]
+        style = ss["Heading3"] if (line.startswith(("Call ", "Best call ", "Worst call ")) or line in ("Your day", "Your week")) \
+            else ss["Normal"]
         text = esc(line)
         if line.startswith("House: ") and links:
             for street in sorted(links, key=len, reverse=True):
@@ -1001,7 +1024,7 @@ def _final(row: dict | None, stored: dict | None) -> tuple[str, str]:
     return row["status"], row["why"] or ""
 
 
-def _stage_notes(ctx, run: dict, person: dict, d: date, n: int, cfg: dict, entries: list[dict]) -> dict:
+def _stage_notes(ctx, run: dict, person: dict, d: date, n: int, cfg: dict, entries: list[dict], week: dict | None = None) -> dict:
     """Write the day's notes and stage them for the owner. Nothing is sent from here."""
     owners: dict = {}
     houses: dict = {}
@@ -1022,10 +1045,11 @@ def _stage_notes(ctx, run: dict, person: dict, d: date, n: int, cfg: dict, entri
                 ctx.out.problem("could not read an owner's name to take it out of the notes; read them for names before "
                                 "you release them")
             owners[e["call"]["owner"]] = names or []
-    notes = write_notes(person, d, n, cfg, entries, owners, ctx.policy.tz, houses)
-    day = d.isoformat()
+    notes = write_notes(person, d, n, cfg, entries, owners, ctx.policy.tz, houses, week=week)
+    day = week["key"] if week else d.isoformat()
     usd = sum(float(r["usd"] or 0) for r in _rows(person["name"], day).values())
-    name = "notes_%s_%s.txt" % (_slug(person["name"]), day)
+    name = ("notes_%s_week_%s.txt" % (_slug(person["name"]), d.isoformat())) if week else \
+        "notes_%s_%s.txt" % (_slug(person["name"]), day)
     with store._LOCK, store._db() as c:
         nid = c.execute("INSERT INTO ap_newhire_notes (created, stage, person, day, role, file, draft) VALUES (?,?,?,?,?,?,?)",
                         (store.now(), ctx.stage.id, person["name"], day, person["role"], name, notes["draft"])).lastrowid
@@ -1039,13 +1063,15 @@ def _stage_notes(ctx, run: dict, person: dict, d: date, n: int, cfg: dict, entri
     head = owner_part(person, bid, usd, notes["owner"])
     (folder / name).write_text(head + "\n\nNotes for %s:\n\n%s\n" % (person["first"], notes["draft"]), encoding="utf-8")
     pdf = name[:-4] + ".pdf"
-    if write_pdf(folder / pdf, person, d, n, cfg["days"], head, notes["draft"], trend_of(person, day), notes["links"]):
+    if write_pdf(folder / pdf, person, d, n, cfg["days"], head, notes["draft"], [] if week else trend_of(person, day),
+                 notes["links"], title=week["pdf_title"] if week else ""):
         name = pdf
     ctx.out.run_dir = run["run_dir"]
     _set_day(person["name"], day, True, "staged", bid, notes["graded"])
     ledger.event(ctx.run_id, ctx.stage.id, "", "newhire_notes", {"person": person["name"], "day": day, "batch": bid,
                                                                  "graded": notes["graded"]}, now=ctx.now, tz=ctx.policy.tz)
-    return {"batch": bid, "person": person, "day": d, "n": n, "graded": notes["graded"], "average": notes["average"], "file": name}
+    return {"batch": bid, "person": person, "day": d, "n": n, "graded": notes["graded"], "average": notes["average"], "file": name,
+            "week": bool(week)}
 
 
 def _work_day(ctx, run: dict, person: dict, d: date, n: int, cfg: dict) -> None:
@@ -1161,7 +1187,15 @@ def run_newhire(ctx) -> None:
             n = day_number(p["start"], d, ctx.policy.days)
             if 1 <= n <= cfg["days"] and not _done(p["name"], d.isoformat(), ctx.live):
                 work.append((p, d, n))
-    if not work:
+    from . import newhire_week as nw
+    wk = nw.week_settings(st)
+    weeks = []
+    if wk["on"] and local.date().weekday() in ctx.policy.days:
+        for p in folks:
+            mon = nw.due(p, local.date(), cfg["days"], ctx.policy.days)
+            if mon and not _done(p["name"], nw.key_of(mon), ctx.live):
+                weeks.append((p, mon))
+    if not work and not weeks:
         if asked:
             ctx.out.head = "Nobody listed is in their first week today with a day left to grade, so no calls are graded."
         return
@@ -1176,6 +1210,8 @@ def run_newhire(ctx) -> None:
            "run_dir": str(Path(config.DATA_DIR) / "newhire" / ("%s-%s" % (st.id, ctx.task_id or ctx.run_id)))}
     for p, d, n in work:
         _work_day(ctx, run, p, d, n, cfg)
+    for p, mon in weeks:
+        nw.work_week(ctx, run, p, mon, cfg, wk)
     for host, why in sorted(run["blocked"].items()):
         ctx.out.problem("the recording links on %s need a login the brain does not have, so calls recorded there are not "
                         "graded (%s)" % (host, why))
@@ -1200,7 +1236,11 @@ def _say(ctx, run: dict) -> None:
     def what(s) -> str:
         avg = (", average %s" % _fmt(s["average"])) if s["average"] is not None else ""
         return "%d call%s graded%s, batch %d" % (s["graded"], "" if s["graded"] == 1 else "s", avg, s["batch"])
-    if len(staged) == 1:
+    if len(staged) == 1 and staged[0].get("week"):
+        s = staged[0]
+        ctx.out.head = "%s's best and worst calls for the week of %s are ready: %s." % (
+            s["person"]["first"], _day_label(s["day"]), what(s))
+    elif len(staged) == 1:
         s = staged[0]
         ctx.out.head = "%s's notes for %s (day %d of %d) are ready: %s." % (
             s["person"]["first"], _day_label(s["day"]), s["n"], settings(ctx.stage)["days"], what(s))
@@ -1212,7 +1252,8 @@ def _say(ctx, run: dict) -> None:
     for s in staged:
         url = slack.file_url(ctx.task_id, s["file"]) if ctx.task_id else ""
         where = url or "the brain, under newhire/%s" % Path(run["run_dir"]).name
-        ctx.out.line("Read %s's notes for %s: %s" % (s["person"]["first"], _day_label(s["day"]), where))
+        ctx.out.line("Read %s's notes for %s%s: %s" % (s["person"]["first"], "the week of " if s.get("week") else "",
+                                                        _day_label(s["day"]), where))
     for x in items:
         ctx.out.line(x)
     if not release_mod.releasers():

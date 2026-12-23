@@ -80,6 +80,9 @@ DEFAULT_BENCHMARKS = {
     # caller (Frank) is on the team. Empty this list to count Diego's calls again.
     # Matched on the name (DataSift and smrtPhone) or the login email, any capital letters.
     "calls_left_out": ["Diego Hoemann"],
+    # Jeff 2026-12-23: a lead set by someone else still goes to the cold caller who talked to the owner
+    # in the days before and wrote that conversation up on the property's Message Board.
+    "lead_credit_days": 7,
 }
 
 CORRECT_STATES = {"CORRECT", "CORRECT_DNC"}
@@ -436,6 +439,10 @@ def _is_vm_note(text: str) -> bool:
     return bool(_VM_NOTE.search(text)) and not _STRONG_TALK.search(_talk_words(text))
 
 
+# A board note about a wrong number is not a conversation with the owner (lead credit, Jeff 2026-12-23).
+_WRONG_NOTE = _re.compile(r"\b(wrong (number|#|person)|not the owner|doesn'?t own|disconnected|not in service)\b", _re.I)
+
+
 def _message_text(ev) -> str:
     pl = ev.get("payload") or {}
     for obj in (pl.get("message"), pl.get("note"), pl):
@@ -751,11 +758,56 @@ def pull(token: str, day_from: str, day_to: str, tz, bench: dict) -> dict:
             bump(email, day, "dead_numbers")
         elif ns == "DNC":
             bump(email, day, "dnc_numbers")
+    # Jeff, 2026-12-23: a lead is the cold caller's when he talked to the owner (an answered outbound
+    # call) in the `lead_credit_days` before it was set and wrote that conversation up on the board, even
+    # when the lead manager set the status, or changed the caller's own (Frank marked Not Interested on a
+    # seller who said "after January 7"; Diego made it a Cold Lead). The lead manager calling back before
+    # setting it is the normal handoff and does not take the lead away. Read from the record's own log.
+    credit_days = int(bench.get("lead_credit_days", 7) or 0)
+    credited_leads = []
+
+    def caller_credit(uuid, set_dt, setter):
+        if credit_days <= 0:
+            return None
+        evs = rec_all.get(uuid) or []
+        talks = []
+        for e in evs:
+            if e.get("event_type") != "owner.call.answered":
+                continue
+            call = (e.get("payload") or {}).get("call") or {}
+            if call.get("direction") == "inbound":
+                continue
+            em, nm = caller_of(e)
+            eu = call.get("external_user") or {}
+            if em in (setter, "unknown", "inbound", "system") or em.lower() in excluded                     or calls_left_out(bench, em, nm, eu.get("name")):
+                continue
+            cdt = local_dt(e.get("timestamp", ""), tz)
+            if cdt and set_dt - datetime.timedelta(days=credit_days) <= cdt <= set_dt and int(call.get("duration") or 0) > 0:
+                talks.append((cdt, em, nm))
+        for cdt, em, nm in sorted(talks, reverse=True):
+            for e in evs:
+                if not str(e.get("event_type", "")).startswith("property.message") or not _human_author(e)                         or author_of(e)[0] != em:
+                    continue
+                ndt = local_dt(e.get("timestamp", ""), tz)
+                if not ndt or not (cdt - datetime.timedelta(minutes=10) <= ndt <= set_dt + datetime.timedelta(days=1)):
+                    continue
+                txt = _message_text(e)
+                if txt and not _is_vm_note(txt) and not _WRONG_NOTE.search(txt) and _TALK_NOTE.search(txt):
+                    return em, nm
+        return None
+
     status_contacts = set()   # records newly set to a lead status or Not Interested
     for uuid, (dt, ns, email) in prop_final.items():
         day = dt.date().isoformat()
         started = str((prop_first.get(uuid) or (None, ""))[1] or "").lower()
         if ns.lower() in lead_set and started not in lead_set:   # newly became a lead
+            got = caller_credit(uuid, dt, email)
+            if got:
+                credited_leads.append({"record": uuid, "address": (rec_meta.get(uuid) or {}).get("address", ""),
+                                       "status": ns, "day": day, "caller": got[1], "caller_email": got[0],
+                                       "set_by": names.get(email, email)})
+                names.setdefault(got[0], got[1])
+                email = got[0]
             bump(email, day, "leads")
             for scope in (acct, per[email], daily[day]):
                 scope["leads_by_status"][ns.lower()] += 1
@@ -858,7 +910,8 @@ def pull(token: str, day_from: str, day_to: str, tz, bench: dict) -> dict:
             "marked_wrong": set().union(*wrong_by_rec.values()) if wrong_by_rec else set(),
             "records_detail": details, "live_pickups": live_pickups, "rpc_cands": rpc_cands,
             "correct_marked": correct_marked, "status_contacts": status_contacts,
-            "dial_span": dial_span, "known_records": set(rec_events), "rec_logs": rec_all}
+            "dial_span": dial_span, "known_records": set(rec_events), "rec_logs": rec_all,
+            "credited_leads": credited_leads}
 
 
 # ---- smrtPhone: the call log is the source of truth for talk time ----
@@ -1388,6 +1441,15 @@ def slack_lines(res: dict, bench: dict, texts: tuple, note: str = "", ledger: di
                          f"({'✅' if c['dials'] >= floor else '⚠️'} floor {floor}) · "
                          f"{c['conversations']} convos ({'✅' if c['conversations'] >= 5 * nd else '⚠️'} goal {5 * nd}) · "
                          f"{c['correct_numbers']} correct · {c['leads']} leads · {fmt_hms(c['dial_seconds'])} dialing")
+    moved = res.get("credited_leads") or []
+    if moved:
+        by: dict = defaultdict(list)
+        for m in moved:
+            by[m["caller"]].append(m)
+        for who, ms in by.items():
+            lines.append(f"    _{who}: {len(ms)} lead{'' if len(ms) == 1 else 's'} credited from his calls "
+                         f"(set by {', '.join(sorted({m['set_by'] for m in ms}))}): "
+                         f"{'; '.join(m['address'] for m in ms)}_")
     # Texts: their own section, separate from the call numbers (Jeff, 2026-10-16)
     lines += ["", f"*💬 TEXTS*  |  {period}"]
     lines.extend(sms_kpis.render_lines(texts[0], texts[1]))
@@ -1448,6 +1510,8 @@ def write_json(res: dict, bench: dict, texts: tuple, path: Path) -> None:
            "missed_not_returned": a.get("missed_not_returned", 0),
            "contact": {k: v for k, v in (res.get("contact") or {}).items() if isinstance(v, (int, float, bool))},
            "texts_note": texts[1] or "",
+           "credited_leads": [{k: m[k] for k in ("day", "address", "status", "caller", "set_by")}
+                              for m in res.get("credited_leads") or []],
            "bench": {"dials_floor_per_caller": bench["dials_floor_per_caller"],
                      "conversations_floor_per_caller": bench.get("conversations_floor_per_caller", 5),
                      "leads_per_caller_day": bench["leads_per_caller_day"]}}

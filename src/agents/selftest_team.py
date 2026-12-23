@@ -168,7 +168,7 @@ def run(check, tmp: Path) -> None:
         print("team: roster")
         roster = team.load()
         check(roster.order() == ["analysis", "research", "sales", "ops"], "four employees, in hello order")
-        check([e.display_name for e in roster.employees.values()] == ["Atlas", "Diggs", "Russell", "Micah"],
+        check([e.display_name for e in roster.employees.values()] == ["Dylan", "Diggs", "Russell", "Micah"],
               "Tyler's persona names are the display names")
         check(len(roster.workflows) >= 25 and not roster.warnings, "the catalog loads with no missing skills")
         check(all(worker.handler_for(w.name) for w in roster.workflows.values() if w.live),
@@ -235,7 +235,7 @@ def run(check, tmp: Path) -> None:
                                                               "text": "quick screen 123 Main St"}, "a name at the start picks the employee")
         check(R("ai-team", "good morning Diggs: deep prospect 123 Main St")["agent"] == "research",
               "a greeting before the name still routes to the name")
-        check(R("ai-team", "<@U0BOT> atlas pull Knox notices")["agent"] == "analysis", "a bot mention is stripped")
+        check(R("ai-team", "<@U0BOT> dylan pull Knox notices")["agent"] == "analysis", "a bot mention is stripped")
         for g in ("good morning", "Hello World!", "meet the team", "Good morning team!"):
             check(R("ai-team", g) == {"kind": "hello"}, "%r starts meet-the-team" % g)
         check(R("ai-team", "good morning, can you look at 12 Oak?") == {"kind": "which"},
@@ -337,7 +337,7 @@ def run(check, tmp: Path) -> None:
               "everyone introduces themselves in order, one hop each")
         check(len({s[2] for s in seen}) == 1 and all(x.get("thread_ts") == "1700.9" for x in posts),
               "the whole chain is one job thread and one Slack thread")
-        check([x.get("username") for x in posts[1:]] == ["Atlas", "Diggs", "Russell", "Micah"], "each speaks as itself")
+        check([x.get("username") for x in posts[1:]] == ["Dylan", "Diggs", "Russell", "Micah"], "each speaks as itself")
         check("Meet the team: complete" in posts[-1]["text"], "the last employee closes the chain")
 
         print("team: tools")

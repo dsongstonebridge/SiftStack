@@ -4,7 +4,7 @@
 
 Every agent on docs/agents.json (the public org chart), the team workflow that runs it, and the employee who owns that workflow. 95 agents: 85 run by a workflow, 3 platform, 7 retired, 0 not yet assigned.
 
-## Atlas (Analysis)
+## Dylan (Analysis)
 
 | Workflow | Status | Org-chart agents it runs |
 |---|---|---|

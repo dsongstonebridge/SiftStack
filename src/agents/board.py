@@ -39,7 +39,7 @@ ENTRIES_KEPT = 4           # a live stage that acted several times today shows i
 SETUP_KEY = "board:setup"
 SETUP_SHOWN = 8
 SETUP_KEEP_H = 36          # a to-do no stage has asked for in a day and a half comes off the list
-FOOTER = "_To ask about a line, start a message here with one of our names (Atlas, Diggs, Roma or Quinn)._"
+FOOTER = "_To ask about a line, start a message here with one of our names (Dylan, Diggs, Russell or Micah)._"
 BULLET = "• "
 _LOCK = threading.RLock()  # the two worker threads and the relay's thread share one board
 

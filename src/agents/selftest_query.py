@@ -883,7 +883,7 @@ def _team(check, query, store) -> None:
     rows = {x["stage"]: x for x in r["rows"]}
     check(set(rows) == {"q_assign", "q_score", "q_gone"}, "stages that ran today are listed by default, yesterday's are not")
     check(rows["q_assign"]["would_do"] == 5 and "did" not in rows["q_assign"] and rows["q_score"]["did"] == 3
-          and rows["q_assign"]["mode"] == "plan" and rows["q_assign"]["owner"] == "Atlas",
+          and rows["q_assign"]["mode"] == "plan" and rows["q_assign"]["owner"] == "Dylan",
           "a plan-mode run says what it would do, a live run what it did, under its owner's name")
     check(len(rows["q_assign"]["head"]) <= 180 and rows["q_assign"]["head"].endswith("...")
           and rows["q_assign"]["problems"] == 1, "a long headline is cut and the problems are counted")
@@ -923,7 +923,7 @@ def _team(check, query, store) -> None:
     r = query.answer("team_query", {"about": "tasks"})
     check(r["by_status"] == {"done": 1, "failed": 1, "queued": 1} and r["open_now"] == {"queued": 1},
           "tasks by status since today, and what is open right now")
-    check(r["failed"][0]["task"] == t_bad and r["failed"][0]["who"] == "Atlas" and len(r["failed"][0]["error"]) <= 160,
+    check(r["failed"][0]["task"] == t_bad and r["failed"][0]["who"] == "Dylan" and len(r["failed"][0]["error"]) <= 160,
           "a failed task is named with its owner and the first words of its error")
     r = query.answer("team_query", {"about": "tasks", "status": "queued"})
     check([x["task"] for x in r["listed"]] == [t_wait] and r["listed"][0]["who"] == "Russell",

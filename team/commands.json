@@ -276,7 +276,7 @@
     "smrtPhone"
    ],
    "summary": "Ranked, buy-boxed, non-overlapping record pools for a calling agency, built on the install's own Open API key.",
-   "why": "runs inside list_pull (Atlas)",
+   "why": "runs inside list_pull (Dylan)",
    "workflows": [
     "list_pull"
    ],
@@ -548,7 +548,7 @@
    "cli": "argparse",
    "complete": true,
    "summary": "Builder land desk: the land acquisition department for small builders, run off the county deeds.",
-   "why": "runs inside land_desk (Atlas)",
+   "why": "runs inside land_desk (Dylan)",
    "workflows": [
     "land_desk"
    ],
@@ -1157,7 +1157,7 @@
    "cli_via": "account_blueprint.cli",
    "complete": true,
    "summary": "Clone the reference DataSift account structure into any DataSift account.",
-   "why": "runs inside account_setup (Atlas)",
+   "why": "runs inside account_setup (Dylan)",
    "workflows": [
     "account_setup"
    ],
@@ -1405,7 +1405,7 @@
    "cli": "argparse",
    "complete": true,
    "summary": "County-agnostic 7-sheet market research workbook generator.",
-   "why": "runs inside market_report (Atlas)",
+   "why": "runs inside market_report (Dylan)",
    "workflows": [
     "market_report"
    ],
@@ -2020,7 +2020,7 @@
     "Tracerfy"
    ],
    "summary": "D4D Top N call list: DataSift skip trace + Trestle dial tiers + dialer CSV.",
-   "why": "runs inside idle_records (Atlas), visual_distress (Atlas)",
+   "why": "runs inside idle_records (Dylan), visual_distress (Dylan)",
    "workflows": [
     "idle_records",
     "visual_distress"
@@ -2106,7 +2106,7 @@
     "Tracerfy"
    ],
    "summary": "Create the DataSift custom fields, select options and lists this pull needs.",
-   "why": "runs inside account_setup (Atlas)",
+   "why": "runs inside account_setup (Dylan)",
    "workflows": [
     "account_setup"
    ],
@@ -3793,7 +3793,7 @@
     "Tracerfy"
    ],
    "summary": "Dream 100: the hundred largest opportunities in the D4D top 3,000.",
-   "why": "runs inside idle_records (Atlas)",
+   "why": "runs inside idle_records (Dylan)",
    "workflows": [
     "idle_records"
    ],
@@ -4331,7 +4331,7 @@
     "Tracerfy"
    ],
    "summary": "Extract Market Finder data from DataSift.ai, through the published API or the browser.",
-   "why": "runs inside market_report (Atlas)",
+   "why": "runs inside market_report (Dylan)",
    "workflows": [
     "market_report"
    ],
@@ -4448,7 +4448,7 @@
     "Tracerfy"
    ],
    "summary": "Franklin County OH (39049): the top 30,000 records by Doors per Deal, into staging-account.",
-   "why": "runs inside list_pull (Atlas)",
+   "why": "runs inside list_pull (Dylan)",
    "workflows": [
     "list_pull"
    ],
@@ -4993,7 +4993,7 @@
     "Trestle"
    ],
    "summary": "Knox + Blount TN (47093, 47009): the top 15,000 records by Doors per Deal, into prod-account.",
-   "why": "runs inside list_pull (Atlas)",
+   "why": "runs inside list_pull (Dylan)",
    "workflows": [
     "list_pull"
    ],
@@ -5425,7 +5425,7 @@
     "Tracerfy"
    ],
    "summary": "Knoxville region land market: how much land there is, which of it is real, who buys it, how to market it.",
-   "why": "runs inside land_desk (Atlas)",
+   "why": "runs inside land_desk (Dylan)",
    "workflows": [
     "land_desk"
    ],
@@ -6556,7 +6556,7 @@
    "cli": "argparse",
    "complete": true,
    "summary": "Market analysis, zip code scoring, and Market Finder reports.",
-   "why": "runs inside market_report (Atlas)",
+   "why": "runs inside market_report (Dylan)",
    "workflows": [
     "market_report"
    ],
@@ -7722,7 +7722,7 @@
    "cli": "argparse",
    "complete": true,
    "summary": "Obituary opportunity ranking for a DataSift/reisift account (built for prod-account).",
-   "why": "runs inside idle_records (Atlas)",
+   "why": "runs inside idle_records (Dylan)",
    "workflows": [
     "idle_records"
    ],
@@ -8685,7 +8685,7 @@
     "Tracerfy"
    ],
    "summary": "Pull property ids into a DataSift account so its own unlimited skip trace runs, then read the phones back.",
-   "why": "runs inside list_pull (Atlas)",
+   "why": "runs inside list_pull (Dylan)",
    "workflows": [
     "list_pull"
    ],
@@ -11693,7 +11693,7 @@
     "get_detail"
    ],
    "summary": "Buildable vacant lots, 0.20 to 2.00 acres, in Union County OH (39159).",
-   "why": "runs inside buildable_lots (Atlas)",
+   "why": "runs inside buildable_lots (Dylan)",
    "workflows": [
     "buildable_lots"
    ],
@@ -12044,7 +12044,7 @@
    "cli": "argparse",
    "complete": true,
    "summary": "Visual Distress: driving for dollars from DataSift's own model, on your Open API key.",
-   "why": "runs inside visual_distress (Atlas)",
+   "why": "runs inside visual_distress (Dylan)",
    "workflows": [
     "visual_distress"
    ],

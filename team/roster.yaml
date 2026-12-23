@@ -15,17 +15,18 @@ app_icon: team/assets/datasift.png
 
 employees:
   analysis:
-    display_name: Atlas
+    display_name: Dylan                  # Jeff 2026-12-23: was Atlas (the code still calls him "analysis")
     role: Analysis
-    icon: team/assets/atlas.png          # portrait beside every post; the emoji is the fallback
+    icon: team/assets/dylan.png          # portrait beside every post; the emoji is the fallback. Jeff's photo of a real
+                                         # person: gitignored (*.png), never in this public repo; it ships only in the Fly image
     icon_emoji: ":world_map:"
-    slack_channel: atlas-analysis
+    slack_channel: dylan-analysis
     job: >-
       Finds the data and the market: first-to-market notices, county pulls, list pulls,
       idle records worth working, and the account structure (presets, fields, sequences)
       that puts the right records in front of the team.
     introduction: >-
-      I'm Atlas, Analysis. I hold the map: first-to-market data, county pulls, list pulls,
+      I'm Dylan, Analysis. I hold the map: first-to-market data, county pulls, list pulls,
       idle records worth a second look, and the presets and fields that route them. Diggs, you're up.
     skills: [sift-market-research, first-market-county-data, sequential-presets, sift-sequences, account-blueprint]
     builtins: []
@@ -40,7 +41,7 @@ employees:
       Finds the people: who owns it, who can legally sign, and which number reaches them.
       Deep prospecting, skip tracing, entity principals, phone scoring, probate property, buyer research.
     introduction: >-
-      Diggs, Research. Atlas finds the property, I find the people: the decision maker, the heirs
+      Diggs, Research. Dylan finds the property, I find the people: the decision maker, the heirs
       behind an estate, the human behind an LLC, and the number that actually reaches them. Russell, take the numbers.
     skills: [deep-prospecting-v5, probate-property-finder, phone-validator, buyer-prospector, vendor-directory-builder, contractor-call-sheet]
     builtins: [WebSearch, WebFetch]
@@ -90,7 +91,7 @@ shared_tools: [record_lookup]
 # triggers: slack (ask by name), datasift:<slug> (sequence webhook), schedule:<HH:MM tz>, chain:<workflow>
 workflows:
 
-  # ---------------------------------------------------------------- Atlas, Analysis
+  # ---------------------------------------------------------------- Dylan (was Atlas), Analysis
   ftm_pull:
     owner: analysis
     summary: First-to-market notices (foreclosure, probate) pulled, filtered, enriched and uploaded.

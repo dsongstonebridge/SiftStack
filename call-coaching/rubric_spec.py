@@ -12,10 +12,12 @@ RUBRICS = {
         "file": "cold_call.md",
         "title": "Cold Call",
         # DataSift structure, Stonebridge script wording (Jeff 2026-12-01).
-        "weights": {"1": 20, "2": 30, "3": 15, "4": 15, "5": 20},
+        # CRM Dispo added 2026-12-23 (Jeff): UMBC 30->25, Tonality 15->10, CRM Dispo 10.
+        "weights": {"1": 20, "2": 25, "3": 15, "4": 10, "5": 20, "6": 10},
         "categories": {"1": "The Opener and Decision-Maker Confirmation", "2": "UMBC Discovery",
                        "3": "Objection Handling and List Sensitivity",
-                       "4": "Tonality and Call Control", "5": "The Close and Next Step"},
+                       "4": "Tonality and Call Control", "5": "The Close and Next Step",
+                       "6": "CRM Dispo"},
         "criteria": {
             "1.1": "Decision-maker confirmed first", "1.2": "The opener line with the property",
             "1.3": "Awkwardness named", "1.4": "Routes the answer",
@@ -29,14 +31,45 @@ RUBRICS = {
             "4.5": "Filler-word discipline",
             "5.1": "Time and agenda set", "5.2": "Two specific times, partner introduced",
             "5.3": "Best number, partner named, save the number",
-            "5.4": "Right close for the tag", "5.5": "Role discipline",
+            "5.4": "Right close for the seller", "5.5": "Role discipline",
+            "6.1": "Lead status matches the call", "6.2": "Phone status on the number called",
+            "6.3": "Lead manager assigned before the status", "6.4": "Board note covers the call",
         },
+        # CRM Dispo criteria are right (5) or a mistake (0), read from the record's history,
+        # so their evidence starts "CRM:" instead of quoting the call.
+        "binary": {"6.1", "6.2", "6.3", "6.4"},
+        "crm_evidence": {"6.1", "6.2", "6.3", "6.4"},
         # Cold call: N/A whenever the seller made a criterion unreachable, the
         # transcript lacks the signal, or the script does not cover the situation.
         "na_any": True,
         "na_allowed": set(),
         "never_na": set(),
         "short": {"opener": ["1.1", "1.2", "1.3", "1.4"], "conversion": "3.3"},
+    },
+    # A cold call that reaches a relative or other non-decision-maker who stays one for the
+    # whole call (Jeff 2026-12-23, the Relatives doc). If the relative turns out to BE the
+    # decision maker, the call is a cold_call instead (opener read per the Relatives doc).
+    "relative_call": {
+        "file": "relative_call.md",
+        "title": "Relative Call",
+        "weights": {"1": 20, "2": 40, "3": 20, "4": 10, "5": 10},
+        "categories": {"1": "Opener: Find Out Who You Have", "2": "Reaching the Decision Maker",
+                       "3": "Sensitivity and Staying in Your Lane", "4": "Tone", "5": "CRM Dispo"},
+        "criteria": {
+            "1.1": "Right person addressed for the record", "1.2": "Point me in the right direction, one fluid line",
+            "1.3": "Awkwardness named",
+            "2.1": "Asked for the number", "2.2": "Info passed along", "2.3": "Check-back scheduled",
+            "3.1": "Never says it first", "3.2": "A disclosed death handled",
+            "3.3": "No sale pushed, nothing promised", "3.4": "Owner's situation kept private",
+            "4.1": "Friendly and human", "4.2": "Short, respects their time",
+            "5.1": "Phone status Correct, not Primary", "5.2": "Board note covers the call",
+        },
+        "binary": {"5.1", "5.2"},
+        "crm_evidence": {"5.1", "5.2"},
+        "na_any": True,
+        "na_allowed": set(),
+        "never_na": {"2.1", "3.1", "3.3", "3.4"},
+        "short": None,          # every relative call gets the full report
     },
     "lead_management": {
         "file": "lead_management.md",

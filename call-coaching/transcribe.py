@@ -25,7 +25,7 @@ spent.
 
 THE USER CAN SET THE CALL TYPE: --call-id CA1:combined,CA2:cold. Their type
 always wins over the sorting step's; the transcript header records both.
-Types: cold (cold_call), lm (lead_management), combined, closing.
+Types: cold (cold_call), relative (relative_call), lm (lead_management), combined, closing.
 
 Every transcribed call is scored (scoring is free); a call the user never
 named is never transcribed, so it is never scored.
@@ -68,13 +68,15 @@ TRIAGE_PROMPT = """You are sorting a transcribed call from Tulsa Homebuyers (a l
 The same person often makes both cold calls and follow-up calls, so decide ONLY from what is said.
 
 Return STRICT JSON only, no fences, with these keys:
-  pipeline: one of cold_call | lead_management | combined | closing | not_gradeable
+  pipeline: one of cold_call | relative_call | lead_management | combined | closing | not_gradeable
     cold_call = first touch with the owner: the agent is introducing the reason for the call ("calling about the property on...", "any plans for it?"). No sign of an earlier conversation with this seller. Captures early motivation at most and books a callback or ends.
+    relative_call = a cold call where the person who answers is a relative or other non-owner who is NOT the decision-maker (or the owner is alive), and stays that way: the agent tries to get the decision-maker's number, leave a message for them, or set a check-back. If the relative turns out to BE the decision-maker (handling the property) and the agent goes into the normal questions, it is cold_call.
     lead_management = follow-up or qualification of an existing lead: refers to an earlier conversation, text, or callback, then digs into motivation, timeline, condition, price, roadblocks, and books a next call. No offer number from us.
     combined = a FIRST touch (no sign of an earlier conversation) where the agent, on this same call, goes on into full qualification: digs into the pillars (motivation, timeline, condition, price), roadblocks, or a next step toward an offer, instead of only booking a callback. No offer number from us.
     closing = the agent presents or negotiates an offer, discusses our price or terms (cash or creative/seller-finance terms), renegotiates, or walks through or signs a contract.
     not_gradeable = no live two-way conversation with the owner or a decision-maker.
-  not_gradeable_reason: null, or one of voicemail | wrong_number | no_answer | dead_air | dropped | non_decision_maker | not_a_seller_call
+  not_gradeable_reason: null, or one of voicemail | wrong_number | no_answer | dead_air | dropped | not_a_seller_call
+    (a live talk with a relative or other non-decision-maker is relative_call, not not_gradeable)
     (not_a_seller_call = vendor, personal, buyer, or internal call)
   report_type: "full" or "short" or null
     short = the seller DECLINED ("no", "not interested", "not for sale", opt-out, or hung up) within roughly the first 30 seconds with no real property conversation beyond the decline. Only cold_call and lead_management can be short (a combined or closing call is always full). Anything with a callback set, a deferral ("call me next week"), or engagement beyond the decline is full. When unsure, full. null when not_gradeable.
@@ -106,7 +108,7 @@ def triage(transcript: str) -> dict:
 
 
 def _normalize(out: dict) -> dict:
-    if out.get("pipeline") in ("closing", "combined") and out.get("report_type") != "full":
+    if out.get("pipeline") in ("closing", "combined", "relative_call") and out.get("report_type") != "full":
         out["report_type"] = "full"      # these rubrics have no short report
     if out.get("pipeline") == "not_gradeable":
         out["report_type"] = None
@@ -117,6 +119,7 @@ def _normalize(out: dict) -> dict:
 
 TYPE_ALIASES = {
     "cold": "cold_call", "cold_call": "cold_call", "coldcall": "cold_call",
+    "relative": "relative_call", "relative_call": "relative_call", "rel": "relative_call",
     "lm": "lead_management", "lead": "lead_management", "lead_management": "lead_management",
     "combined": "combined", "combo": "combined", "both": "combined",
     "closing": "closing", "close": "closing", "closer": "closing",
@@ -197,7 +200,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="Transcribe + sort call recordings (PAID with --commit)")
     ap.add_argument("--commit", action="store_true", help="actually call OpenRouter and spend")
     ap.add_argument("--call-id", help="comma-separated call ids the user named, each optionally "
-                    "with :type (cold, lm, combined, closing); REQUIRED with --commit")
+                    "with :type (cold, relative, lm, combined, closing); REQUIRED with --commit")
     ap.add_argument("--force", action="store_true")
     ap.add_argument("--min-seconds", type=int, default=10)
     args = ap.parse_args()
@@ -210,7 +213,7 @@ def run(commit: bool, ids: list[str], force: bool = False, min_seconds: int = 10
     does the paid work; tests pass a stub."""
     ids, types, bad = parse_specs(ids)
     if bad:
-        log(f"REFUSED: unknown call type in {', '.join(bad)} (use cold, lm, combined or closing). "
+        log(f"REFUSED: unknown call type in {', '.join(bad)} (use cold, relative, lm, combined or closing). "
             "Nothing was sent.")
         return 3
     if commit and not ids:

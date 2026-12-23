@@ -44,9 +44,9 @@ def check(name, cond):
         print("FAIL:", name)
 
 
-def full_cold_report(criteria: dict, **over) -> str:
-    cats, total = compute("cold_call", criteria)
-    js = {"call_id": "CAtest", "pipeline": "cold_call", "caller": "Diego", "call_type": "full",
+def full_cold_report(criteria: dict, pipeline: str = "cold_call", **over) -> str:
+    cats, total = compute(pipeline, criteria)
+    js = {"call_id": "CAtest", "pipeline": pipeline, "caller": "Diego", "call_type": "full",
           "duration_seconds": 60, "outcome": "not now", "auto_fail": "PASS", "total": total,
           "band": over.pop("band", None), "categories": cats, "criteria": criteria,
           "na_reasons": {k: "seller never raised it" for k, v in criteria.items() if v is None},
@@ -56,32 +56,36 @@ def full_cold_report(criteria: dict, **over) -> str:
         js["band"] = band_for(total)
     js.update(over)
     rows = []
-    for k, name in RUBRICS["cold_call"]["criteria"].items():
+    crm = RUBRICS[pipeline].get("crm_evidence", set())
+    for k, name in RUBRICS[pipeline]["criteria"].items():
         v = criteria.get(k)
         ev = over.get("_evidence", {}).get(k) if "_evidence" in over else None
         if ev is None:
-            ev = "N/A: seller never raised it" if v is None else '"is that no now or just no never"'
+            ev = ("N/A: seller never raised it" if v is None else
+                  "CRM: Correct, not Primary. Right." if k in crm else '"is that no now or just no never"')
         rows.append(f"| {k} {name} | {'N/A' if v is None else v} | {ev} |")
     js.pop("_evidence", None)
     return ("CALL GRADE REPORT\nN/A criteria and weight redistribution: none\n\n"
             "CRITERION SCORES\n| Criterion | Score | Evidence |\n|---|---|---|\n" + "\n".join(rows) +
+            ("\n\nCRM DISPO\n| Check | What the caller did | Result |\n|---|---|---|\n"
+             '| 2. Phone | Correct, not Primary "quote marks here are not checked" | Right |' if crm else "") +
             '\n\nTOP 3 STRENGTHS\n1. "I know this is a little random": pattern interrupt\n\n'
             'TOP 3 IMPROVEMENT AREAS\n1. They said: "Okay, no worries". Use instead: "Do you know someone who might be interested".\n\n'
             'ONE DRILL FOR THIS WEEK\n10 reps of "a line that is not in the call".\n\n'
             "```json\n" + json.dumps(js) + "\n```\n")
 
 
-def run(report_text: str) -> list[str]:
+def run(report_text: str, pipeline: str = "cold_call") -> list[str]:
     with tempfile.TemporaryDirectory() as d:
         t = Path(d) / "CAtest.md"
         t.write_text(TRANSCRIPT, encoding="utf-8")
         r = Path(d) / "report_CAtest.md"
         r.write_text(report_text, encoding="utf-8")
-        return grade.check_report(r, {"call_id": "CAtest", "pipeline": "cold_call", "transcript_file": str(t)})
+        return grade.check_report(r, {"call_id": "CAtest", "pipeline": pipeline, "transcript_file": str(t)})
 
 
 def main() -> int:
-    base = {k: 3 for k in RUBRICS["cold_call"]["criteria"]}
+    base = {k: (5 if k in RUBRICS["cold_call"]["binary"] else 3) for k in RUBRICS["cold_call"]["criteria"]}
     base["3.1"] = None
 
     # 1. a correct report passes
@@ -166,6 +170,25 @@ def main() -> int:
         rp.write_text(txt, encoding="utf-8")
         errs = grade.check_report(rp, {"call_id": "CAtest", "pipeline": "lead_management", "transcript_file": str(t)})
     check("LM disallowed N/A caught", any("2.3 cannot be N/A" in e for e in errs))
+
+    # 10b. CRM Dispo (2026-12-23): 5 or 0 only, CRM: evidence, CRM DISPO table required
+    errs = run(full_cold_report(dict(base, **{"6.3": 3})))
+    check("CRM Dispo 3 caught", any("6.3 is right (5) or a mistake (0)" in e for e in errs))
+    no_tbl = full_cold_report(dict(base)).replace("CRM DISPO", "CRM TABLE GONE")
+    check("missing CRM DISPO caught", any("missing the CRM DISPO table" in e for e in run(no_tbl)))
+    check("cold weights total 100", sum(RUBRICS["cold_call"]["weights"].values()) == 100)
+
+    # 10c. relative call rubric (2026-12-23)
+    rel = {k: (5 if k in RUBRICS["relative_call"]["binary"] else 3) for k in RUBRICS["relative_call"]["criteria"]}
+    rel["2.2"] = None
+    errs = run(full_cold_report(dict(rel), pipeline="relative_call"), pipeline="relative_call")
+    check(f"valid relative report passes: {errs}", errs == [])
+    check("relative weights total 100", sum(RUBRICS["relative_call"]["weights"].values()) == 100)
+    errs = run(full_cold_report(dict(rel, **{"5.1": 2}), pipeline="relative_call"), pipeline="relative_call")
+    check("relative CRM 2 caught", any("5.1 is right (5) or a mistake (0)" in e for e in errs))
+    c = dict(rel, **{"2.1": 5, "2.3": 5})
+    cats, total = compute("relative_call", c)
+    check(f"relative: getting the number weighs 40 ({cats})", cats["2"] == 5.0)
 
     # 11. tie tiers: within 5 points = tied
     t = tiers([("a", 80), ("b", 76), ("c", 70), ("d", 50)])

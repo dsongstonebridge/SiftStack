@@ -20,7 +20,7 @@ employees:
     icon: team/assets/dylan.png          # portrait beside every post; the emoji is the fallback. Jeff's photo of a real
                                          # person: gitignored (*.png), never in this public repo; it ships only in the Fly image
     icon_emoji: ":world_map:"
-    slack_channel: dylan-analysis
+    slack_channel: dylan-data
     job: >-
       Finds the data and the market: first-to-market notices, county pulls, list pulls,
       idle records worth working, and the account structure (presets, fields, sequences)

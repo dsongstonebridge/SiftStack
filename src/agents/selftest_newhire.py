@@ -569,7 +569,7 @@ def _first_day(check, store, newhire, cc, claude, fake) -> None:
     note = newhire._note(full["items"][0]["notes_id"])
     draft = note["draft"]
     # Stonebridge (Quinn 2026-12-15): graded on Jeff's re-weighted cold-call rubric (team/rubrics, 12-04), so the
-    # scores and the 5.4 criterion name are the Stonebridge rubric's, not Ty's (63 -> 63.5, 66.5 -> 66.8).
+    # scores and the 5.4 criterion name are the Stonebridge rubric's, not Ty's (63 -> 63.5, 66.5 -> 66.8; with CRM Dispo N/A over 90 points from 12-23: 63.9, average 67).
     check(draft.startswith("Dana, here are the notes on your calls of Tue Nov 17, day 2 of 5.")
           and "Call 1, 9:12am, 4 min: 63.9 (Developing)" in draft and "Call 2, 3:15pm, 3 min: 70 (Developing)" in draft,
           "each graded call carries its time, length and score")
@@ -593,7 +593,7 @@ def _first_day(check, store, newhire, cc, claude, fake) -> None:
                              {"40 Oak Ct, Tulsa": "https://app.reisift.io/records/properties/%s/details" % HOUSE_UUID})
     check(not made or ("/records/properties/%s/details" % HOUSE_UUID).encode() in pdf_path.read_bytes(),
           "in the PDF the house is a link to its DataSift record")
-    check("Your day" in draft and "2 calls graded, average 66.8 (Developing)." in draft
+    check("Your day" in draft and "2 calls graded, average 67 (Developing)." in draft
           and "Best 70 at 3:15pm, lowest 63.9 at 9:12am." in draft and "1 more call was not graded: 1 voicemail." in draft,
           "the day summary gives the count, the average, the best and the lowest, and what was not graded")
     check("Keep doing: 1.1 Decision-maker confirmed first" in draft and "Focus tomorrow: 5.4 The right close for the seller" in draft,

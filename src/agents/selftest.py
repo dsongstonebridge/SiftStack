@@ -105,6 +105,7 @@ EXTRA_SECTIONS: list[tuple[str, str]] = [
     ("research write-back", "selftest_writeback"),
     ("files dropped in slack", "selftest_files"),
     ("quinn's operations workflows", "selftest_wf_ops"),
+    ("crm dispo in call grading", "selftest_crmdispo"),
     ("people workflows", "selftest_wf_people"),
     ("atlas's data workflows", "selftest_wf_data"),
     ("roma's deal workflows", "selftest_wf_deals"),
@@ -183,6 +184,7 @@ def main() -> int:
     # turns it on with a fake transcript.
     __import__("os").environ["AGENTS_VM_CHECK"] = "0"
     __import__("os").environ["AGENTS_INBOUND_FILL"] = "0"   # never reach smrtPhone from the selftest
+    __import__("os").environ["AGENTS_COACH_CRM_DISPO"] = "0"   # never read DataSift for CRM Dispo facts
     config.SLACK_VOICE = "plain"
     # The crash troubleshooting note (Jeff 2026-12-21) would ask the real model when this machine's .env
     # holds a key: a fake that writes nothing, so the note falls back to the bare error. Its own section sets its own.

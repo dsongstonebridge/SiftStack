@@ -69,6 +69,7 @@ TRANSCRIBE = None   # (audio: bytes, fmt: str, caller: str) -> (text, usage)
 CLASSIFY = None     # (text) -> (fields, usage)
 CLAUDE = None       # an Anthropic client for grade.grade
 NOW = None          # a fixed "now" for the selftest
+FACTS = None        # (pick, tz) -> the CRM FACTS text; the selftest's stand-in for DataSift
 
 
 # ---------------------------------------------------------------------- settings
@@ -329,6 +330,41 @@ def smrtphone_transcript(pick: dict) -> tuple[str, str]:
     return "", "%s: %s" % (got.get("status") or "error", str(got.get("why") or "no transcript")[:80])
 
 
+def crm_facts(pick: dict, tz: str) -> str:
+    """What the caller set in DataSift after this call, for the rubric's CRM Dispo (Jeff 2026-12-23).
+    Read only: the owner, the owner's records and their history. "" when the call is not in the log
+    copy, the read fails, or AGENTS_COACH_CRM_DISPO=0; the grader then sets CRM Dispo to N/A."""
+    if FACTS is not None:
+        return FACTS(pick, tz)
+    if (os.environ.get("AGENTS_COACH_CRM_DISPO") or "1").strip().lower() in ("0", "off", "false", "no"):
+        return ""
+    from ..autopilot import activity
+    try:
+        at = datetime.fromisoformat(str(pick.get("at") or "").replace("Z", "+00:00"))
+    except ValueError:
+        return ""
+    if at.tzinfo is None:
+        at = at.replace(tzinfo=timezone.utc)
+    from datetime import timedelta
+    ev = None
+    for e in activity.events(("owner.call.answered", "owner.call.received"),
+                             since=at - timedelta(hours=2), until=at + timedelta(hours=2)):
+        d = e.get("data") or {}
+        if str(d.get("call") or e.get("id")) == str(pick.get("call") or ""):
+            ev = e
+            break
+    if ev is None or not ev.get("resource"):
+        return ""
+    try:
+        from ..autopilot.crm import CRM
+        import call_coaching.dispo_facts as dispo_facts  # noqa: PLC0415
+        return dispo_facts.facts(CRM(), ev["resource"], str((ev.get("data") or {}).get("call") or ""), at,
+                                 str((ev.get("data") or {}).get("number") or ""), tz=tz)
+    except Exception as exc:  # noqa: BLE001  (a CRM read that fails costs CRM Dispo, never the grade)
+        log.warning("CRM facts for call %s not read: %s", pick.get("call"), exc)
+        return ""
+
+
 def grade_one(pick: dict, row: dict, budget: Budget, st: dict, tz: str, prior: dict | None = None) -> dict:
     """Transcribe, triage and grade one call on a live box, inside the caps. The row says what
     happened; nothing is raised for an ordinary miss."""
@@ -378,7 +414,10 @@ def grade_one(pick: dict, row: dict, budget: Budget, st: dict, tz: str, prior: d
         row["usd"] += cost
     row["call_type"] = str(cls.get("call_type") or "unknown")
     pinned = st["roles"].get(pick["caller"].lower())
-    pipeline = pinned or str(cls.get("pipeline") or "").strip().lower()
+    named = str(cls.get("pipeline") or "").strip().lower()
+    # A cold caller's relative who is not the decision maker gets the relative rubric (Jeff 2026-12-23),
+    # even when the caller is pinned to cold calls.
+    pipeline = named if (pinned == "cold_call" and named == "relative_call") else (pinned or named)
     row["pipeline"] = pipeline
     if not cls.get("worth_grading"):
         return dict(row, status="not_gradeable", why="the triage read it as %s, which is never scored" % row["call_type"].replace("_", " "))
@@ -388,7 +427,8 @@ def grade_one(pick: dict, row: dict, budget: Budget, st: dict, tz: str, prior: d
     if why:
         return dict(row, status="ungraded", why="transcribed, not graded: %s" % why)
     meta = {"caller": pick["caller"], "when": _when(pick["at"], tz), "length": _length(pick["seconds"]),
-            "kind": pick["kind"], "why": pick["why"], "labels_swapped": bool(cls.get("labels_swapped"))}
+            "kind": pick["kind"], "why": pick["why"], "labels_swapped": bool(cls.get("labels_swapped")),
+            "crm_facts": crm_facts(pick, tz) if pipeline in ("cold_call", "relative_call") else ""}
     try:
         g = grade.grade(text, meta, pipeline, client=CLAUDE)
     except FileNotFoundError:

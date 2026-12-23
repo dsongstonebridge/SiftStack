@@ -94,8 +94,8 @@ CLASSIFY_PROMPT = """You are triaging a transcribed outbound real estate call fo
 Return STRICT JSON only, no fences, with keys:
   call_type: one of conversation | voicemail | no_contact | wrong_number | dead_air
     (conversation = a live two-way exchange with the target or a real decision path person, even short; wrong_number = live person but not the target and no property discussion possible)
-  pipeline: one of cold_call | lead_management | closing
-    (cold_call = first-touch intro to a property owner from a list; lead_management = follow-up or qualification of an existing lead, references prior contact or continues qualification; closing = offer, price negotiation, or contract talk)
+  pipeline: one of cold_call | relative_call | lead_management | closing
+    (cold_call = first-touch intro to a property owner from a list, including a relative who turns out to BE the decision maker (handling the property) and gets the normal questions; relative_call = a first-touch call where the person reached is a relative or other non-owner who is NOT the decision maker (or the owner is alive), and the caller tries to get the decision maker's number, leave a message or set a check-back: a live relative call is a conversation worth grading, never a wrong number; lead_management = follow-up or qualification of an existing lead, references prior contact or continues qualification; closing = offer, price negotiation, or contract talk)
   has_seller_dialogue: true|false (did the seller/target speak substantively)
   worth_grading: true|false (true only for conversation calls with seller dialogue)
   labels_swapped: true|false (true if the AGENT-labeled speaker is actually the property

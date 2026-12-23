@@ -34,8 +34,12 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-PIPELINES = {"cold_call": "cold-call-coach", "lead_management": "lead-manager-coach", "closing": "closer-coach"}
-PIPELINE_WORDS = {"cold_call": "cold call", "lead_management": "lead management call", "closing": "closing call"}
+# relative_call (Jeff 2026-12-23): a relative who is NOT the decision maker. Only the team rubric covers it
+# (team/rubrics/relative_call.md); the cold-call skill is its fallback on a box without that file.
+PIPELINES = {"cold_call": "cold-call-coach", "relative_call": "cold-call-coach", "lead_management": "lead-manager-coach",
+             "closing": "closer-coach"}
+PIPELINE_WORDS = {"cold_call": "cold call", "relative_call": "relative call", "lead_management": "lead management call",
+                  "closing": "closing call"}
 # Server-side refusal fallback, the same beta the research agent runs on (src/agents/research).
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
 # Dollars per million tokens: input, output, cache read, cache write (five-minute). Read 2026-11-13.
@@ -62,8 +66,12 @@ How to grade. Every rule is mandatory.
 5. Use N/A only where the rubric allows it, and list every N/A with the weight it moved.
 6. Recompute the math. The tables must foot exactly, and the SCORES JSON must match them number
    for number.
-7. Grade only what is audible on the call. Records, dispositions and anything after the call are
-   out of scope.
+7. Grade only what is audible on the call, with ONE exception: a rubric category named "CRM Dispo"
+   is scored only from the CRM FACTS block that comes with the call (what the caller set in
+   DataSift afterward), applying that category's rules to those facts and to what was said on
+   the call. Each CRM Dispo criterion is 5 or 0. Its evidence starts "CRM:" and quotes nothing.
+   When no CRM FACTS block comes with the call, every CRM Dispo criterion is N/A, reason "no CRM
+   facts on this run".
 8. Never write a recording link; set "recording_url" to "". Never use the long dash or the en
    dash: use a comma, a colon or parentheses.
 
@@ -125,6 +133,11 @@ def criterion_names(text: str) -> dict[str, str]:
     for m in _CRIT.finditer(text or ""):
         out.setdefault(m.group(1), m.group(2).strip())
     return out
+
+
+def crm_category(text: str) -> str:
+    """The number of the rubric's CRM Dispo category ("6" on the cold call rubric), or ""."""
+    return next((k for k, v in category_names(text).items() if "crm dispo" in v.lower()), "")
 
 
 def band(total) -> str:
@@ -279,7 +292,9 @@ def user_text(transcript: str, meta: dict) -> str:
              "Note focus: %s" % ("reinforce" if kind == "best" else "fix")]
     if meta.get("labels_swapped"):
         lines.append("The triage thinks the AGENT and SELLER labels are swapped on this transcript: check by content.")
-    return "\n".join(lines) + "\n\nTRANSCRIPT\n\n" + (transcript or "")
+    facts = str(meta.get("crm_facts") or "").strip()
+    tail = ("\n\n" + facts) if facts else "\n\nCRM FACTS: none on this run (score every CRM Dispo criterion N/A)."
+    return "\n".join(lines) + "\n\nTRANSCRIPT\n\n" + (transcript or "") + tail
 
 
 def _client():
@@ -331,6 +346,21 @@ def grade(transcript: str, meta: dict, pipeline: str, *, client=None, model: str
     scores.pop("recording_url", None)
     kind = str(scores.get("call_type") or "").strip().lower()
     scores["call_type"] = kind
+    crm_cat = crm_category(text_r)
+    if kind == "full" and crm_cat:
+        crit = scores.get("criteria") if isinstance(scores.get("criteria"), dict) else {}
+        mine = [k for k in crit if str(k).split(".")[0] == crm_cat]
+        if not str(meta.get("crm_facts") or "").strip():
+            # No facts, no CRM Dispo score: whatever the model wrote there is a guess.
+            if any(crit.get(k) is not None for k in mine) or _number((scores.get("categories") or {}).get(crm_cat)) is not None:
+                out["problems"].append("CRM Dispo was scored with no CRM facts; it is set to N/A")
+            for k in mine:
+                crit[k] = None
+            scores["categories"] = dict(scores.get("categories") or {}, **{crm_cat: None})
+        else:
+            bad = [k for k in mine if crit.get(k) is not None and _number(crit.get(k)) not in (0.0, 5.0)]
+            if bad:
+                out["problems"].append("CRM Dispo is 5 or 0 per item; %s came back otherwise" % ", ".join(sorted(bad)))
     if kind == "full":
         again = recompute(scores.get("categories") or {}, w)
         said = _number(scores.get("total"))

@@ -762,12 +762,9 @@ def _criterion_names(pipeline: str) -> dict:
 
 
 def owner_part(person: dict, batch_id: int, usd: float, lines: list[str]) -> str:
-    """The lines at the top of the notes file that only the owner reads; they are never sent."""
-    first = person["first"]
-    out = ["For you first: %s does not see this part." % first,
-           ("Batch %d. Nothing goes to %s until you release it: release batch %d, then confirm %d. To change the notes, "
-            "reply in the thread with edit %d: and your version of them." % (batch_id, first, batch_id, batch_id, batch_id)),
-           "Paid for these calls: $%.2f." % usd]
+    """The lines at the top of the notes file. Stonebridge (Jeff 2026-12-23): the new hire is in the channel and reads
+    the whole file, so nothing here says it is the owner's alone or waits on a release."""
+    out = ["Paid for these calls: $%.2f." % usd]
     return "\n".join(out + list(lines))
 
 
@@ -822,7 +819,7 @@ def write_pdf(path: Path, person: dict, d: date, n: int, days: int, owner_text: 
                                 ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#bbbbbb")),
                                 ("FONTSIZE", (0, 0), (-1, -1), 9)]))
         body += [tb, Spacer(1, 10)]
-    body.append(Paragraph("The notes %s gets" % esc(person["first"]), ss["Heading2"]))
+    body.append(Paragraph("Notes for %s" % esc(person["first"]), ss["Heading2"]))
     for line in draft.splitlines():
         if not line.strip():
             body.append(Spacer(1, 6))
@@ -1040,7 +1037,7 @@ def _stage_notes(ctx, run: dict, person: dict, d: date, n: int, cfg: dict, entri
     folder = Path(run["run_dir"]) / "files"
     folder.mkdir(parents=True, exist_ok=True)
     head = owner_part(person, bid, usd, notes["owner"])
-    (folder / name).write_text(head + "\n\nThe notes %s gets:\n\n%s\n" % (person["first"], notes["draft"]), encoding="utf-8")
+    (folder / name).write_text(head + "\n\nNotes for %s:\n\n%s\n" % (person["first"], notes["draft"]), encoding="utf-8")
     pdf = name[:-4] + ".pdf"
     if write_pdf(folder / pdf, person, d, n, cfg["days"], head, notes["draft"], trend_of(person, day), notes["links"]):
         name = pdf
@@ -1205,10 +1202,10 @@ def _say(ctx, run: dict) -> None:
         return "%d call%s graded%s, batch %d" % (s["graded"], "" if s["graded"] == 1 else "s", avg, s["batch"])
     if len(staged) == 1:
         s = staged[0]
-        ctx.out.head = "%s's notes for %s (day %d of %d) are waiting for you: %s." % (
+        ctx.out.head = "%s's notes for %s (day %d of %d) are ready: %s." % (
             s["person"]["first"], _day_label(s["day"]), s["n"], settings(ctx.stage)["days"], what(s))
     else:
-        ctx.out.head = "Notes for %d new hire days are waiting for you: batches %s." % (
+        ctx.out.head = "Notes for %d new hire days are ready: batches %s." % (
             len(staged), " and ".join(str(s["batch"]) for s in staged))
         for s in staged:
             ctx.out.line("%s, %s (day %d): %s." % (s["person"]["first"], _day_label(s["day"]), s["n"], what(s)))
@@ -1216,10 +1213,6 @@ def _say(ctx, run: dict) -> None:
         url = slack.file_url(ctx.task_id, s["file"]) if ctx.task_id else ""
         where = url or "the brain, under newhire/%s" % Path(run["run_dir"]).name
         ctx.out.line("Read %s's notes for %s: %s" % (s["person"]["first"], _day_label(s["day"]), where))
-    b = staged[0]["batch"]
-    ctx.out.line("Nothing goes to %s until you release it. To change the notes, reply here with edit %d: and your version, "
-                 "then release batch %d and confirm %d." % (
-                     staged[0]["person"]["first"] if len(staged) == 1 else "a new hire", b, b, b))
     for x in items:
         ctx.out.line(x)
     if not release_mod.releasers():

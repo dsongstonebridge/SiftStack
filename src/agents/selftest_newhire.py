@@ -571,7 +571,7 @@ def _first_day(check, store, newhire, cc, claude, fake) -> None:
     # Stonebridge (Quinn 2026-12-15): graded on Jeff's re-weighted cold-call rubric (team/rubrics, 12-04), so the
     # scores and the 5.4 criterion name are the Stonebridge rubric's, not Ty's (63 -> 63.5, 66.5 -> 66.8).
     check(draft.startswith("Dana, here are the notes on your calls of Tue Nov 17, day 2 of 5.")
-          and "Call 1, 9:12am, 4 min: 63.5 (Developing)" in draft and "Call 2, 3:15pm, 3 min: 70 (Developing)" in draft,
+          and "Call 1, 9:12am, 4 min: 63.9 (Developing)" in draft and "Call 2, 3:15pm, 3 min: 70 (Developing)" in draft,
           "each graded call carries its time, length and score")
     first_call = draft.split("Call 2,")[0]
     check(first_call.count("\n- ") == 6 and "Keep doing:" in first_call and "Change:" in first_call,
@@ -594,12 +594,12 @@ def _first_day(check, store, newhire, cc, claude, fake) -> None:
     check(not made or ("/records/properties/%s/details" % HOUSE_UUID).encode() in pdf_path.read_bytes(),
           "in the PDF the house is a link to its DataSift record")
     check("Your day" in draft and "2 calls graded, average 66.8 (Developing)." in draft
-          and "Best 70 at 3:15pm, lowest 63.5 at 9:12am." in draft and "1 more call was not graded: 1 voicemail." in draft,
+          and "Best 70 at 3:15pm, lowest 63.9 at 9:12am." in draft and "1 more call was not graded: 1 voicemail." in draft,
           "the day summary gives the count, the average, the best and the lowest, and what was not graded")
-    check("Keep doing: 1.1 Decision-maker confirmed first" in draft and "Focus tomorrow: 5.4 The right close for the tag" in draft,
+    check("Keep doing: 1.1 Decision-maker confirmed first" in draft and "Focus tomorrow: 5.4 The right close for the seller" in draft,
           "the day ends on the strongest point to keep and the weakest to work on, by the rubric's own criteria")
     file_text = (Path(out.run_dir) / "files" / full["items"][0]["file"]).read_text(encoding="utf-8")
-    check(file_text.startswith("For you first: Dana does not see this part.") and "I can pay cash this week" in file_text
+    check(file_text.startswith("Paid for these calls: $") and "does not see" not in file_text and "I can pay cash this week" in file_text
           and "did not foot" in file_text and draft in file_text,
           "the notes file opens with a part only the owner reads: the dropped quote and the grader's arithmetic check")
     lines = "\n".join([out.head] + out.lines)
@@ -618,10 +618,10 @@ def _first_day(check, store, newhire, cc, claude, fake) -> None:
           "each result is kept in call coaching's own store, so the weekly picks never pay for the same call again")
     check(set(crm.reads) == {"own-1", "own-7"}, "the owner's name is read once per graded call's owner, and for nobody else")
     posts = sweep.posts({"id": task["id"], "workflow": STAGE, "source": "schedule"}, out.as_dict())
-    check([p["kind"] for p in posts] == ["chat"] and ("batch %d" % bid) in posts[0]["text"] and "waiting for you" in posts[0]["text"],
-          "one short line goes to the team channel: whose notes wait and the batch to release")
-    check(("/files/%d/" % task["id"]) in lines and "edit %d:" % bid in lines and "release batch %d" % bid in lines,
-          "the line links the notes and says how to change and release them")
+    check([p["kind"] for p in posts] == ["chat"] and ("batch %d" % bid) in posts[0]["text"] and "are ready" in posts[0]["text"] and "Nothing goes to" not in posts[0]["text"],
+          "one short line goes to the team channel: whose notes are ready and the batch")
+    check(("/files/%d/" % task["id"]) in lines and "release batch" not in lines and "Nothing goes to" not in lines,
+          "the line links the notes and never says they wait on a release: the new hire is in the channel (Stonebridge 2026-12-23)")
     TRANSCRIBED.clear()
     claude.calls.clear()
     out2 = _sweep(STAGE, pol, evening(17) + timedelta(minutes=10), task=_task(store), crm=FakeCRM())
@@ -789,7 +789,7 @@ def _day_timing(check, store, newhire) -> None:
           "a call made under another display name is still the new hire's when it carries their user id")
     out = _sweep("nh_jo", pol, evening(25), task=_task(store, stage="nh_jo"))
     days = sorted(ledger.batch(b["id"])["items"][0]["day"] for b in ledger.batches(stage="nh_jo"))
-    check(days == ["2026-11-24", "2026-11-25"] and out.head.startswith("Notes for 2 new hire days are waiting for you"),
+    check(days == ["2026-11-24", "2026-11-25"] and out.head.startswith("Notes for 2 new hire days are ready"),
           "an evening the box missed is caught up the next evening as its own batch; a plan run's mark does not stop it")
 
 

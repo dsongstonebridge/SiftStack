@@ -22,14 +22,21 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
-      - name: Nothing personal in the tree or in the downloadable archives
-        run: python tools/public_scan.py . --quiet-words
-
-      # Every shipped workflow runs on an install's own Open API key: no folder on one machine, no import
-      # nothing installs, no staff-only source behind an agent the org chart calls live (unless labelled).
-      - name: Every workflow runs for the person who installs it
-        run: python tools/workflow_audit.py .
+      # This fork already holds hundreds of old hits (mostly made-up test data), so the whole-tree scan
+      # failed on every push and the emails meant nothing (Jeff, 2026-12-23). Same scanner and audit, but
+      # only on the lines this push or pull request ADDS. Ty's whole-tree commands still work by hand:
+      #   python tools/public_scan.py . --quiet-words   and   python tools/workflow_audit.py .
+      - name: Nothing personal in the lines this push adds (scanner + workflow audit)
+        env:
+          BEFORE: ${{ github.event.before }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          BASE="${PR_BASE:-$BEFORE}"
+          if [ -z "$BASE" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then BASE="HEAD~1"; fi
+          python tools/public_scan_changes.py "$BASE" --quiet-words

@@ -164,9 +164,28 @@ def why_line(c: dict) -> str:
 
 
 # ---------------------------------------------------------------------- the week
-def work_week(ctx, run: dict, person: dict, monday: date, cfg: dict, wk: dict) -> None:
+def once_due(st, person: dict, local: datetime, days) -> list[tuple[date, list[date]]]:
+    """A week named by hand under `weekly_once` (Stonebridge, Jeff 2026-12-23: Frank's first five calling
+    days, Thu Dec 17 to Wed Dec 23, picked as one week the evening of the 23rd even though they fall in
+    his onboarding). Each entry {person, from, to, after "HH:MM"} is due once its last day is over."""
+    out = []
+    for once in st.get("weekly_once") or []:
+        if str(once.get("person") or "") != person["name"]:
+            continue
+        try:
+            d0, d1 = date.fromisoformat(str(once["from"])), date.fromisoformat(str(once["to"]))
+        except (KeyError, ValueError):
+            continue
+        after = str(once.get("after") or "23:59")
+        if local.date() > d1 or (local.date() == d1 and local.strftime("%H:%M") >= after):
+            span = [d0 + timedelta(days=i) for i in range((d1 - d0).days + 1)]
+            out.append((d0, [d for d in span if d.weekday() in days and d >= person["start"]]))
+    return out
+
+
+def work_week(ctx, run: dict, person: dict, monday: date, cfg: dict, wk: dict, days: list[date] | None = None) -> None:
     tz, key = ctx.policy.tz, key_of(monday)
-    days = week_days(monday, person, cfg["days"], ctx.policy.days)
+    days = days or week_days(monday, person, cfg["days"], ctx.policy.days)
     label = "%s's best and worst calls for the week of %s" % (person["first"], nh._day_label(monday))
     if not nh._caught_up(days[-1], tz, ctx.policy.hours, cfg):
         ctx.out.problem("the call log copy is still catching up, so the weekly picks wait until it holds every call of the week")

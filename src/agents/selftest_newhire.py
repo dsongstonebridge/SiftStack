@@ -993,6 +993,22 @@ def _weekly(check, store, newhire, claude) -> None:
     check(again.head == "" and len(ledger.batches(stage=STAGE)) == len(batches) + sum(
               1 for b in ledger.batches(stage=STAGE) if ledger.batch(b["id"])["items"][0]["person"] != "Wren"),
           "a week is picked once")
+    # Stonebridge (Jeff 2026-12-23): a week named by hand (Frank's first five days, inside his onboarding).
+    once = policy.parse(playbook([dict(WREN, start="2026-11-12")], weekly_once=[
+        {"person": "Wren", "from": "2026-11-12", "to": "2026-11-13", "after": "20:30"}]), EMPLOYEES)
+    newhire.POLICY = once
+    early = nw.once_due(once.stage(STAGE), newhire.people(once.stage(STAGE))[0],
+                        nov(13, 20, 0), once.days)
+    late = nw.once_due(once.stage(STAGE), newhire.people(once.stage(STAGE))[0], nov(13, 20, 45), once.days)
+    check(not early and late and [d.day for d in late[0][1]] == [12, 13],
+          "a week named under weekly_once is due only after its last day's set time, and covers its own days")
+    task = _task(store)
+    out = _sweep(STAGE, once, nov(13, 20, 45), task=task, crm=WeekCRM())
+    store.finish(task["id"], "done", result=out.as_dict())
+    text = "\n".join([out.head] + out.lines)
+    check("Wren, best and worst calls for the week of Thu Nov 12:" in text and "day 0" not in text
+          and out.head.startswith("Notes for 3 sets of new hire notes are ready"),
+          "the named week is picked that evening, even inside the person's onboarding, and named by its first day")
     config.MODE = "dry"
 
 

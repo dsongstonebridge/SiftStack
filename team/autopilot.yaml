@@ -2000,6 +2000,10 @@ stages:
     weekly_best: 2
     weekly_worst: 2
     weekly_max_graded: 25          # calls sent to be graded a week, at most (about a penny each)
+    # Jeff 12-23: Frank's first five calling days (Thu 12-17 to Wed 12-23, the holidays end his week) picked as one
+    # week the evening of the 23rd, besides his daily notes. Runs once; the next morning's run catches it if missed.
+    weekly_once:
+      - {person: "Frank", from: "2026-12-17", to: "2026-12-23", after: "20:30"}
     points: 3                      # things to keep and to change per call, 1 to 3
 
   complete_records:

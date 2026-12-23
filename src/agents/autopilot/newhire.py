@@ -1194,7 +1194,11 @@ def run_newhire(ctx) -> None:
         for p in folks:
             mon = nw.due(p, local.date(), cfg["days"], ctx.policy.days)
             if mon and not _done(p["name"], nw.key_of(mon), ctx.live):
-                weeks.append((p, mon))
+                weeks.append((p, mon, None))
+    for p in folks:
+        for first, span in nw.once_due(st, p, local, ctx.policy.days):
+            if span and not _done(p["name"], nw.key_of(first), ctx.live):
+                weeks.append((p, first, span))
     if not work and not weeks:
         if asked:
             ctx.out.head = "Nobody listed is in their first week today with a day left to grade, so no calls are graded."
@@ -1210,8 +1214,8 @@ def run_newhire(ctx) -> None:
            "run_dir": str(Path(config.DATA_DIR) / "newhire" / ("%s-%s" % (st.id, ctx.task_id or ctx.run_id)))}
     for p, d, n in work:
         _work_day(ctx, run, p, d, n, cfg)
-    for p, mon in weeks:
-        nw.work_week(ctx, run, p, mon, cfg, wk)
+    for p, mon, span in weeks:
+        nw.work_week(ctx, run, p, mon, cfg, wk, span)
     for host, why in sorted(run["blocked"].items()):
         ctx.out.problem("the recording links on %s need a login the brain does not have, so calls recorded there are not "
                         "graded (%s)" % (host, why))
@@ -1245,10 +1249,14 @@ def _say(ctx, run: dict) -> None:
         ctx.out.head = "%s's notes for %s (day %d of %d) are ready: %s." % (
             s["person"]["first"], _day_label(s["day"]), s["n"], settings(ctx.stage)["days"], what(s))
     else:
-        ctx.out.head = "Notes for %d new hire days are ready: batches %s." % (
-            len(staged), " and ".join(str(s["batch"]) for s in staged))
+        noun = "sets of new hire notes" if any(s.get("week") for s in staged) else "new hire days"
+        ctx.out.head = "Notes for %d %s are ready: batches %s." % (
+            len(staged), noun, " and ".join(str(s["batch"]) for s in staged))
         for s in staged:
-            ctx.out.line("%s, %s (day %d): %s." % (s["person"]["first"], _day_label(s["day"]), s["n"], what(s)))
+            if s.get("week"):
+                ctx.out.line("%s, best and worst calls for the week of %s: %s." % (s["person"]["first"], _day_label(s["day"]), what(s)))
+            else:
+                ctx.out.line("%s, %s (day %d): %s." % (s["person"]["first"], _day_label(s["day"]), s["n"], what(s)))
     for s in staged:
         url = slack.file_url(ctx.task_id, s["file"]) if ctx.task_id else ""
         where = url or "the brain, under newhire/%s" % Path(run["run_dir"]).name

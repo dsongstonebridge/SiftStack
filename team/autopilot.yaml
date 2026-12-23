@@ -1986,9 +1986,9 @@ stages:
     # Stonebridge rubric (team/rubrics), smrtPhone's own transcript (free; never OpenRouter), voicemails cut
     # by a free check before any grading, one PDF for Jeff each morning (6:45, for the day before).
     first_week_days: 10            # business days graded every day, counted from the start
-    max_calls_per_day: 25          # calls sent to be graded, per new hire per day
+    max_calls_per_day: 20          # Jeff 12-23: 20 (was 25), calls sent to be graded, per new hire per day
     daily_usd: 2                   # this stage's dollars a day (Claude grading only, about a penny a call)
-    min_seconds: 60                # Jeff 12-18: 60 s (was 90), now that the voicemail check reads machine words and screening
+    min_seconds: 30                # Jeff 12-23: 30 s (was 60) so quick hang-ups get graded; 12-23 test: the free voicemail check held on short calls
     smrtphone_transcripts: true
     catch_up_days: 2               # Stonebridge: 2 so a morning the box missed is still written up the next morning (the morning run already looks one day back)
     include_inbound: true          # Stonebridge (Jeff 2026-12-18): call backs count; read from smrtPhone (the CRM logs them with no length)

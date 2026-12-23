@@ -491,6 +491,29 @@ def _owner_names(ctx, owner: str, cache: dict) -> list[str] | None:
     return toks
 
 
+HOUSES_SHOWN = 3
+
+
+def _owner_houses(ctx, owner: str, cache: dict) -> list[tuple[str, str]] | None:
+    """(street, record uuid) for each house this owner holds, one read per owner per run. A call is an
+    owner event, so the house is looked up through the owner (Stonebridge, Jeff 2026-12-23: a link to
+    each called record in the notes, so he can open it and listen). None when the read failed."""
+    if owner in cache:
+        return cache[owner]
+    from .stages import addr
+    try:
+        rows = ctx.crm.owner_records(owner, cap=10) or []
+    except budget.BudgetExhausted:
+        raise
+    except Exception as exc:  # noqa: BLE001  (a house that cannot be read is said, never guessed)
+        log.warning("new hire notes: houses of owner %s not read (%s)", owner, str(exc)[:80])
+        cache[owner] = None
+        return None
+    out = [(addr(r), str(r["uuid"])) for r in rows if r.get("uuid")]
+    cache[owner] = out
+    return out
+
+
 # ---------------------------------------------------------------------- reading a grade
 HEAD_KEEP = re.compile(r"^top\s*3\s+strengths?\b", re.I)
 HEAD_CHANGE = re.compile(r"^top\s*3\s+improvement", re.I)
@@ -616,14 +639,18 @@ def _score_text(r: dict) -> str:
 
 
 # ---------------------------------------------------------------------- the notes
-def write_notes(person: dict, day: date, n: int, cfg: dict, entries: list[dict], owners: dict, tz: str) -> dict:
+def write_notes(person: dict, day: date, n: int, cfg: dict, entries: list[dict], owners: dict, tz: str,
+                houses: dict | None = None) -> dict:
     """The day's notes. Returns {"draft": what the new hire gets, "owner": lines only the owner reads,
-    "graded", "average"}. `entries` hold each call of the day with its final status and stored grade."""
+    "graded", "average", "links"}. `entries` hold each call of the day with its final status and stored
+    grade. `houses` (owner -> [(street, record uuid)]) adds a House line under each call; "links" maps each
+    street as written to its DataSift record, for the PDF to make clickable."""
     first, points = person["first"], cfg["points"]
     keep_names = person["name"].split()
     graded = [e for e in entries if e["final"] == "graded"]
     out = ["%s, here are the notes on your calls of %s, day %d of %d." % (first, _day_label(day), n, cfg["days"]), ""]
     owner_lines: list[str] = []
+    links: dict[str, str] = {}
     totals, crit = [], defaultdict(list)
     for i, e in enumerate(graded, 1):
         r, c = e["stored"], e["call"]
@@ -647,6 +674,20 @@ def write_notes(person: dict, day: date, n: int, cfg: dict, entries: list[dict],
                 if line and len(into) < points:
                     into.append(line)
         block = [head]
+        if houses is not None:
+            hs = houses.get(c["owner"])
+            if hs is None:
+                block.append("House: could not be looked up")
+            elif not hs:
+                block.append("House: none on this owner in DataSift")
+            else:
+                shown = []
+                for street, uuid in hs[:HOUSES_SHOWN]:
+                    st_ = scrub(street, names, keep_names)
+                    links[st_] = _record_url(uuid)
+                    shown.append(st_)
+                more = len(hs) - HOUSES_SHOWN
+                block.append("House: " + "; ".join(shown) + ((" (and %d more on this owner)" % more) if more > 0 else ""))
         if keeps:
             block += ["Keep doing:"] + ["- " + x for x in keeps]
         if changes:
@@ -698,7 +739,13 @@ def write_notes(person: dict, day: date, n: int, cfg: dict, entries: list[dict],
             owner_lines.append("Not graded: the %s call (%s)." % (_clock(e["call"]["when"], tz), scrub(e["why"] or e["final"])))
     clean = _grade_mod().clean
     draft = clean("\n".join(" ".join(x.split()) if x else "" for x in out).strip())
-    return {"draft": draft, "owner": [clean(x) for x in owner_lines], "graded": len(graded), "average": avg}
+    return {"draft": draft, "owner": [clean(x) for x in owner_lines], "graded": len(graded), "average": avg,
+            "links": links}
+
+
+def _record_url(uuid: str) -> str:
+    from ..reclinks import RECORD_URL
+    return RECORD_URL % uuid
 
 
 _NAMES: dict = {}
@@ -749,7 +796,8 @@ def trend_of(person: dict, upto: str) -> list[dict]:
     return out
 
 
-def write_pdf(path: Path, person: dict, d: date, n: int, days: int, owner_text: str, draft: str, trend: list[dict]) -> bool:
+def write_pdf(path: Path, person: dict, d: date, n: int, days: int, owner_text: str, draft: str, trend: list[dict],
+              links: dict | None = None) -> bool:
     """The evening PDF for the owner (Stonebridge, Jeff 2026-12-15): the owner-only lines, the trend
     day over day, then the notes the new hire would get. False when the PDF cannot be made (the text
     file still holds everything)."""
@@ -780,7 +828,12 @@ def write_pdf(path: Path, person: dict, d: date, n: int, days: int, owner_text: 
             body.append(Spacer(1, 6))
             continue
         style = ss["Heading3"] if (line.startswith("Call ") or line == "Your day") else ss["Normal"]
-        body.append(Paragraph(esc(line), style))
+        text = esc(line)
+        if line.startswith("House: ") and links:
+            for street in sorted(links, key=len, reverse=True):
+                text = text.replace(esc(street), '<a href="%s" color="blue"><u>%s</u></a>' % (
+                    html.escape(links[street], quote=True), esc(street)), 1)
+        body.append(Paragraph(text, style))
     try:
         SimpleDocTemplate(str(path), pagesize=letter, leftMargin=50, rightMargin=50, topMargin=45,
                           bottomMargin=45).build(body)
@@ -954,14 +1007,25 @@ def _final(row: dict | None, stored: dict | None) -> tuple[str, str]:
 def _stage_notes(ctx, run: dict, person: dict, d: date, n: int, cfg: dict, entries: list[dict]) -> dict:
     """Write the day's notes and stage them for the owner. Nothing is sent from here."""
     owners: dict = {}
+    houses: dict = {}
     for e in entries:
         if e["final"] == "graded":
+            hs = _owner_houses(ctx, e["call"]["owner"], run.setdefault("houses", {}))
+            houses[e["call"]["owner"]] = hs
+            if hs is None:
+                ctx.out.problem("could not look up the house for a call in the notes; that call shows no record link")
+            for street, uuid in hs or []:
+                try:
+                    from .. import reclinks
+                    reclinks.note(street.split(",")[0], uuid)
+                except Exception:  # noqa: BLE001  (a Slack link is a nicety; the PDF link stands on its own)
+                    pass
             names = _owner_names(ctx, e["call"]["owner"], run["names"])
             if names is None:
                 ctx.out.problem("could not read an owner's name to take it out of the notes; read them for names before "
                                 "you release them")
             owners[e["call"]["owner"]] = names or []
-    notes = write_notes(person, d, n, cfg, entries, owners, ctx.policy.tz)
+    notes = write_notes(person, d, n, cfg, entries, owners, ctx.policy.tz, houses)
     day = d.isoformat()
     usd = sum(float(r["usd"] or 0) for r in _rows(person["name"], day).values())
     name = "notes_%s_%s.txt" % (_slug(person["name"]), day)
@@ -978,7 +1042,7 @@ def _stage_notes(ctx, run: dict, person: dict, d: date, n: int, cfg: dict, entri
     head = owner_part(person, bid, usd, notes["owner"])
     (folder / name).write_text(head + "\n\nThe notes %s gets:\n\n%s\n" % (person["first"], notes["draft"]), encoding="utf-8")
     pdf = name[:-4] + ".pdf"
-    if write_pdf(folder / pdf, person, d, n, cfg["days"], head, notes["draft"], trend_of(person, day)):
+    if write_pdf(folder / pdf, person, d, n, cfg["days"], head, notes["draft"], trend_of(person, day), notes["links"]):
         name = pdf
     ctx.out.run_dir = run["run_dir"]
     _set_day(person["name"], day, True, "staged", bid, notes["graded"])

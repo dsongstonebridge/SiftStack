@@ -162,6 +162,9 @@ class FakeClaude:
         return _Stream(_Msg(next((rep for mark, rep in MARKERS if mark in text), REPORT_1)))
 
 
+HOUSE_UUID = "00000000-0000-4000-8000-0000000000c1"
+
+
 class FakeCRM:
     """Owner names only. Any other call on the account fails the check that makes it."""
 
@@ -171,6 +174,11 @@ class FakeCRM:
     def owner(self, uuid):
         self.reads.append(uuid)
         return dict(OWNERS.get(uuid) or {"first_name": "Sam", "last_name": "Doe"})
+
+    def owner_records(self, uuid, cap=250):
+        """The houses an owner holds (Stonebridge 2026-12-23: a record link under each graded call)."""
+        self.house_reads = getattr(self, "house_reads", []) + [uuid]
+        return [{"uuid": HOUSE_UUID, "address": {"street": "40 Oak Ct", "city": "Tulsa"}}]
 
 
 class _Resp:
@@ -577,6 +585,14 @@ def _first_day(check, store, newhire, cc, claude, fake) -> None:
           "a phone number said on the call never reaches the notes")
     check("Maple Lane" in draft and "Birch Road" in draft, "a street stays: it is not a name")
     check("I can pay cash this week" not in draft, "a point quoting words the call does not hold is left out of the notes")
+    check(draft.count("House: 40 Oak Ct, Tulsa") == 2,
+          "each graded call names the house it was about (Stonebridge 2026-12-23), so the owner can open it and listen")
+    pdf_path = Path(out.run_dir) / "files" / "link_check.pdf"
+    made = newhire.write_pdf(pdf_path, newhire.people({"people": [{"name": "Dana", "role": "caller", "start": "2026-11-16"}]})[0],
+                             date(2026, 11, 17), 2, 5, "For you first.", draft, [],
+                             {"40 Oak Ct, Tulsa": "https://app.reisift.io/records/properties/%s/details" % HOUSE_UUID})
+    check(not made or ("/records/properties/%s/details" % HOUSE_UUID).encode() in pdf_path.read_bytes(),
+          "in the PDF the house is a link to its DataSift record")
     check("Your day" in draft and "2 calls graded, average 66.8 (Developing)." in draft
           and "Best 70 at 3:15pm, lowest 63.5 at 9:12am." in draft and "1 more call was not graded: 1 voicemail." in draft,
           "the day summary gives the count, the average, the best and the lowest, and what was not graded")

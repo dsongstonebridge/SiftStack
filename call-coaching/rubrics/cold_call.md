@@ -58,6 +58,8 @@ Do NOT score. Log a **Connection Log entry** instead (caller, number, timestamp,
 - Hangups or dead air under roughly 15 seconds with no exchange
 - Calls where no owner or family member was ever reached (child, employee, answering service)
 
+**Graded on a different rubric:** a call where the person reached is a relative or other non-owner who is NOT the decision-maker (or the owner is alive) is graded on `relative_call.md`. A relative who turns out to BE the decision-maker stays on this rubric (Jeff, 2026-12-23).
+
 **Short calls are their own report, never a /100 score.** A short call is a seller who DECLINED inside roughly the first 30 seconds (a no, not interested, opt-out or hangup) with no property conversation beyond the decline. A brief call that ends with a callback arranged, a deferral, or any real engagement is a FULL call; grade it on the full template and mark unreachable criteria N/A. When in doubt, grade it full. For a short call do NOT compute a total or a grade band: score the Opener criteria (1.1 to 1.4) and "Sorting the no" (3.3), record whether a conversion attempt was made, then one fix and one drill. Scorecards report short calls separately (count, average opener, average conversion, percent with an attempt) and never average them into full-call totals.
 
 ## Auto-Fail Conditions

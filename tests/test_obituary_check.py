@@ -75,5 +75,14 @@ check("middle INITIAL matches the full middle name (Nancy E = Nancy Eileen)",
 check("middle initial still rules out a different letter",
       oc.middle_conflict("Nancy E Bridgewater", "Nancy Jo Bridgewater Obituary") == "Jo")
 
+li = {"url": "https://www.linkedin.com/in/margaret-testerly", "title": "Margaret Testerly - Tulsa, OK | LinkedIn",
+      "text": "Margaret Testerly of Tulsa. Volunteer at the memorial hospital; passed the series 7 exam."}
+r = oc.analyze(li, OWNER, city="Tulsa")
+check("a LinkedIn page is never an obituary (Jeff 12-24: no linkedin)", r["verdict"].startswith("RULED OUT"))
+check("an advisor listing is never an obituary",
+      oc._not_obituary_site("https://money.usnews.com/financial-advisors/advisor/x-1") and not oc._not_obituary_site(
+          "https://www.legacy.com/us/obituaries/tulsaworld/name/x-obituary?id=1"))
+check("a real obituary site still counts", not oc._not_obituary_site("https://www.floralhaven.com/obituaries/x"))
+
 print(f"\n{failures} failure(s)")
 sys.exit(1 if failures else 0)

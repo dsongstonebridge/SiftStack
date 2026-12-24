@@ -175,6 +175,9 @@ def analyze(page: dict, owner: str, *, city: str = "", street: str = "",
     # survivor as the decedent, which is the spouse trap itself.
     first_sentence = re.split(r"(?<=[.!?])\s", text.strip(), maxsplit=1)[0][:300]
     head = title + "\n" + first_sentence
+    if _not_obituary_site(page.get("url") or ""):
+        return {"url": page.get("url"), "title": title[:160], "verdict": "RULED OUT (not an obituary page: a profile or "
+                "business listing)", "dod": "", "survived_by": "", "preceded_by": ""}
     survived = _extract_survived_by(text)[:800]
     preceded = preceded_by(text)
     out = {
@@ -284,6 +287,21 @@ def _people_search(url: str) -> bool:
     return any(d in u for d in PEOPLE_SEARCH_DOMAINS)
 
 
+# Pages that are never an obituary: profiles and business / advisor directories. A living person's LinkedIn
+# page was scored "LIKELY THE OWNER'S OBITUARY" on 2026-12-24 (its snippet held a death word), so these are
+# dropped like the people-search sites (Jeff: "no linkedin").
+NOT_OBITUARY_DOMAINS = ("linkedin.com", "money.usnews.com", "brokercheck.finra.org", "adviserinfo.sec.gov",
+                        "zoominfo.com", "rocketreach.co", "bizapedia.com", "opencorporates.com", "crunchbase.com",
+                        "glassdoor.com", "indeed.com", "yelp.com", "bbb.org", "manta.com", "signalhire.com",
+                        "apollo.io", "contactout.com", "theorg.com", "x.com/", "twitter.com", "instagram.com",
+                        "tiktok.com", "pinterest.com", "youtube.com")
+
+
+def _not_obituary_site(url: str) -> bool:
+    u = (url or "").lower()
+    return any(d in u for d in NOT_OBITUARY_DOMAINS)
+
+
 def _search_page(url: str) -> bool:
     """Legacy's name-search pages (/obituaries/name/<last>/<first>) list many people."""
     u = url.lower()
@@ -303,7 +321,7 @@ def search(owner: str, city: str, state: str) -> list[dict]:
             url = (h.get("href") or "").split("#")[0]
             blob = (h.get("title", "") + " " + h.get("body", "")).lower()
             if (not url or url in seen or oe._is_listing_url(url) or _search_page(url)
-                    or _people_search(url)
+                    or _people_search(url) or _not_obituary_site(url)
                     or not (oe._is_obituary_url(url) or any(w in blob for w in _OBIT_WORDS))):
                 continue
             seen.add(url)

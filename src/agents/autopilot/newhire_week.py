@@ -282,7 +282,7 @@ def work_week(ctx, run: dict, person: dict, monday: date, cfg: dict, wk: dict, d
     unseen = [c for c in rest if c["call"] not in before_ids and not in_onboarding(c)]
     counts = {"best": len(best), "rest": len(rest), "before": len(graded_before), "unseen": len(unseen)}
     if not run["pay"]:
-        plan = best + graded_before + unseen[:wk["screen"]]
+        plan = [c for c in best if nh._stored(c["call"]).get("status") != "graded"] + unseen[:wk["screen"]]
         p = nh._plan_day(ctx, run, person, key, plan, dict(cfg, max_calls=wk["max_graded"]))
         run["would"] += p["would"]
         run["would_usd"] += p["usd"]
@@ -312,8 +312,14 @@ def work_week(ctx, run: dict, person: dict, monday: date, cfg: dict, wk: dict, d
     wcfg = dict(cfg, max_calls=wk["max_graded"])
     graded, pending = {}, 0
     for c in best + graded_before + screened[:wk["screen"]]:   # leads, reused grades, then the screen's top
-        nh._live_day(ctx, run, person, key, [c], wcfg)
         stored = nh._stored(c["call"])
+        if stored.get("status") == "graded":
+            # Graded before, on whichever rubric fit the call (a relative call keeps its relative grade):
+            # reused as it is, never sent again. nh._live_day would regrade one off the role's own rubric.
+            nh._keep(person["name"], key, c, "reused", "graded before by call coaching")
+        else:
+            nh._live_day(ctx, run, person, key, [c], wcfg)
+            stored = nh._stored(c["call"])
         final, _why = nh._final(nh._rows(person["name"], key).get(c["call"]), stored)
         pending += final in nh.RETRY
         ss = script_score(stored) if final == "graded" else None

@@ -66,7 +66,7 @@ def _assigned_users(e: dict) -> tuple[str, str]:
     return "", ""
 
 
-_PROGRAM_NOTE = re.compile(r"^\s*(?:(?:Claude|Micah|Dylan|Atlas|Diggs|Russell|Quinn) here,|Lead notes from the call\b)")
+_PROGRAM_NOTE = re.compile(r"^\s*(?:(?:Claude|Micah|Dylan|Atlas|Jodee|Diggs|Russell|Quinn) here,|Lead notes from the call\b)")
 
 
 def _program_note(text: str) -> bool:

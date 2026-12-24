@@ -153,6 +153,15 @@ def team_tools(ctx: RunContext) -> list[Tool]:
             return _text("Handoff refused: %s" % exc, error=True)
         who = ctx.roster.find(args.get("to", "")).display_name
         ctx.handoffs.append({"to": who, "task": tid})
+        # Jeff 2026-12-24: every pass shows in the thread, so he can watch the team work out whose job it is.
+        channel, thread = ctx.task.get("slack_channel") or "", ctx.task.get("slack_thread") or ""
+        if channel and thread:
+            try:
+                from . import slack_app
+                slack_app.post(channel, ":arrow_right: Passing to %s: %s" % (who, (args.get("need") or "").strip()[:500]),
+                               thread_ts=thread, employee=ctx.employee)
+            except Exception as exc:     # a failed Slack line never undoes the handoff itself
+                store.log_event("bus", "handoff_post_failed", {"task": tid, "error": str(exc)[:200]})
         return _text("Handed to %s as task %d on this thread. %s posts the answer here." % (who, tid, who))
 
     async def ask_operator(args: dict) -> dict:

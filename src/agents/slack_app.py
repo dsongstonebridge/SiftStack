@@ -333,3 +333,33 @@ def channel_before(channel_id: str, ts: str, limit: int = 5) -> list[dict]:
         who = m.get("username") or (m.get("bot_profile") or {}).get("name") or ("the operator" if m.get("user") else "the app")
         out.append({"who": str(who), "text": text[:1500]})
     return out
+
+
+def thread_messages(channel_id: str, thread_ts: str, before_ts: str = "", limit: int = 30) -> list[dict]:
+    """A Slack thread as it reads, oldest first: [{"who", "text", "person"}], the opening post included and
+    everything from `before_ts` on left out. Jeff 2026-12-24: a reply under a scheduled job's post reached the
+    employee with no idea what the post said; this is what lets it read back up the thread. Free (a Slack
+    read); empty when Slack cannot be read; never raises."""
+    if not (config.SLACK_BOT_TOKEN and channel_id and thread_ts):
+        return []
+    try:
+        r = _http.get("%s/conversations.replies" % API, timeout=15,
+                      params={"channel": channel_id, "ts": thread_ts, "limit": int(limit)},
+                      headers={"Authorization": "Bearer %s" % config.SLACK_BOT_TOKEN})
+        data = r.json()
+    except Exception as exc:  # noqa: BLE001
+        log.warning("slack conversations.replies unreachable: %s", exc)
+        return []
+    if not data.get("ok"):
+        return []
+    out = []
+    for m in data.get("messages") or []:                       # replies come oldest first
+        if before_ts and str(m.get("ts") or "") >= str(before_ts) and m.get("ts") != thread_ts:
+            continue
+        text = str(m.get("text") or "").strip()
+        if not text:
+            continue
+        person = bool(m.get("user")) and not m.get("bot_id")
+        who = m.get("username") or (m.get("bot_profile") or {}).get("name") or ("the operator" if person else "the app")
+        out.append({"who": str(who), "text": text[:1500], "person": person})
+    return out

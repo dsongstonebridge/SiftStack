@@ -330,7 +330,7 @@ def screen(rec: dict, row: dict, pol, sources_order: list) -> tuple[str, str, di
     subj = subject_of(rec)
     if subj.kind in ("deceased", "probate"):
         return "", ("a probate record" if subj.kind == "probate" else "the owner may have died") + \
-            ": that is a deep prospect, never a blind trace (ask Diggs for one)", rec
+            ": that is a deep prospect, never a blind trace (ask Jodee for one)", rec
     v = gate.check(rec, "research" if subj.org else "trace", cfg=cfg, row=row)
     if not v.ok:
         if v.code == "deceased":

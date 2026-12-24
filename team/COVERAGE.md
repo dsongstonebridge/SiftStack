@@ -40,7 +40,7 @@ Every agent on docs/agents.json (the public org chart), the team workflow that r
 | top1000_feeds | autopilot stage | none: not on the org chart yet |
 | dylan_refill | autopilot stage | none: not on the org chart yet |
 
-## Diggs (Research)
+## Jodee (Research)
 
 | Workflow | Status | Org-chart agents it runs |
 |---|---|---|

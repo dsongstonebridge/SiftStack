@@ -112,6 +112,9 @@ def budget_now(files: bool = False) -> float:
     return max(0.0, min(cap, left_today))
 
 
+THREAD_MSGS, THREAD_CHARS = 20, 8000     # how much of a Slack thread a reply carries into the turn
+
+
 def prompt_for(task: dict, roster, emp, files: list | None = None) -> str:
     p = store.payload_of(task)
     src = task.get("source") or ""
@@ -132,6 +135,21 @@ def prompt_for(task: dict, roster, emp, files: list | None = None) -> str:
             if before:
                 lines += ["", "Just before that message, the channel showed (oldest first; it may be what they mean):"]
                 lines += ["- %s: %s" % (m["who"], m["text"]) for m in before]
+        elif task.get("slack_thread"):
+            # Jeff 2026-12-24: a reply in a thread (often under a scheduled job's post) comes with the thread
+            # above it, so the employee can read back what it posted and what was said since.
+            above = slack_app.thread_messages(task.get("slack_channel") or "", task["slack_thread"],
+                                              before_ts=p.get("msg_ts") or "")
+            if above:
+                lines += ["", "They wrote it as a reply in a Slack thread. The thread above it (oldest first; the "
+                              "first post started the conversation, and a post under your name is yours):"]
+                room = THREAD_CHARS
+                for m in above[-THREAD_MSGS:]:
+                    line = "- %s: %s" % (m["who"], m["text"][:room])
+                    lines.append(line)
+                    room -= len(line)
+                    if room <= 0:
+                        break
     lines += attachments.prompt_lines(files or [], attachments.over(task.get("slack_channel") or "",
                                                                     task.get("slack_thread") or ""))
     hist = bus.thread_summary(task["thread_id"], roster, exclude=task["id"], limit=8)

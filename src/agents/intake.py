@@ -88,6 +88,14 @@ def slack_event(event: dict, roster) -> dict:
         last = next((t["agent"] for t in reversed(on_thread) if t["agent"] in roster.employees), "")
         if last:
             route = {"kind": "ask", "agent": last, "text": team.clean(text)}
+    # Jeff 2026-12-24: a person's reply under a post no ask started (a scheduled job's report) goes to the
+    # employee who posted it, unless the reply names someone. The thread itself reaches the employee in
+    # runner.prompt_for, so it can read back what it posted.
+    if thread and not on_thread and route["kind"] in ("ask", "which") and not team._split_address(roster, team.clean(text))[0]:
+        opening = slack_app.thread_messages(channel, thread, limit=1)
+        starter = roster.find(opening[0]["who"]) if opening and not opening[0]["person"] else None
+        if starter:
+            route = {"kind": "ask", "agent": starter.id, "text": team.clean(text)}
 
     if route["kind"] == "hello":
         return {"hello": hello.start(roster, channel, thread or ts, team.clean(text))}
@@ -115,7 +123,8 @@ def slack_event(event: dict, roster) -> dict:
         return {"joined": waiting_turn["id"], "agent": route["agent"]}
 
     tid, _ = store.enqueue(route["agent"], "ask", "", subject=(route["text"] or "files")[:120],
-                           payload={"text": route["text"], "user": user, "channel_name": name, "top_level": not thread},
+                           payload={"text": route["text"], "user": user, "channel_name": name, "top_level": not thread,
+                                    "msg_ts": ts},
                            thread_id=on_thread[-1]["thread_id"] if on_thread else "", mode="agent", source="slack",
                            slack_channel=channel, slack_thread=thread or ts, not_before=settle)
     slack_app.react(channel, ts)

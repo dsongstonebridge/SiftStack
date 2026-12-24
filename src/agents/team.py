@@ -391,6 +391,23 @@ GREETINGS = ("hello world", "good morning", "good afternoon", "good evening", "m
              "introduce yourselves", "introduce yourself", "hello team", "hi team", "hey team")
 _FILLER = {"hey", "hi", "hello", "yo", "ok", "okay", "good", "morning", "afternoon", "evening", "team", "world",
            "please", "so", "and"}
+# A roll call (Jeff 2026-12-24): only greeting words plus a word for the whole group, in any order:
+# "hey everyone", "morning yall", "good evening everyone", "hi all". Each employee says who they are.
+_ROLL_HELLO = {"hey", "hi", "hello", "yo", "sup", "good", "morning", "afternoon", "evening", "gm", "there"}
+_ROLL_GROUP = {"everyone", "everybody", "yall", "y'all", "all", "team", "guys", "folks"}
+
+
+def _roll_call(low: str) -> bool:
+    words = _WORD.findall(low)
+    if not words:
+        return False
+    group = False
+    for w in words:
+        if w in _ROLL_GROUP or any(_one_edit(w, g) for g in _ROLL_GROUP):
+            group = True
+        elif w not in _ROLL_HELLO:
+            return False
+    return group
 
 
 def clean(text: str) -> str:
@@ -433,6 +450,8 @@ def route_message(roster: Roster, channel_name: str, text: str) -> dict:
     emp, rest = _split_address(roster, t)
     if emp:
         return {"kind": "ask", "agent": emp.id, "text": rest or t}
+    if _roll_call(low):
+        return {"kind": "hello"}
     if any(g in low for g in GREETINGS):
         leftover = [w for w in _WORD.findall(low) if w not in _FILLER and w not in ("meet", "the", "introduce",
                                                                                      "yourselves", "yourself")]
@@ -441,6 +460,10 @@ def route_message(roster: Roster, channel_name: str, text: str) -> dict:
     ch = roster.by_channel(channel_name)
     if ch:
         return {"kind": "ask", "agent": ch.id, "text": t}
+    # Jeff 2026-12-24: no people talk in the team channel, so a message there that names nobody goes to
+    # Micah (ops) first, who answers it or passes it to the teammate who owns it.
+    if t and channel_name and channel_name == roster.team_channel and "ops" in roster.employees:
+        return {"kind": "ask", "agent": "ops", "text": t}
     return {"kind": "which"}
 
 
@@ -486,7 +509,14 @@ def render_team_md(roster: Roster) -> str:
           " re-asks the operator something you already learned.",
           "3. Handoffs stay on the same thread. The platform counts hops and stops a chain that runs long.",
           "4. Never hand work to yourself. One clear handoff beats a chain of vague ones.",
-          "5. Before you act, read the thread. When a teammate finishes, build on their result.", "",
+          "5. Before you act, read the thread. When a teammate finishes, build on their result.",
+          "6. A message in #%s that names nobody comes to %s first: answer it when it is that job, otherwise"
+          " pass it to the teammate who owns it, with one line saying why." % (
+              roster.team_channel, E["ops"].display_name if "ops" in E else "Operations"),
+          "7. When work handed to you is not yours, say so in one line and pass it to the teammate who owns it."
+          " Talk it out on the thread like coworkers; the operator watches every pass.",
+          "8. When the thread reaches the pass limit, stop passing: answer with what the team has, or ask the"
+          " operator one short question.", "",
           "## Asking the operator", "",
           "- A required input is missing: ask one short question with ask_operator, then end your turn."
           " The operator's reply in the same thread wakes you up where you left off.",

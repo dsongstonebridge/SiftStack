@@ -103,7 +103,7 @@ def script_root() -> Path:
 # Scripts retired on purpose, each with why and what to use instead ("" when nothing replaces it).
 # Kept short and explicit: a pattern would one day retire a real script that happened to match it.
 _ONE_OFF = ("a one-off for a single estate or house; the steps it ran by hand are the deep "
-            "prospect chain now", "the deep_prospect workflow (Diggs)")
+            "prospect chain now", "the deep_prospect workflow (Jodee)")
 _PROBE = ("an investigation probe of the DataSift web app's screens, written while building the "
           "upload wizard", "")
 RETIRED: dict[str, tuple[str, str]] = {
@@ -115,7 +115,7 @@ RETIRED: dict[str, tuple[str, str]] = {
     "soi_owner_match": ("the Columbus sphere-of-influence beta, retired 2026-11-03", ""),
     "scrapfly_spike": ("a one-notice spike for the Scrapfly notice route, which the scraper no longer uses", ""),
     "enformion_heir_test": ("a test harness for the v4 Enformion heir search, which deep prospecting v5 replaced",
-                            "the deep_prospect workflow (Diggs)"),
+                            "the deep_prospect workflow (Jodee)"),
     "repair_pr_owners": ("a one-off repair of the owner on the August probate backfill", ""),
     "probate_audit_restore": ("a one-off audit and repair of the August probate backfill", ""),
     "upload_rei_skills_drive": ("the old Google Drive upload of the skill files",

@@ -168,7 +168,7 @@ def run(check, tmp: Path) -> None:
         print("team: roster")
         roster = team.load()
         check(roster.order() == ["analysis", "research", "sales", "ops"], "four employees, in hello order")
-        check([e.display_name for e in roster.employees.values()] == ["Dylan", "Diggs", "Russell", "Micah"],
+        check([e.display_name for e in roster.employees.values()] == ["Dylan", "Jodee", "Russell", "Micah"],
               "Tyler's persona names are the display names")
         check(len(roster.workflows) >= 25 and not roster.warnings, "the catalog loads with no missing skills")
         check(all(worker.handler_for(w.name) for w in roster.workflows.values() if w.live),
@@ -181,7 +181,7 @@ def run(check, tmp: Path) -> None:
         except team.RosterError as exc:
             msg = str(exc)
             check("Bash" in msg and "nobody" in msg and "maybe" in msg, "every roster problem is reported at once")
-        check(router.routes(roster).get("deep-prospect") == ("research", "deep_prospect"), "deep-prospect routes to Diggs")
+        check(router.routes(roster).get("deep-prospect") == ("research", "deep_prospect"), "deep-prospect routes to Jodee")
         # quick_screen went live in wave 4 (2026-11-13): routed now, and held back again once marked planned.
         check(router.routes(roster).get("quick-screen") == ("sales", "quick_screen"),
               "a live workflow's webhook routes to its owner")
@@ -233,15 +233,22 @@ def run(check, tmp: Path) -> None:
         R = lambda ch, t: team.route_message(roster, ch, t)  # noqa: E731
         check(R("ai-team", "Russell, quick screen 123 Main St") == {"kind": "ask", "agent": "sales",
                                                               "text": "quick screen 123 Main St"}, "a name at the start picks the employee")
-        check(R("ai-team", "good morning Diggs: deep prospect 123 Main St")["agent"] == "research",
+        check(R("ai-team", "good morning Jodee: deep prospect 123 Main St")["agent"] == "research",
               "a greeting before the name still routes to the name")
         check(R("ai-team", "<@U0BOT> dylan pull Knox notices")["agent"] == "analysis", "a bot mention is stripped")
         for g in ("good morning", "Hello World!", "meet the team", "Good morning team!"):
             check(R("ai-team", g) == {"kind": "hello"}, "%r starts meet-the-team" % g)
-        check(R("ai-team", "good morning, can you look at 12 Oak?") == {"kind": "which"},
-              "a greeting with a request in it is not the hello chain")
+        for g in ("hey everyone", "Hey yall!", "morning yall", "morning everyone", "afternoon eferyone",
+                  "good evening everyone", "hi all", "<@U0BOT> hey everybody"):
+            check(R("ai-team", g) == {"kind": "hello"}, "%r is a roll call (Jeff 2026-12-24)" % g)
+        check(R("ai-team", "hey everyone, who pulls lists?") == {"kind": "ask", "agent": "ops",
+                                                               "text": "hey everyone, who pulls lists?"},
+              "a roll-call greeting with a question in it is a question, not the roll call")
+        check(R("ai-team", "good morning, can you look at 12 Oak?")["agent"] == "ops",
+              "a greeting with a request in it is not the hello chain; unnamed in the team channel goes to Micah")
         check(R("russell-sales", "what about 12 Oak St?")["agent"] == "sales", "an employee's channel picks the employee")
-        check(R("ai-team", "this reminds me of russell") == {"kind": "which"}, "a name mid-sentence does not steal the message")
+        check(R("ai-team", "this reminds me of russell")["agent"] == "ops", "a name mid-sentence does not steal the message")
+        check(R("random", "this reminds me of russell") == {"kind": "which"}, "outside the team channel, unnamed is still 'which'")
 
         print("team: store migration")
         old = tmp / "old.db"
@@ -265,21 +272,21 @@ def run(check, tmp: Path) -> None:
         a, _ = store.enqueue("sales", "ask", "", payload={"text": "x"}, mode="agent", slack_channel="CROMA",
                              slack_thread="1700.1", source="slack")
         ta = store.task(a)
-        h = bus.handoff(ta, roster, "Diggs", "Who signs for 123 Main St?", "Owner Pat Example")
+        h = bus.handoff(ta, roster, "Jodee", "Who signs for 123 Main St?", "Owner Pat Example")
         th = store.task(h)
         check(th["agent"] == "research" and th["thread_id"] == ta["thread_id"] and th["hop"] == 1 and th["parent_id"] == a
               and th["slack_thread"] == "1700.1" and th["source"] == "agent:sales",
               "a handoff keeps the thread and the Slack thread and counts a hop")
         check(store.payload_of(th)["known"] == "Owner Pat Example", "what the sender knows travels with the work")
         for args, why in ((("Russell", "x"), "an employee cannot hand work to itself"),
-                          (("Nobody", "x"), "an unknown teammate is refused"), (("Diggs", "  "), "an empty ask is refused")):
+                          (("Nobody", "x"), "an unknown teammate is refused"), (("Jodee", "  "), "an empty ask is refused")):
             try:
                 bus.handoff(ta, roster, *args)
                 check(False, why)
             except bus.HandoffRefused:
                 check(True, why)
         try:
-            bus.handoff(dict(ta, hop=config.MAX_HOPS), roster, "Diggs", "x")
+            bus.handoff(dict(ta, hop=config.MAX_HOPS), roster, "Jodee", "x")
             check(False, "a chain past the hop limit is refused")
         except bus.HandoffRefused:
             check(True, "a chain past the hop limit is refused")
@@ -337,7 +344,7 @@ def run(check, tmp: Path) -> None:
               "everyone introduces themselves in order, one hop each")
         check(len({s[2] for s in seen}) == 1 and all(x.get("thread_ts") == "1700.9" for x in posts),
               "the whole chain is one job thread and one Slack thread")
-        check([x.get("username") for x in posts[1:]] == ["Dylan", "Diggs", "Russell", "Micah"], "each speaks as itself")
+        check([x.get("username") for x in posts[1:]] == ["Dylan", "Jodee", "Russell", "Micah"], "each speaks as itself")
         check("Meet the team: complete" in posts[-1]["text"], "the last employee closes the chain")
 
         print("team: tools")
@@ -405,7 +412,7 @@ def run(check, tmp: Path) -> None:
         run_id(job["id"])
         done = fake_slack.posts()[-1]
         check(store.task(job["id"])["status"] == "done" and "Deep prospect done" in done["text"] and
-              done["username"] == "Diggs" and done["thread_ts"] == "1700.1", "the direct job posts in the thread as its owner")
+              done["username"] == "Jodee" and done["thread_ts"] == "1700.1", "the direct job posts in the thread as its owner")
 
         print("team: runner")
         ws = team.materialize(roster, "sales")
@@ -419,9 +426,9 @@ def run(check, tmp: Path) -> None:
 
         runner._SDK, config.USE_LLM = FakeSDK, True
         FakeSDK.script = [{"calls": [("record_lookup", {"record": "123 Main St"}), ("deep_prospect", {"record": "x"}),
-                                     ("handoff", {"to": "Diggs", "need": "Who signs for 123 Main St?",
+                                     ("handoff", {"to": "Jodee", "need": "Who signs for 123 Main St?",
                                                   "known": "Owner of record Pat Example"})],
-                           "text": "Pulled 123 Main St. Diggs is checking who signs."}]
+                           "text": "Pulled 123 Main St. Jodee is checking who signs."}]
         s1, _ = store.enqueue("sales", "ask", "", subject="quick screen 123 Main St",
                               payload={"text": "quick screen 123 Main St", "channel_name": "russell-sales"}, mode="agent",
                               source="slack", slack_channel="CROMA", slack_thread="1700.20")
@@ -432,13 +439,13 @@ def run(check, tmp: Path) -> None:
         check(o.permission_mode == "dontAsk" and o.strict_mcp_config and o.setting_sources == ["project"],
               "anything not pre-approved is denied and only the workspace's own settings load")
         check("mcp__team__quick_screen" in o.allowed_tools and "mcp__team__deep_prospect" not in o.allowed_tools,
-              "Russell's approvals cover her tools, not Diggs'")
+              "Russell's approvals cover her tools, not Jodee'")
         check(o.cwd == str(ws) and o.model == config.MODEL and 0 < o.max_budget_usd <= config.AGENT_BUDGET_USD,
               "runs in her workspace, on her model, under the turn budget")
         check(FakeSDK.denied == ["deep_prospect"], "the guard blocks a teammate's workflow even if the model asks for it")
-        check(res and res["handoffs"] and res["handoffs"][0]["to"] == "Diggs", "Russell's handoff to Diggs is recorded")
+        check(res and res["handoffs"] and res["handoffs"][0]["to"] == "Jodee", "Russell's handoff to Jodee is recorded")
         kid = res["handoffs"][0]["task"]
-        check(store.task(kid)["agent"] == "research" and store.task(kid)["hop"] == 1, "Diggs has the work on the same thread")
+        check(store.task(kid)["agent"] == "research" and store.task(kid)["hop"] == 1, "Jodee has the work on the same thread")
         check(fake_slack.posts()[-1]["thread_ts"] == "1700.20" and fake_slack.posts()[-1]["username"] == "Russell",
               "Russell answers in the operator's thread")
         check(abs(store.spent(task_id=s1) - 0.11) < 1e-9, "the turn's Claude cost lands in the spend ledger")
@@ -470,7 +477,7 @@ def run(check, tmp: Path) -> None:
         d1, _ = store.enqueue("research", "ask", "", payload={"text": "deep prospect 123 Main St"}, mode="agent",
                               source="slack", slack_channel="CDIGGS", slack_thread="1700.30")
         run_id(d1)
-        check({"WebSearch", "WebFetch"} <= set(FakeSDK.options[-1].tools), "Diggs is granted web research")
+        check({"WebSearch", "WebFetch"} <= set(FakeSDK.options[-1].tools), "Jodee is granted web research")
 
         print("team: ask-back")
         FakeSDK.script = [{"calls": [("ask_operator", {"question": "Which county is 12 Oak St in?"})], "text": ""}]
@@ -547,10 +554,26 @@ def run(check, tmp: Path) -> None:
         n_posts = len(fake_slack.posts())
         chat = send({"type": "event_callback", "event_id": "Ev5",
                      "event": dict(ev, ts="1700.62", text="anyone want lunch?")}).json()
-        check(chat.get("which") is False and len(fake_slack.posts()) == n_posts, "people chatting in the team channel are left alone")
-        men = send({"type": "event_callback", "event_id": "Ev6",
-                    "event": dict(ev, type="app_mention", ts="1700.63", text="<@U0BOT> can someone help")}).json()
-        check(men.get("which") and "Which of us" in fake_slack.posts()[-1]["text"], "a bare mention gets the roster")
+        check(chat.get("agent") == "ops" and chat.get("queued"),
+              "an unnamed message in the team channel goes to Micah first (Jeff 2026-12-24: no people chat there)")
+        # Jeff 2026-12-24: a reply under a scheduled job's post goes to the employee who posted it, and the
+        # turn carries the thread so it can read back what it posted.
+        real_tm = slack_app.thread_messages
+        slack_app.thread_messages = lambda ch, th, before_ts="", limit=30: [
+            {"who": "Russell", "text": "Morning callbacks: 4 owners to call back today.", "person": False}]
+        try:
+            rep = send({"type": "event_callback", "event_id": "Ev5b",
+                        "event": dict(ev, ts="1700.70", thread_ts="1690.00", text="why is 12 Oak on there?")}).json()
+            check(rep.get("agent") == "sales", "a reply under Russell's scheduled post goes to Russell")
+            rep2 = send({"type": "event_callback", "event_id": "Ev5c",
+                         "event": dict(ev, ts="1700.71", thread_ts="1691.00", text="Dylan, pull a list")}).json()
+            check(rep2.get("agent") == "analysis", "a reply that names a teammate still goes to that teammate")
+            from . import runner as _runner
+            prompt = _runner.prompt_for(store.task(rep["queued"]), roster, roster.employees["sales"])
+            check("Morning callbacks: 4 owners" in prompt and "why is 12 Oak" in prompt,
+                  "the reply's turn carries the thread's opening post")
+        finally:
+            slack_app.thread_messages = real_tm
         hi = send({"type": "event_callback", "event_id": "Ev7", "event": dict(ev, ts="1700.64", text="good morning")}).json()
         check(store.task(hi["hello"])["workflow"] == "introduce_self", "good morning in Slack starts the hello chain")
         check(c.post("/team/hello/wrong").status_code == 404 and c.post("/team/hello/test-secret").json()["ok"],
@@ -573,7 +596,7 @@ def run(check, tmp: Path) -> None:
         n0 = len(fake_slack.posts())
         worker._post(store.task(t_one), "file ready", diggs, roster)
         p = fake_slack.posts()[-1]
-        check(len(fake_slack.posts()) == n0 + 1 and p["channel"] == "CONE" and p["username"] == "Diggs",
+        check(len(fake_slack.posts()) == n0 + 1 and p["channel"] == "CONE" and p["username"] == "Jodee",
               "a webhook-born task posts in the one channel, still under the employee's own name")
         check(store.task(t_one)["slack_channel"] == "CONE" and store.task(t_one)["slack_thread"],
               "and adopts that message as its thread")
@@ -694,7 +717,7 @@ def run(check, tmp: Path) -> None:
                 self.flag = True          # the first pause is where the brain is told to stop
                 return True
 
-        ask2 = dict(ask, event_id="EvS2", event=dict(ask["event"], ts="1800.20", text="Diggs, who owns 9 Elm St"))
+        ask2 = dict(ask, event_id="EvS2", event=dict(ask["event"], ts="1800.20", text="Jodee, who owns 9 Elm St"))
         conns = [FakeConn(['{"type":"hello"}', TimeoutError,
                            _json.dumps({"envelope_id": "env-2", "type": "events_api", "payload": ask2}),
                            '{"type":"disconnect","reason":"refresh_requested"}']),

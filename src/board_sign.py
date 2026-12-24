@@ -8,7 +8,7 @@ globally, for every agent and for Claude. So each post a program makes starts wi
     NEW LEAD CALL NOTES 12-21. ...
 
 Who signs:
-  * a job on Micah's Fly box: the agent the job belongs to (Dylan, Diggs, Russell, Micah), set by the
+  * a job on Micah's Fly box: the agent the job belongs to (Dylan, Jodee, Russell, Micah), set by the
     worker around each task (signing_as); anything else on the box signs as Micah;
   * anything run on Jeff's PC or by Claude in a session: Claude.
   AGENTS_BOARD_SIGNER overrides the default for a process.
@@ -27,7 +27,7 @@ import re
 import threading
 from contextlib import contextmanager
 
-AGENT_NAMES = ("Claude", "Micah", "Dylan", "Atlas", "Diggs", "Russell", "Quinn")
+AGENT_NAMES = ("Claude", "Micah", "Dylan", "Atlas", "Jodee", "Diggs", "Russell", "Quinn")
 MAX_LEN = 4000
 
 _local = threading.local()

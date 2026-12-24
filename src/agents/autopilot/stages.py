@@ -1244,7 +1244,7 @@ def run_score(ctx: Ctx) -> None:
 
 # ---------------------------------------------------------------------- retrace (the waterfall)
 def _handoff(ctx: Ctx, rec: dict, subj: Subject, why: str, death: bool = False) -> None:
-    """Hand one record to Diggs for a deep prospect. `death` says the reason is a possible death,
+    """Hand one record to Jodee for a deep prospect. `death` says the reason is a possible death,
     which no list rule may hold back (plan 1.17): every other reason follows research_by_list."""
     st = ctx.stage
     u = subj.record_uuid
@@ -1260,7 +1260,7 @@ def _handoff(ctx: Ctx, rec: dict, subj: Subject, why: str, death: bool = False) 
     today_n = sum(1 for e in ledger.events(action="handoff", stage=st.id)
                   if e["day"] == d and e["detail"].get("to") == "deep_prospect")
     cap = int(st.get("deep_prospect_per_day", 3))
-    if today_n + ctx.out.tally.get("to Diggs for a deep prospect", 0) >= cap:
+    if today_n + ctx.out.tally.get("to Jodee for a deep prospect", 0) >= cap:
         ctx.out.tally["deep prospect waiting (cap %d/day)" % cap] += 1
         return
     enqueue = ctx.enqueue or store.enqueue
@@ -1268,10 +1268,10 @@ def _handoff(ctx: Ctx, rec: dict, subj: Subject, why: str, death: bool = False) 
     if ctx.live:
         ledger.event(ctx.run_id, st.id, u, "handoff", {"to": "deep_prospect", "why": why,
                                                        "task": tid[0] if tid else 0}, now=ctx.now, tz=ctx.policy.tz)
-    ctx.out.tally["to Diggs for a deep prospect"] += 1
+    ctx.out.tally["to Jodee for a deep prospect"] += 1
     if st.get("research_by_list"):
         ctx.out.tally["to research, by list: %s" % (by or ("a possible death" if death else "other"))] += 1
-    ctx.out.line("%s: %s, to Diggs for a deep prospect" % (addr(rec), why))
+    ctx.out.line("%s: %s, to Jodee for a deep prospect" % (addr(rec), why))
 
 
 def _after(ctx: Ctx, rec: dict, subj: Subject, why: str) -> None:
@@ -1544,7 +1544,7 @@ def run_retrace(ctx: Ctx) -> None:
     ctx.out.found = len(rows)
     order = [s for s in _list(st.get("sources"))]
     max_records = int(st.get("max_records", 50))
-    # deceased: deep_prospect hands a possible death (and a probate owner) to Diggs; retrace traces the
+    # deceased: deep_prospect hands a possible death (and a probate owner) to Jodee; retrace traces the
     # owner anyway; hold (2026-11-19) traces a probate record's personal representative like any
     # owner and holds a possible death for the research queue, which owns research spend.
     deceased_to = st.get("deceased", "deep_prospect")
@@ -1560,7 +1560,7 @@ def run_retrace(ctx: Ctx) -> None:
     gate_cfg = getattr(ctx.policy, "gate", None) or gate.GateConfig()
     queue: dict[str, dict] = {}
     for _, row in rows:
-        if len(queue) + ctx.out.tally.get("to Diggs for a deep prospect", 0) >= max_records:
+        if len(queue) + ctx.out.tally.get("to Jodee for a deep prospect", 0) >= max_records:
             ctx.out.tally["left for the next run"] += 1
             continue
         u = row["uuid"]
@@ -1726,15 +1726,15 @@ def run_retrace(ctx: Ctx) -> None:
     hits = sum(1 for q in queue.values() if q["hit"])
     if st.get("lookback_days"):
         _trace_lookback(ctx)
-    ctx.out.acted = (hits + ctx.out.tally.get("to Diggs for a deep prospect", 0) + ctx.out.tally.get("moved to mail only", 0)
+    ctx.out.acted = (hits + ctx.out.tally.get("to Jodee for a deep prospect", 0) + ctx.out.tally.get("moved to mail only", 0)
                      + ctx.out.tally.get("to the principal finder", 0))
     if ctx.live:
-        ctx.out.head = "Retraced %d record(s): %d found callable numbers, %d to Diggs, %d to mail only, $%.2f." % (
-            len(queue), hits, ctx.out.tally.get("to Diggs for a deep prospect", 0), ctx.out.tally.get("moved to mail only", 0),
+        ctx.out.head = "Retraced %d record(s): %d found callable numbers, %d to Jodee, %d to mail only, $%.2f." % (
+            len(queue), hits, ctx.out.tally.get("to Jodee for a deep prospect", 0), ctx.out.tally.get("moved to mail only", 0),
             ctx.out.usd)
     else:
-        ctx.out.head = "Would retrace %d record(s) (up to $%.2f with scoring), %d to Diggs, %d entity owners." % (
-            len(queue), ctx.out.would_usd, ctx.out.tally.get("to Diggs for a deep prospect", 0),
+        ctx.out.head = "Would retrace %d record(s) (up to $%.2f with scoring), %d to Jodee, %d entity owners." % (
+            len(queue), ctx.out.would_usd, ctx.out.tally.get("to Jodee for a deep prospect", 0),
             ctx.out.tally.get("entity owners (need a principal)", 0))
     extra = []
     finder = ctx.out.tally.get("to the principal finder", 0)
@@ -2212,7 +2212,7 @@ def run_digest(ctx: Ctx) -> None:
     staged = ledger.batches(status="staged")
     ctx.out.found = sum(counts.values())
     parts = []
-    for k, label in (("assign", "assigned"), ("trace", "retraced"), ("handoff", "to Diggs"),
+    for k, label in (("assign", "assigned"), ("trace", "retraced"), ("handoff", "to Jodee"),
                      ("auction_tag", "auction tags"), ("mail", "mailed"), ("score", "scored"), ("text", "texted")):
         if by.get(k):
             parts.append("%d %s" % (by[k], label))

@@ -970,7 +970,7 @@
     "properties/detail"
    ],
    "summary": "SiftMap deed-level buyer sweep: who is ACTUALLY buying in a zip, at what band, with what portfolio: the dispo-list engine built on the 158 Example State run.",
-   "why": "runs inside buyer_registry (Diggs), entity_principals (Diggs)",
+   "why": "runs inside buyer_registry (Jodee), entity_principals (Jodee)",
    "workflows": [
     "buyer_registry",
     "entity_principals"
@@ -2796,7 +2796,7 @@
     "SmartSkip"
    ],
    "summary": "Deep prospecting v5 on one CRM record (build 1.0.58, 2026-10-27).",
-   "why": "runs inside deep_prospect (Diggs)",
+   "why": "runs inside deep_prospect (Jodee)",
    "workflows": [
     "deep_prospect"
    ],
@@ -3465,7 +3465,7 @@
     "properties/detail"
    ],
    "summary": "One deduped buyer registry for Knox and Blount, ready to skip trace and text.",
-   "why": "runs inside buyer_registry (Diggs)",
+   "why": "runs inside buyer_registry (Jodee)",
    "workflows": [
     "buyer_registry"
    ],
@@ -3630,7 +3630,7 @@
     "Serper"
    ],
    "summary": "Three-source dispo skip-trace waterfall with a per-contact audit matrix.",
-   "why": "runs inside buyer_registry (Diggs)",
+   "why": "runs inside buyer_registry (Jodee)",
    "workflows": [
     "buyer_registry"
    ],
@@ -3861,7 +3861,7 @@
     "get_detail"
    ],
    "summary": "Deep prospecting v5 on the top of the Dream 100 (build 1.0.56, 2026-09-23).",
-   "why": "runs inside deep_prospect (Diggs)",
+   "why": "runs inside deep_prospect (Jodee)",
    "workflows": [
     "deep_prospect"
    ],
@@ -4037,7 +4037,7 @@
    "paid": [
     "Enformion"
    ],
-   "replacement": "the deep_prospect workflow (Diggs)",
+   "replacement": "the deep_prospect workflow (Jodee)",
    "summary": "Enformion (Endato) Person Search , live heir-finding test harness.",
    "why": "a test harness for the v4 Enformion heir search, which deep prospecting v5 replaced",
    "writes": ""

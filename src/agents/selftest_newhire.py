@@ -952,7 +952,16 @@ def _weekly(check, store, newhire, claude) -> None:
         _status("w6", "rec-w6", nov(12, 10, 2), "", "not_interested"),
         _mark("w7", "own-w7", nov(12, 11, 2), "CORRECT"), _mark("w8", "own-w8", nov(12, 12, 2), "CORRECT"),
     ])
-    pol = policy.parse(playbook([WREN], weekly=True, first_week_days=5), EMPLOYEES)
+    # The free screen (Jeff 12-24): smrtPhone's own transcript, voicemails dropped, the word check, top 3.
+    check(nw.struggle_signals("SELLER: Who is this? My mom passed away, and it is not for sale.")
+          == ["who is calling", "not selling", "relative"] and nw.struggle_signals(T1) == ["price"]
+          and nw.struggle_signals("AGENT: hello\nSELLER: hi there") == [],
+          "the word check names each kind of struggle a transcript shows, once each")
+    saved_lookup = newhire.smrtcalls.LOOKUP
+    newhire.smrtcalls.LOOKUP = lambda num, url: {"status": "ok", "text": (
+        TVM if url.endswith("/w9.mp3") else TRANSCRIPTS.get(url.rsplit("/", 1)[-1][:-4], ""))}
+    pol = policy.parse(playbook([WREN], weekly=True, first_week_days=5, smrtphone_transcripts=True,
+                                weekly_screen_grade=3), EMPLOYEES)
     newhire.POLICY = pol
     monday = nov(16, 7)
     check("Wren" in newhire.in_first_week(pol, monday.date()) and "Wren" not in newhire.in_first_week(
@@ -962,16 +971,19 @@ def _weekly(check, store, newhire, claude) -> None:
     TRANSCRIBED.clear()
     out = _sweep(STAGE, pol, monday, plan=True, crm=WeekCRM())
     text = "\n".join([out.head] + out.lines)
-    check("Would pick Wren's best and worst calls for the week of Mon Nov 9: 3 calls became leads, 6 other calls"
-          in text and not TRANSCRIBED,
+    check("Would pick Wren's best and worst calls for the week of Mon Nov 9: 3 calls became leads, 6 other calls "
+          "(0 graded before, 6 past onboarding to screen free, the top 3 graded)" in text and not TRANSCRIBED,
           "plan mode counts the week's leads and other calls, and grades nothing")
     config.MODE = "live"
     claude.calls.clear()
     task = _task(store)
     out = _sweep(STAGE, pol, monday, task=task, crm=WeekCRM())
     store.finish(task["id"], "done", result=out.as_dict())
-    check(sorted(TRANSCRIBED) == ["w%d" % i for i in range(1, 10)],
-          "every answered call of the week is graded (inside weekly_max_graded), so the worst calls come from the script")
+    rows = newhire._rows("Wren", "week:2026-11-09")
+    graded_ids = sorted(r[5:] for r, v in rows.items() if v["status"] == "graded")
+    check(graded_ids == ["w1", "w2", "w3", "w5", "w7", "w8"],
+          "graded: every lead call, then the free screen's top 3 (the voicemail dropped, longest first on a tie); "
+          "the rest are never paid for")
     batches = [b for b in ledger.batches(stage=STAGE) if (ledger.batch(b["id"])["items"][0]["person"] == "Wren")]
     full = ledger.batch(batches[-1]["id"]) if batches else {}
     draft = newhire._note(full["items"][0]["notes_id"])["draft"] if full else ""
@@ -980,13 +992,13 @@ def _weekly(check, store, newhire, claude) -> None:
           "the weekly notes name the week and head each call Best call or Worst call with its weekday and time")
     check("the owner became a Hot Lead after it" in draft and "the owner became a New Lead after it" in draft,
           "a best call says what the owner became, Hot Lead first")
-    check("Worst call 1, Tue 12:00pm" in draft and "Worst call 2, Wed 10:00am" in draft
+    check("Worst call 1, Tue 12:00pm" in draft and "Worst call 2, Wed 11:00am" in draft
           and "one of your lowest script scores this week (63.9 of 100)" in draft
           and "You struggled most with The Close and Next Step (10 of 20)" in draft
-          and "Wed 11:00am" not in draft and "A lead that was let go." not in draft,
+          and "A lead that was let go." not in draft,
           "the worst calls are the lowest script scores, earliest first on a tie, naming the weakest part; "
           "a Not Interested call the team later made a lead is no longer put first")
-    check("Your week" in draft and "3 became a lead." in draft and "9 calls graded to pick these." in draft
+    check("Your week" in draft and "3 became a lead." in draft and "6 calls graded to pick these." in draft
           and "Your day" not in draft and "Focus tomorrow" not in draft,
           "the week closes on its counts, not on the day's best, lowest and focus lines")
     check(out.head.startswith("Wren's best and worst calls for the week of Mon Nov 9 are ready"),
@@ -1008,11 +1020,13 @@ def _weekly(check, store, newhire, claude) -> None:
     batches2 = [b for b in ledger.batches(stage=STAGE) if (ledger.batch(b["id"])["items"][0]["person"] == "Wren")]
     full2 = ledger.batch(batches2[-1]["id"]) if len(batches2) > len(batches) else {}
     draft2 = newhire._note(full2["items"][0]["notes_id"])["draft"] if full2 else ""
-    check("Best call 1, Wed 9:00am" in draft2 and "Best call 2, Fri 9:00am" in draft2
+    check("Best call 1, Wed 9:00am" in draft2 and "Best call 2" not in draft2 and "Fri 9:00am" not in draft2
           and "one of your highest script scores this week (70 of 100)" in draft2
           and "Worst call 1, Tue 9:00am" in draft2 and "Worst call 2, Thu 9:00am" in draft2
           and "0 became a lead." in draft2 and "filled with your highest script scores" in draft2,
-          "a week with no lead fills the best calls from the highest script scores, and the worst from the lowest")
+          "a week with no lead: the screen grades its top 3, the worst come first, and the best are filled from "
+          "what is left (the 4th call is never paid for)")
+    newhire.smrtcalls.LOOKUP = saved_lookup
     # Stonebridge (Jeff 2026-12-23): a week named by hand (Frank's first five days, inside his onboarding).
     once = policy.parse(playbook([dict(WREN, start="2026-11-12")], weekly_once=[
         {"person": "Wren", "from": "2026-11-12", "to": "2026-11-13", "after": "20:30"}]), EMPLOYEES)

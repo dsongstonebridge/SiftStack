@@ -1996,11 +1996,12 @@ stages:
     # before): the best calls are calls after which the owner became a lead (Hot, then Warm, New, Cold),
     # filled from the highest script scores when too few became a lead. Jeff 12-24: the worst are the
     # lowest SCRIPT scores (the grade without CRM Dispo: script, objections, relatives), never "missed
-    # leads". Every answered call is graded (already graded = reused), up to weekly_max_graded. newhire_week.py.
+    # leads". Graded: lead calls, calls graded before (reused), then the free screen's top weekly_screen_grade. newhire_week.py.
     weekly: true
     weekly_best: 2
     weekly_worst: 2
     weekly_max_graded: 25          # calls sent to be graded a week, at most (about a penny each)
+    weekly_screen_grade: 10        # Jeff 12-24: of the calls not graded before, only the free screen's top 10 (smrtPhone transcript, voicemails out, struggle words) are graded; onboarding days only reuse their daily grades
     # Jeff 12-23: Frank's first five calling days (Thu 12-17 to Wed 12-23, the holidays end his week) picked as one
     # week the evening of the 23rd, besides his daily notes. Runs once; the next morning's run catches it if missed.
     weekly_once:

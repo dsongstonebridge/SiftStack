@@ -19,8 +19,14 @@ HOW THE CALLS ARE PICKED (Jeff's rules, 2026-12-23, worst calls changed 2026-12-
             Not Interested that the team later made a lead goes first) picked two calls Frank had
             handled fairly well. Each worst call names its weakest category.
 
-Every answered call of the week is graded (calls already graded are reused, free), lead calls
-first, then the longest, up to `weekly_max_graded` new grades a week.
+WHICH CALLS ARE GRADED (Jeff 12-24, "still be effective but not score so many calls"):
+    - every lead call (a small pool);
+    - every call already graded (reused, free): during onboarding every call is graded each
+      morning, so an onboarding day's calls are only ever reused, never graded again;
+    - of the rest, a FREE screen first: smrtPhone's own transcript (free), voicemails dropped,
+      then a word check for where a struggle shows (an objection, a relative, "who is this").
+      Only the top `weekly_screen_grade` (10) of those are graded, most signals first, then the
+      longer call. `weekly_max_graded` stays the hard cap on new grades a week.
 
 A status change is credited to the caller's last call to that owner before it, whoever set the
 status: callers mark Correct, the lead manager sets the lead statuses. The statuses are read from
@@ -39,13 +45,39 @@ BEST_RANK = {"hot lead": 4, "warm lead": 3, "new_lead": 2, "cold lead": 1}
 BEST_WORDS = {"hot lead": "a Hot Lead", "warm lead": "a Warm Lead", "new_lead": "a New Lead", "cold lead": "a Cold Lead"}
 NOT_INTERESTED = "not_interested"
 SLACK_MIN = timedelta(minutes=1)        # a status set a moment before the log stamps the call still belongs to it
-WEEK_DEFAULTS = {"weekly": False, "weekly_best": 2, "weekly_worst": 2, "weekly_max_graded": 25}
+WEEK_DEFAULTS = {"weekly": False, "weekly_best": 2, "weekly_worst": 2, "weekly_max_graded": 25, "weekly_screen_grade": 10}
+
+# The free word check (Jeff 12-24): where a cold call shows the caller struggling with the script, an
+# objection or a relative. Each group counts once per call; the call with the most groups goes first.
+STRUGGLE_SIGNALS = {
+    "who is calling": ("who is this", "who's this", "who are you", "how did you get my", "how'd you get my",
+                       "where did you get my", "who gave you"),
+    "not selling": ("not for sale", "not selling", "not interested", "no interest", "we're good", "i'm good",
+                    "don't want to sell", "never sell"),
+    "stop calling": ("stop calling", "take me off", "remove my number", "don't call", "do not call", "quit calling"),
+    "distrust": ("scam", "lowball", "low ball", "vultures", "investors keep"),
+    "other plans": ("realtor", "real estate agent", "listing it", "listed it", "already have a buyer",
+                    "family is moving in", "renting it"),
+    "price": ("how much", "what would you pay", "what would you take", "make me an offer", "what's your offer",
+              "too low"),
+    "put off": ("call me back", "call me later", "not a good time", "busy right now", "think about it", "talk to my"),
+    "relative": ("passed away", "passed on", "died", "funeral", "the estate", "my mom", "my mother", "my dad",
+                 "my father", "my husband", "my wife", "my son", "my daughter", "my brother", "my sister",
+                 "my grandma", "my grandmother", "my grandpa", "doesn't live here", "does not live here",
+                 "not here right now"),
+}
+
+
+def struggle_signals(text: str) -> list[str]:
+    """The groups of STRUGGLE_SIGNALS the transcript touches, in order. Free: plain text matching."""
+    t = " ".join(str(text or "").replace("\u2019", "'").split()).casefold()
+    return [k for k, words in STRUGGLE_SIGNALS.items() if any(w in t for w in words)]
 
 
 def week_settings(st) -> dict:
     g = lambda k: st.get(k, WEEK_DEFAULTS[k])
     return {"on": bool(g("weekly")), "best": max(0, int(g("weekly_best"))), "worst": max(0, int(g("weekly_worst"))),
-            "max_graded": max(1, int(g("weekly_max_graded")))}
+            "max_graded": max(1, int(g("weekly_max_graded"))), "screen": max(0, int(g("weekly_screen_grade")))}
 
 
 def last_monday(today: date) -> date:
@@ -243,20 +275,43 @@ def work_week(ctx, run: dict, person: dict, monday: date, cfg: dict, wk: dict, d
     best = ranked_best(judged)
     lead_ids = {c["call"] for c in best}
     rest = ranked_rest(judged, lead_ids)
-    counts = {"best": len(best), "rest": len(rest)}
+    in_onboarding = lambda c: nh.day_number(person["start"], c["when"].astimezone(nh.ZoneInfo(tz)).date(),
+                                            ctx.policy.days) <= cfg["days"]
+    graded_before = [c for c in rest if nh._stored(c["call"]).get("status") == "graded"]
+    before_ids = {c["call"] for c in graded_before}
+    unseen = [c for c in rest if c["call"] not in before_ids and not in_onboarding(c)]
+    counts = {"best": len(best), "rest": len(rest), "before": len(graded_before), "unseen": len(unseen)}
     if not run["pay"]:
-        plan = best + rest
+        plan = best + graded_before + unseen[:wk["screen"]]
         p = nh._plan_day(ctx, run, person, key, plan, dict(cfg, max_calls=wk["max_graded"]))
         run["would"] += p["would"]
         run["would_usd"] += p["usd"]
-        run["items"].append("Would pick %s: %d calls became leads, %d other calls; would grade up to %d new, at most "
-                            "about $%.2f." % (label, counts["best"], counts["rest"], p["would"], p["usd"]))
+        run["items"].append("Would pick %s: %d calls became leads, %d other calls (%d graded before, %d past onboarding "
+                            "to screen free, the top %d graded); would grade up to %d new, at most about $%.2f." % (
+                                label, counts["best"], counts["rest"], counts["before"], counts["unseen"], wk["screen"],
+                                p["would"], p["usd"]))
         if not ctx.live:
             nh._set_day(person["name"], key, False, "planned")
         return
+    # The free screen: smrtPhone's own transcript, voicemails dropped, then the word check.
+    # An install without smrtPhone transcripts has no free text to check: the longest calls go first.
+    screened, signals = [], {}
+    for c in unseen:
+        if not cfg["smrtphone"]:
+            signals[c["call"]] = []
+            screened.append(c)
+            continue
+        text, _w = nh.free_transcript(c)
+        if not text or nh.looks_like_voicemail(text):
+            continue
+        signals[c["call"]] = struggle_signals(text)
+        screened.append(c)
+    screened.sort(key=lambda c: (-len(signals[c["call"]]), -c["seconds"], c["when"]))
+    ctx.out.tally["weekly picks: calls screened free"] += len(unseen)
+    ctx.out.tally["weekly picks: conversations found by the screen"] += len(screened)
     wcfg = dict(cfg, max_calls=wk["max_graded"])
     graded, pending = {}, 0
-    for c in best + rest:                  # lead calls first, then the longest; the week's cap stops the rest
+    for c in best + graded_before + screened[:wk["screen"]]:   # leads, reused grades, then the screen's top
         nh._live_day(ctx, run, person, key, [c], wcfg)
         stored = nh._stored(c["call"])
         final, _why = nh._final(nh._rows(person["name"], key).get(c["call"]), stored)

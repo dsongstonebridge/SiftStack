@@ -2673,11 +2673,13 @@ stages:
   jodee_dp_intake:
     kind: dpintake
     owner: research
-    mode: "live"     # Stonebridge (Jeff 2026-12-24): free check only (piece 4a); nothing is ordered. Runs live only where
-                     # AGENTS_LIVE_STAGES names it, and only on the schedule where AGENTS_SCHEDULE_ONLY names it.
+    mode: "live"     # Stonebridge (Jeff 2026-12-24): 07A/07B prep (asked first) + the free check; nothing is ordered.
+                     # Acts only where AGENTS_LIVE_STAGES names it, on the schedule only where AGENTS_SCHEDULE_ONLY names it.
     schedule: "06:00 Mon-Fri"
-    summary: Jodee reads 08 Send to DP, leaves out records already deep prospected, in an open batch, listed or sold in 3 years, runs Jeff's free deep prospect check (Primary rule, title check, obituary check, Find a Grave, free Ancestry) and posts the batch and its SmartSkip cost in #jodee-research; while a batch waits on a person she posts one reminder a day instead.
+    summary: Jodee first lists what sits in Jeff's prep presets (07A, 07B) and, on his release, gives each status Deep Prospecting and call attempts 0 (logged, undoable); then she reads 08 Send to DP, leaves out records already deep prospected, in an open batch, listed or sold in 3 years, runs Jeff's free deep prospect check (Primary rule, title check, obituary check, Find a Grave, free Ancestry) and posts the batch and its SmartSkip cost in #jodee-research; while a batch waits on a person she posts one reminder a day instead.
     channel: jodee-research
     preset: "08 Send to DP"
     max_records: 150
+    prep_presets: ["07A Prep for DP (early)", "07B Prep for DP"]   # 4a2: status Deep Prospecting + call attempts 0
+    prep_mode: "ask"   # Jeff 12-24: ask first for the first week, then "auto"
     off_days: ["2026-12-24", "2026-12-25", "2026-12-31", "2027-01-01"]

@@ -199,6 +199,26 @@ going to auction. Each Monday the check marks which CRM records now have one.
 - The old `src/tinstar_scraper.py` (Playwright + regex guesses, never found the feed)
   and its `main.py`/`config.py` hooks were deleted (Jeff, 2026-10-21).
 
+## AI team Slack room (#ai-team, LIVE 2026-12-24)
+
+The four agents on the Fly box (`stonebridge-ai-team`, code on branch `roma-agents` in
+`C:\Users\dsong\SiftStack-agents`): **Dylan** (data manager, was Atlas), **Jodee** (research, was
+Diggs, renamed 2026-12-24, not built yet), **Russell** (deals/leads), **Micah** (operations).
+No people talk in #ai-team, so (Jeff 2026-12-24):
+
+- **A message there that names nobody goes to Micah first.** He answers it or passes it to the
+  agent who owns it. Every pass shows in the thread ("Passing to Dylan: ..."), and an agent can
+  pass it back. Limit 6 passes (`AGENTS_MAX_HOPS`), then whoever has it answers or asks Jeff.
+- **"Hey everyone"** (also "hey yall", "morning everyone", "good evening everyone", a one-letter typo
+  OK) = free roll call (no AI): each agent says "<name> here, ..." from `team/roster.yaml`
+  `introduction:`. Jeff wrote those intros; keep his wording.
+- **Replying under any agent's post, including a scheduled job's report, in any channel** goes to
+  the agent who posted it (unless the reply names another agent), and the agent gets the thread
+  above the reply (Slack `conversations.replies`, free) so it knows what it posted. A later
+  reply in that thread stays with the same agent. Only cost: the normal AI turn, a little bigger
+  for the thread text.
+- Naming an agent first ("Russell, ...") still goes straight to that agent.
+
 ## Assignee Slack Alerts (LIVE 2026-11-24)
 
 When a DataSift property is assigned to Diego or Jeff, a private Slack channel gets an

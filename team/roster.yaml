@@ -35,9 +35,9 @@ employees:
   research:
     display_name: Jodee                  # Jeff 2026-12-24: was Diggs (the code still calls him "research")
     role: Research
-    icon: team/assets/diggs.png          # portrait beside every post; the emoji is the fallback
+    icon: team/assets/jodee.png          # Jeff 2026-12-24: photo of a real person, gitignored (*.png), ships only in the Fly image
     icon_emoji: ":mag:"
-    slack_channel: diggs-research
+    slack_channel: jodee-research
     job: >-
       Finds the people: who owns it, who can legally sign, and which number reaches them.
       Deep prospecting, skip tracing, entity principals, phone scoring, probate property, buyer research.

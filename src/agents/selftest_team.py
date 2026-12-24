@@ -47,7 +47,7 @@ class _Resp:
 
 
 class FakeSlack:
-    names = {"CROMA": "russell-sales", "CTEAM": "ai-team", "CDIGGS": "diggs-research"}
+    names = {"CROMA": "russell-sales", "CTEAM": "ai-team", "CDIGGS": "jodee-research"}
     history: dict = {}          # channel -> messages, newest first, as conversations.history returns them
 
     def __init__(self):

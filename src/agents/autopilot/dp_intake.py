@@ -14,6 +14,14 @@ Plan and rules: output/jodee_setup_log.md. Jodee (code name research) runs this 
      cost (up to $0.15 a record, $0.50 minimum, from the balance) and what was held or skipped, in
      #jodee-research. Paying SmartSkip on Jeff's release is piece 4b; until then nothing is ordered.
 
+  5. (4a3) Trust owners the runner sets aside ("the owner is a business or trust") go through Jeff's 12-18
+     method, `trust_owner_check.py propose` (free: names from the trust, the Assessor and the deeds, the
+     death check on every name). She posts ONE numbered table, A first. Jeff answers by number in Slack,
+     "names N: 1 yes, 2 no, 3 Mary Smith, 4 wait", then "confirm N": only then is a name written (trust
+     name kept in company, owner backed up first, read back, a PROPERTY board post on each house). A
+     renamed record is a person the next morning and goes through the free check like any other. This
+     batch never holds up the others.
+
 No model is used anywhere here: the runner is plain code, the post is a template.
 """
 from __future__ import annotations
@@ -34,6 +42,7 @@ from .stages import Ctx, _list
 
 KIND = "dpintake"
 PREP_KIND = "dpprep"   # 4a2: Jeff's 07A / 07B prep moves, staged for his yes
+TRUST_KIND = "dptrust"  # 4a3: trust owners in 08 -> a person's name (Jeff's 12-18 method), his answers by number
 SRC = Path(__file__).resolve().parents[2]
 APP = SRC.parent
 DATA = Path(os.environ.get("AGENTS_JODEE_DATA_DIR") or (Path(config.DATA_DIR) / "jodee"))
@@ -45,6 +54,9 @@ SKIPPED_TAG = "SmartSkip Skipped"
 PRICE_CENTS, MIN_ORDER_CENTS = 15, 50          # deep_prospect_run.order_cost_cents
 POST = None                                    # the selftest injects a fake Slack post
 CHECKER = None                                 # the selftest injects a fake runner
+PROPOSER = None                                # the selftest injects a fake trust_owner_check propose
+APPLIER = None                                 # the selftest injects a fake trust_owner_check apply
+TRUST_WHY = "business or trust"                # the runner's SKIPPED line for an owner with no person name
 
 DEFAULTS = {"preset": "08 Send to DP", "max_records": 150, "timeout_s": 3 * 3600,
             "prep_presets": ["07A Prep for DP (early)", "07B Prep for DP"], "prep_mode": "ask",
@@ -229,6 +241,253 @@ def _prep_ask(items: list[dict], bid: int) -> tuple[str, list[str], str]:
     return head, lines, tail
 
 
+# ----------------------------------------------------------------------------- 4a3: trust owners in 08
+
+def _left_key(record_uuid: str) -> str:
+    return "dptrust:left:%s" % record_uuid
+
+
+def trust_left(record_uuid: str) -> str:
+    """The day Jeff said leave this record's owner name alone, or ""."""
+    from .. import store  # noqa: PLC0415
+    return store.kv_get(_left_key(record_uuid))
+
+
+def run_propose(rows: list[dict], st=None) -> list[dict]:
+    """trust_owner_check.py propose (free) on the trust records. Returns its proposals."""
+    if PROPOSER is not None:
+        return PROPOSER(rows)
+    return _tool("propose", rows, st)
+
+
+def run_apply(items: list[dict], st=None) -> list[dict]:
+    if APPLIER is not None:
+        return APPLIER(items)
+    return _tool("apply", items, st, commit=True)
+
+
+LAST_TOOL_ERROR = {"text": ""}     # the child's exit code + last stderr lines, when it failed
+
+
+def _tool(cmd: str, rows: list[dict], st=None, commit: bool = False) -> list[dict]:
+    DATA.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    lst, out = DATA / ("trust_%s_%s_in.json" % (cmd, stamp)), DATA / ("trust_%s_%s_out.json" % (cmd, stamp))
+    lst.write_text(json.dumps(rows, indent=2, default=str), encoding="utf-8")
+    args = [sys.executable, str(SRC / "trust_owner_check.py"), cmd, "--list", str(lst), "--out", str(out)]
+    if commit:
+        args.append("--commit")
+    env = _child_env()
+    env.setdefault("JODEE_BACKUP_DIR", str(DATA / "backups"))
+    LAST_TOOL_ERROR["text"] = ""
+    try:
+        cp = subprocess.run(args, cwd=str(SRC), env=env, capture_output=True, text=True, timeout=int(setting(st, "timeout_s")))
+        if cp.returncode:
+            LAST_TOOL_ERROR["text"] = "exit %d: %s" % (cp.returncode, " | ".join((cp.stderr or "").strip().splitlines()[-3:])[:400])
+    except subprocess.TimeoutExpired:
+        LAST_TOOL_ERROR["text"] = "timed out"
+    return json.loads(out.read_text(encoding="utf-8")) if out.exists() else []
+
+
+GROUP_WORDS = {"A": "one person named", "B": "two or more people named", "C": "judgment call", "D": "no person found",
+               "E": "could not check"}
+
+
+def trust_table(props: list[dict], bid: int) -> tuple[str, list[str], str]:
+    head = ("Trust owners batch %d: %d record(s) in deep prospecting have no person's name on the owner "
+            "(your 12-18 method). Free, nothing written yet." % (bid, len(props)))
+    lines = []
+    for p in props:
+        g = p.get("group") or "E"
+        prop = p.get("proposed") or {}
+        now = prop.get("full") or ("leave it alone" if g == "C" and not prop else "nobody to propose")
+        line = "%d. [%s %s] %s: %s -> *%s*" % (p.get("n"), g, GROUP_WORDS.get(g, ""), p.get("street"),
+                                               p.get("was") or "(blank)", now)
+        if p.get("source"):
+            line += " (from %s)" % p["source"]
+        lines.append(line)
+        more = [n for n in (p.get("named") or []) + (p.get("others") or []) if n != prop.get("full")]
+        if more:
+            lines.append("    also named: %s" % "; ".join(dict.fromkeys(more)))
+        for d in p.get("deaths") or []:
+            if str(d.get("summary") or "").upper().startswith(("CONFIRMED", "POSSIBLE", "LIKELY")):
+                lines.append("    death check: %s - %s" % (d["name"], str(d["summary"])[:140]))
+        if p.get("also"):
+            lines.append("    same owner on: %s (one edit covers all)" % ", ".join(a["street"] for a in p["also"]))
+        if p.get("note"):
+            lines.append("    note: %s" % p["note"])
+    tail = ("Answer by number: *names %d: 1 yes, 2 no, 3 Mary Smith, 4 wait*, then *confirm %d*. yes = the name shown; "
+            "no = leave the owner as it is (a note goes on the board); a typed name = that name; wait = ask me again "
+            "later. Numbers you leave out count as wait. Nothing is written until you confirm." % (bid, bid))
+    return head, lines, tail
+
+
+_NAMES_RX = re.compile(r"^\s*names?\s+(?:batch\s+)?#?(\d+)\s*[:\-]?\s*(.+)$", re.I | re.S)
+_ITEM_RX = re.compile(r"^\s*#?(\d+)\s*[.):=\-]?\s*(.+?)\s*$")
+
+
+def parse_names(text: str):
+    """(batch id, {number: decision}) for Jeff's answer to a trust table, else None.
+    decision: "yes" | "no" | "wait" | {"first", "last"}."""
+    m = _NAMES_RX.match(text or "")
+    if not m:
+        return None
+    out = {}
+    for part in re.split(r"[,;\n]+", m.group(2)):
+        if not part.strip():
+            continue
+        im = _ITEM_RX.match(part)
+        if not im:
+            return None
+        n, val = int(im.group(1)), im.group(2).strip().strip(".")
+        low = val.lower()
+        if low in ("yes", "y", "ok", "approve", "approved"):
+            out[n] = "yes"
+        elif low in ("no", "n", "leave", "leave it", "skip"):
+            out[n] = "no"
+        elif low in ("wait", "later", "hold"):
+            out[n] = "wait"
+        else:
+            words = [w for w in re.split(r"\s+", val) if w]
+            if len(words) < 2:
+                return None
+            out[n] = {"first": " ".join(words[:-1]).title(), "last": words[-1].title()}
+    return (int(m.group(1)), out) if out else None
+
+
+def _say_decision(d) -> str:
+    if isinstance(d, dict):
+        return "write %s %s" % (d["first"], d["last"])
+    return {"yes": "write the name shown", "no": "leave it, board note", "wait": "wait"}.get(d, str(d))
+
+
+def slack_names(parsed, user: str, channel: str, thread: str, now=None) -> dict:
+    """Store Jeff's answers on the staged trust batch and arm `confirm N` (read by a pattern, never a model)."""
+    from datetime import timezone  # noqa: PLC0415
+    from .. import release as release_mod, slack_app, store  # noqa: PLC0415
+    bid, answers = parsed
+    now = now or datetime.now(timezone.utc)
+
+    def say(t: str) -> None:
+        slack_app.post(channel, t, thread_ts=thread)
+    if user not in release_mod.releasers():
+        say("Only a person named as a releaser can answer a trust owners table.")
+        return {"names": "refused", "why": "not a releaser"}
+    b = ledger.batch(bid)
+    if not b or b.get("kind") != TRUST_KIND:
+        say("There is no trust owners batch %d." % bid)
+        return {"names": "refused", "why": "no such batch"}
+    if b["status"] != "staged":
+        say("Batch %d is %s, so it can no longer be answered." % (bid, b["status"]))
+        return {"names": "refused", "why": "not staged"}
+    items = b["items"]
+    nums = {int(it.get("n") or 0) for it in items}
+    bad = sorted(n for n in answers if n not in nums)
+    if bad:
+        say("Batch %d has no number %s. Nothing was saved; answer again." % (bid, ", ".join(map(str, bad))))
+        return {"names": "refused", "why": "unknown numbers"}
+    lines = []
+    for it in items:
+        n = int(it.get("n") or 0)
+        if n in answers:
+            d = answers[n]
+            if d == "yes" and not it.get("proposed"):
+                say("Number %d has no name to say yes to. Type a name for it, or no / wait. Nothing was saved." % n)
+                return {"names": "refused", "why": "yes without a name"}
+            it["decision"] = d
+        lines.append("%d. %s: %s" % (n, it.get("street"), _say_decision(it.get("decision") or "wait")))
+    ledger.batch_items_set(bid, items)
+    store.kv_set(release_mod._key(user, bid), now.isoformat(timespec="seconds"))
+    say("Saved your answers for batch %d:\n%s\nReply `confirm %d` within %d minutes to write them."
+        % (bid, "\n".join(lines), bid, release_mod.CONFIRM_MINUTES))
+    return {"names": "saved", "batch": bid}
+
+
+def release_trust(batch_id: int, *, commit: bool = False, **_kw) -> dict:
+    """Jeff's confirm on a trust batch: write only his decisions; the waits go into a new batch."""
+    b = ledger.batch(int(batch_id))
+    if not b:
+        raise SystemExit("no batch %d" % batch_id)
+    if b["kind"] != TRUST_KIND:
+        raise SystemExit("batch %d is a %s batch" % (batch_id, b["kind"]))
+    if b["status"] != "staged":
+        raise SystemExit("batch %d is %s, not staged" % (batch_id, b["status"]))
+    items = b["items"]
+    decided = [it for it in items if it.get("decision") in ("yes", "no") or isinstance(it.get("decision"), dict)]
+    waits = [it for it in items if it not in decided]
+    if not commit:
+        return {"would": len(decided), "waiting": len(waits),
+                "text": "%d trust owner answer(s) to write, %d waiting" % (len(decided), len(waits))}
+    if not decided:
+        raise SystemExit("batch %d has no answers yet: reply names %d: 1 yes, 2 no, ... first" % (batch_id, batch_id))
+    res = run_apply(decided)
+    from .. import store  # noqa: PLC0415
+    if len(res) < len(decided):
+        # The writer crashed or stopped early: keep the batch staged, so nothing is marked done that was not.
+        why = LAST_TOOL_ERROR["text"] or "it returned %d result(s) for %d answer(s)" % (len(res), len(decided))
+        _post_long("Trust owners batch %d: the name writer failed, nothing marked done." % int(batch_id),
+                   ["%s. The batch is still staged; tell Claude." % why] +
+                   ["%s: %s" % (r.get("street"), "done" if r.get("done") else (r.get("why") or "not done")) for r in res],
+                   "", None)
+        raise SystemExit("batch %d: the trust owner writer failed (%s); still staged" % (int(batch_id), why))
+    by_n = {it.get("n"): it for it in decided}
+    for r in res:              # each name written goes in the change log: `autopilot undo release-N` puts it back
+        it = by_n.get(r.get("n"))
+        if it and r.get("final") and it.get("owner_uuid"):
+            ledger.change("release-%d" % int(batch_id), b["stage"], it["record_uuid"], "owner",
+                          {"owner_uuid": it["owner_uuid"], "first_name": it.get("was_first") or "",
+                           "last_name": it.get("was_last") or "", "company": it.get("was_company") or ""},
+                          {"first_name": r["final"]["first"], "last_name": r["final"]["last"]})
+    today = datetime.now(TZ).date().isoformat()
+    for it in decided:
+        if it.get("decision") == "no":
+            for pr in [it] + list(it.get("also") or []):
+                store.kv_set(_left_key(pr["record_uuid"]), today)
+    done = [r for r in res if r.get("done")]
+    result = {"sent": len(done), "of": len(decided), "results": {"written or noted": len(done),
+                                                                 "not done": len(decided) - len(done)},
+              "left": [[r.get("street"), r.get("why")] for r in res if not r.get("done")]}
+    new_bid = 0
+    if waits:
+        for i, it in enumerate(waits, 1):
+            it["n"] = i
+        new_bid = ledger.batch_create(b["stage"], TRUST_KIND, waits, 0.0)
+        result["next_batch"] = new_bid
+    ledger.batch_set(int(batch_id), "released", result)
+    lines = ["%s: %s%s" % (r.get("street"), "done" if r.get("done") else "NOT done",
+                           (" - " + r["why"]) if r.get("why") else (" (%s)" % r["boards"] if r.get("boards") else ""))
+             for r in res]
+    if new_bid:
+        lines.append("%d record(s) you said wait on are now batch %d (answer them with names %d: ...)." % (len(waits), new_bid, new_bid))
+    _post_long("Trust owners batch %d: %d of %d answer(s) done." % (int(batch_id), len(done), len(decided)), lines, "", None)
+    return result
+
+
+def stage_trust(trust: list[dict], st, out) -> list[str]:
+    """Propose names for the trust records, stage one batch, post the table. Returns lines for the main post."""
+    keep, said_no = [], []
+    for x in trust:
+        day = trust_left(x.get("record_uuid") or "")
+        (said_no if day else keep).append((x, day))
+    lines = ["- %s: trust owner, you said leave the name (%s)" % (x["street"], day) for x, day in said_no]
+    if not keep:
+        return lines
+    props = run_propose([{"record_uuid": x["record_uuid"], "street": x["street"], "city": x.get("city", "")}
+                         for x, _ in keep])
+    todo = [p for p in props if p.get("group") != "-"]
+    if not todo:
+        return lines + ["- %s: owner already reads as a person now" % p.get("street") for p in props]
+    for i, p in enumerate(todo, 1):
+        p["n"] = i
+    bid = ledger.batch_create(st.id, TRUST_KIND, todo, 0.0)
+    head, tl, tail = trust_table(todo, bid)
+    err = _post_long(head, tl, tail, st)
+    if err:
+        out.problem("the trust table post failed: %s" % err)
+    lines.append("- %d trust owner(s) went to their own table, batch %d (answer there)." % (len(todo), bid))
+    return lines
+
+
 # ----------------------------------------------------------------------------- 4a: the free check of 08
 
 def pick_records(crm, st, now, title: str) -> tuple[list[dict], list[tuple[str, str]], int]:
@@ -284,7 +543,12 @@ def check_and_post(pick: list[dict], left_out: list, st, title: str, out, pre: l
     if by["held"]:
         lines.append("Held for you, title check (%d):" % len(by["held"]))
         lines += ["- %s: %s" % (x["street"], x.get("why", "")) for x in by["held"]]
-    skipped = [(x["street"], x.get("why", "")) for x in by["skipped"]] + list(left_out)
+    trust = [x for x in by["skipped"] if TRUST_WHY in str(x.get("why") or "")]
+    trust_lines = stage_trust(trust, st, out) if trust else []
+    skipped = [(x["street"], x.get("why", "")) for x in by["skipped"] if x not in trust] + list(left_out)
+    if trust_lines:
+        lines.append("Trust owners (%d):" % len(trust))
+        lines += trust_lines
     if skipped:
         lines.append("Left out (%d):" % len(skipped))
         lines += ["- %s: %s" % x for x in skipped]
@@ -316,11 +580,17 @@ def run_dpintake(ctx: Ctx) -> None:
         return
 
     # 1. A batch already waiting on a person: one reminder, no new batch.
-    waiting = _waiting(st.id)
+    waiting_all = _waiting(st.id)
+    waiting = [b for b in waiting_all if b["kind"] != TRUST_KIND]
+    trust_wait = [b for b in waiting_all if b["kind"] == TRUST_KIND]
     if waiting:
+        waiting = waiting_all
         lines = []
         for b in waiting:
-            if b["kind"] == PREP_KIND:
+            if b["kind"] == TRUST_KIND:
+                lines.append("- Batch %d: %d trust owner name(s) waiting for your answers by number, listed %s."
+                             % (b["id"], b["count"], str(b.get("created") or "")[:10]))
+            elif b["kind"] == PREP_KIND:
                 lines.append("- Batch %d: move %d record(s) from the prep presets into deep prospecting (free), listed %s."
                              % (b["id"], b["count"], str(b.get("created") or "")[:10]))
             else:
@@ -335,7 +605,8 @@ def run_dpintake(ctx: Ctx) -> None:
         return
 
     # 2. Jeff's prep presets (07A / 07B): ask first, or move them (prep_mode auto).
-    pre = []
+    pre = ["Still waiting: trust owners batch %d (%d name(s)), answer with names %d: ..." % (b["id"], b["count"], b["id"])
+           for b in trust_wait]
     items, probs = prep_items(ctx.crm, st, set())
     for pr in probs:
         ctx.out.problem(pr)

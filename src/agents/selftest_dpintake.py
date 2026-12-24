@@ -87,7 +87,7 @@ def run(check, tmp: Path) -> None:
     from . import store
     from .autopilot import dp_intake
     saved = (config.DATA_DIR, config.RUNS_DIR, config.MODE, config.DB_PATH, dp_intake.DATA, dp_intake.RUNS,
-             dp_intake.POST, dp_intake.CHECKER)
+             dp_intake.POST, dp_intake.CHECKER, dp_intake.PROPOSER, dp_intake.APPLIER, config.RELEASERS)
     config.DATA_DIR = Path(tmp) / "dpintake"
     config.RUNS_DIR = config.DATA_DIR / "runs"
     config.DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -99,7 +99,7 @@ def run(check, tmp: Path) -> None:
         _stage(check, dp_intake)
     finally:
         (config.DATA_DIR, config.RUNS_DIR, config.MODE, config.DB_PATH, dp_intake.DATA, dp_intake.RUNS,
-         dp_intake.POST, dp_intake.CHECKER) = saved
+         dp_intake.POST, dp_intake.CHECKER, dp_intake.PROPOSER, dp_intake.APPLIER, config.RELEASERS) = saved
 
 
 def _stage(check, dp) -> None:
@@ -251,3 +251,121 @@ def _prep(check, dp, pol, fake, posts, calls) -> None:
           and fake.recs[a3]["predictivecall_attempts"] == 0
           and len(calls) == n_calls + 1 and "Moved 2 record(s) from the prep presets" in "\n".join(posts[-3:]),
           "auto mode: everything still in the prep presets moves, then the free check, in one run: %s" % s5.head)
+    _trust(check, dp, posts, calls)
+
+
+def _trust(check, dp, posts, calls) -> None:
+    """4a3: trust owners in 08 -> Jeff's 12-18 method, his answers by number, then confirm."""
+    from .autopilot import ledger, policy, sweep
+    from . import release as release_mod, slack_app
+    print("  Jodee's trust owners table (piece 4a3)")
+    for b in ledger.batches(stage="jodee_dp_intake"):
+        if b["status"] == "staged":
+            ledger.batch_set(b["id"], "dropped")
+    pol = policy.parse(copy.deepcopy(PLAYBOOK), EMPLOYEES)
+    fake = FakeCRM()
+    fake.prep = {PREP_A: [], PREP_B: []}
+    t8, t9 = _u(8), _u(9)
+    for u, street, last in ((t8, "8 Demo St", "Trust8 John Rev Trust"), (t9, "9 Demo St", "Family Trust")):
+        fake.recs[u] = {"uuid": u, "tags": [], "address": {"street": street, "city": "Demotown"},
+                        "owner": {"first_name": "", "last_name": last}}
+    fake.order = [t8, t9]
+
+    def checker(rows):
+        calls.append([r["street"] for r in rows])
+        return [{**r, "status": "skipped", "why": "SKIPPED %s: the owner is a business or trust with no person name" % r["street"]}
+                for r in rows]
+    proposed_for = []
+
+    def proposer(rows):
+        proposed_for.append([r["street"] for r in rows])
+        out = []
+        for r in rows:
+            if r["street"] == "8 Demo St":
+                out.append({**r, "group": "A", "owner_uuid": "o8", "was": "Trust8 John Rev Trust", "was_last": "Trust8 John Rev Trust",
+                            "proposed": {"first": "John", "last": "Trust8", "full": "John Trust8"}, "named": ["John Trust8"],
+                            "others": ["Mary Trust8"], "source": "the trust name itself", "deaths": [], "note": ""})
+            else:
+                out.append({**r, "group": "D", "owner_uuid": "o9", "was": "Family Trust", "proposed": None, "named": [],
+                            "others": [], "source": "", "deaths": [], "note": "no person named"})
+        out.sort(key=lambda p: p["group"])
+        return out
+    applied = []
+
+    def applier(items):
+        applied.append(copy.deepcopy(items))
+        return [{"n": it["n"], "street": it["street"], "decision": it["decision"], "done": True, "why": "",
+                 "boards": "1 of 1 read back",
+                 "final": ({"first": "John", "last": "Trust8"} if it["decision"] == "yes" else None)} for it in items]
+    dp.CHECKER, dp.PROPOSER, dp.APPLIER = checker, proposer, applier
+    said = []
+    saved_post = slack_app.post
+    slack_app.post = lambda ch, text, thread_ts="", employee=None: said.append(text) or "1.1"
+    config.RELEASERS = "UJEFF"
+    try:
+        WED = datetime(2027, 1, 6, 6, 0, tzinfo=CT).astimezone(timezone.utc)
+        THU = datetime(2027, 1, 7, 6, 0, tzinfo=CT).astimezone(timezone.utc)
+        FRI = datetime(2027, 1, 8, 6, 0, tzinfo=CT).astimezone(timezone.utc)
+        sweep.run("jodee_dp_intake", crm=fake, now=WED, pol=pol)
+        tb = [b for b in ledger.batches(stage="jodee_dp_intake") if b["kind"] == "dptrust" and b["status"] == "staged"]
+        check(len(tb) == 1 and tb[0]["count"] == 2 and proposed_for == [["8 Demo St", "9 Demo St"]],
+              "trust owners the runner set aside go to ONE trust batch, after the free name proposal")
+        bid = tb[0]["id"]
+        table = "\n".join(posts[-3:])
+        check("Trust owners batch %d" % bid in table and "1. [A one person named] 8 Demo St" in table
+              and "*John Trust8*" in table and "also named: Mary Trust8" in table and "2. [D no person found] 9 Demo St" in table
+              and "names %d: 1 yes, 2 no" % bid in table and "Nothing is written until you confirm" in table,
+              "the table: numbered, A first, names, sources, how to answer")
+        check(not any(TRUST in p for p in posts[-3:] for TRUST in ["Left out (2)"]), "trust records are not just listed as left out")
+        check(dp.parse_names("names %d: 1 yes, 2 Mary Smith" % bid) == (bid, {1: "yes", 2: {"first": "Mary", "last": "Smith"}})
+              and dp.parse_names("names 3: 1 no; 2 wait") == (3, {1: "no", 2: "wait"})
+              and dp.parse_names("names 3: 1 maybe") is None and dp.parse_names("release batch 3") is None,
+              "the answer is read by a pattern: yes / no / wait / a typed name")
+        r = dp.slack_names((bid, {1: "yes"}), "USTRANGER", "C", "1.0", now=WED)
+        check(r["names"] == "refused" and not any(it.get("decision") for it in ledger.batch(bid)["items"]),
+              "only a releaser can answer")
+        r = dp.slack_names((bid, {2: "yes"}), "UJEFF", "C", "1.0", now=WED)
+        check(r["names"] == "refused" and "no name to say yes to" in said[-1], "yes on a record with no name is refused")
+        r = dp.slack_names((bid, {1: "yes", 2: "wait"}), "UJEFF", "C", "1.0", now=WED)
+        check(r["names"] == "saved" and "confirm %d" % bid in said[-1] and "1. 8 Demo St: write the name shown" in said[-1],
+              "answers saved, confirm N armed, said back plainly")
+        check(not applied, "nothing is written on the answer alone")
+        n_calls = len(calls)
+        sweep.run("jodee_dp_intake", crm=fake, now=THU, pol=pol)
+        check(len(calls) == n_calls and any("Still waiting: trust owners batch %d" % bid in p for p in posts[-2:]),
+              "a waiting trust batch never blocks the day; its records stay out; a reminder line")
+        c = release_mod.slack_command(("confirm", bid, False), "UJEFF", "C", "1.0", now=WED)
+        check(c.get("release") == "queued", "confirm N releases through the usual path: %s" % c)
+        good = dp.APPLIER
+        dp.APPLIER = lambda items: []
+        try:
+            release_mod.run(bid, commit=True)
+            crashed = False
+        except SystemExit:
+            crashed = True
+        dp.APPLIER = good
+        check(crashed and ledger.batch(bid)["status"] == "staged" and "name writer failed" in posts[-1],
+              "a writer that returns nothing leaves the batch staged and says so")
+        res = release_mod.run(bid, commit=True)
+        check(len(applied) == 1 and [it["street"] for it in applied[0]] == ["8 Demo St"] and applied[0][0]["decision"] == "yes",
+              "the apply gets ONLY the answered record")
+        ch = ledger.changes(run_id="release-%d" % bid)
+        check(len(ch) == 1 and ch[0]["what"] == "owner" and ch[0]["before"]["owner_uuid"] == "o8"
+              and ch[0]["after"]["first_name"] == "John", "the name written is in the change log, so undo can put it back")
+        from .autopilot import undo
+        check([st_["do"] for st_ in undo.plan("release-%d" % bid)] == ["owner_fields"], "undo knows how to reverse it")
+        nb = res.get("next_batch")
+        check(ledger.batch(bid)["status"] == "released" and nb and ledger.batch(nb)["items"][0]["street"] == "9 Demo St"
+              and ledger.batch(nb)["items"][0]["n"] == 1, "the wait goes into a new trust batch, renumbered")
+        dp.slack_names((nb, {1: "no"}), "UJEFF", "C", "1.0", now=THU)
+        release_mod.run(nb, commit=True)
+        check(dp.trust_left(t9), "no is remembered for that record")
+        fake.order = [t9]
+        n_prop = len(proposed_for)
+        sweep.run("jodee_dp_intake", crm=fake, now=FRI, pol=pol)
+        check(len(proposed_for) == n_prop and "9 Demo St: trust owner, you said leave the name" in "\n".join(posts[-2:])
+              and not [b for b in ledger.batches(stage="jodee_dp_intake") if b["kind"] == "dptrust" and b["status"] == "staged"],
+              "a record Jeff said no to is not asked again")
+        check(release_mod.RELEASE.get("dptrust") == ("autopilot.dp_intake", "release_trust"), "registered in release.py")
+    finally:
+        slack_app.post = saved_post

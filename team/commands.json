@@ -1,7 +1,7 @@
 {
  "about": "GENERATED from src/*.py by python src/agents/commands.py --write. Do not edit by hand.",
  "counts": {
-  "browser": 40,
+  "browser": 41,
   "package": 1,
   "paid": 24,
   "retired": 18,
@@ -11453,6 +11453,79 @@
    "write_flags": [
     "--commit",
     "--finish"
+   ],
+   "writes": "commit"
+  },
+  "trust_owner_check": {
+   "args": [],
+   "browser": [
+    "playwright"
+   ],
+   "class": "browser",
+   "cli": "argparse",
+   "complete": true,
+   "paid": [
+    "Firecrawl",
+    "OpenRouter",
+    "Serper",
+    "Tracerfy"
+   ],
+   "paid_deeper": [
+    "Claude",
+    "Enformion",
+    "OpenAI"
+   ],
+   "subcommand_required": true,
+   "subcommands": {
+    "apply": {
+     "args": [
+      {
+       "flags": [
+        "--list"
+       ],
+       "help": "the proposals, each with a decision",
+       "kind": "value",
+       "required": true
+      },
+      {
+       "flags": [
+        "--out"
+       ],
+       "kind": "value",
+       "required": true
+      },
+      {
+       "flags": [
+        "--commit"
+       ],
+       "kind": "switch"
+      }
+     ]
+    },
+    "propose": {
+     "args": [
+      {
+       "flags": [
+        "--list"
+       ],
+       "help": "JSON list of {record_uuid, street, city}",
+       "kind": "value",
+       "required": true
+      },
+      {
+       "flags": [
+        "--out"
+       ],
+       "kind": "value",
+       "required": true
+      }
+     ]
+    }
+   },
+   "summary": "Trust / incomplete owners -> a person's name, Jeff's 12-18 method as a program (Jodee piece 4a3, 2026-12-24).",
+   "why": "drives a browser (playwright), and the brain has none",
+   "write_flags": [
+    "--commit"
    ],
    "writes": "commit"
   },

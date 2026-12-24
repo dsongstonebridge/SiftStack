@@ -67,6 +67,11 @@ def slack_event(event: dict, roster) -> dict:
     edit = newhire.parse_edit(team.clean(text))
     if edit:
         return newhire.slack_edit(edit, user, channel, thread or ts)
+    # "names N: 1 yes, 2 no, 3 Mary Smith" answers Jodee's trust owners table (Stonebridge 4a3); a pattern too.
+    from .autopilot import dp_intake
+    names = dp_intake.parse_names(team.clean(text))
+    if names:
+        return dp_intake.slack_names(names, user, channel, thread or ts)
 
     files = attachments.from_event(event)
     if files and thread:

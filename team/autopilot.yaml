@@ -1993,9 +1993,10 @@ stages:
     catch_up_days: 2               # Stonebridge: 2 so a morning the box missed is still written up the next morning (the morning run already looks one day back)
     include_inbound: true          # Stonebridge (Jeff 2026-12-18): call backs count; read from smrtPhone (the CRM logs them with no length)
     # Stonebridge (Jeff 2026-12-23): after the first_week_days, one pack a week (Mondays 6:45, for the week
-    # before): the best calls are calls after which the owner became a lead (Hot, then Warm, New, Cold);
-    # the worst are missed leads (Not Interested, then the team made it a lead) and then the lowest scores
-    # of the week's Not Interested and Correct-but-not-primary calls. Only those are graded. newhire_week.py.
+    # before): the best calls are calls after which the owner became a lead (Hot, then Warm, New, Cold),
+    # filled from the highest script scores when too few became a lead. Jeff 12-24: the worst are the
+    # lowest SCRIPT scores (the grade without CRM Dispo: script, objections, relatives), never "missed
+    # leads". Every answered call is graded (already graded = reused), up to weekly_max_graded. newhire_week.py.
     weekly: true
     weekly_best: 2
     weekly_worst: 2

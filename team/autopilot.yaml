@@ -2669,3 +2669,14 @@ stages:
     floor: 200
     max_records: 100
     off_days: ["2026-12-24", "2026-12-25", "2026-12-31", "2027-01-01"]   # no calling (holidays); add days Frank is off
+  jodee_dp_intake:
+    kind: dpintake
+    owner: research
+    mode: "live"     # Stonebridge (Jeff 2026-12-24): free check only (piece 4a); nothing is ordered. Runs live only where
+                     # AGENTS_LIVE_STAGES names it, and only on the schedule where AGENTS_SCHEDULE_ONLY names it.
+    schedule: "06:00 Mon-Fri"
+    summary: Jodee reads 08 Send to DP, leaves out records already deep prospected, in an open batch, listed or sold in 3 years, runs Jeff's free deep prospect check (Primary rule, title check, obituary check, Find a Grave, free Ancestry) and posts the batch and its SmartSkip cost in #jodee-research; while a batch waits on a person she posts one reminder a day instead.
+    channel: jodee-research
+    preset: "08 Send to DP"
+    max_records: 150
+    off_days: ["2026-12-24", "2026-12-25", "2026-12-31", "2027-01-01"]

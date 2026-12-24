@@ -439,6 +439,66 @@ def cmd_batch(a) -> int:
         for r in records])
 
 
+def check_one(r: dict) -> dict:
+    """The free half of `batch` for one record, WITHOUT SmartSkip: who to search, then
+    _prepare (Primary gate, repeat-run refusal, owner profile, obituary check, title
+    check). Nothing is ordered and no state.json is written, so a later `batch` on the
+    same record is not refused as a repeat.
+
+    Who to search when the row names nobody: a 'Decedent:' line on the record's board
+    (a probate filing, where DataSift lists the PR as owner) means the DECEDENT is
+    searched at the property (Jeff 2026-10-16); otherwise the DataSift owner."""
+    import contextlib
+    import io
+    row = dict(r)
+    how = "owner of record"
+    if not row.get("search_person"):
+        uuid, owner_uuid, _rec = dps._resolve(row["street"], row.get("city", ""), row.get("state", "OK"))
+        full = decedent_from_board(owner_uuid, uuid)
+        if full:
+            row.update(search_person=full, search_at="property", root_owner=True)
+            how = "decedent (Decedent line on the board)"
+    ns = argparse.Namespace(
+        street=row["street"], city=row.get("city", ""), state=row.get("state", "OK"),
+        search_person=row.get("search_person"), search_at=row.get("search_at", "mailing"),
+        spouse=row.get("spouse"), known=row.get("known"), restart=False,
+        title_ok=bool(row.get("title_ok")), root_owner=bool(row.get("root_owner")))
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        p = _prepare(ns)
+    said = [ln.strip() for ln in buf.getvalue().splitlines() if ln.startswith(("SKIPPED", "REFUSED"))]
+    out = {"street": row["street"], "city": row.get("city", ""), "record_uuid": row.get("record_uuid", "")}
+    if p is None:
+        return {**out, "status": "skipped", "why": said[0] if said else "skipped (no reason printed)"}
+    base = {**out, "run": str(p["run"]), "gate": (p.get("gate") or {}).get("verdict", "")}
+    if "row" not in p:
+        return {**base, "status": "held", "why": (p.get("gate") or {}).get("reason", "title check")}
+    return {**base, "status": "ready", "searched": p["state"]["searched"], "searched_at": p["state"]["searched_at"],
+            "how": how, "row": p["row"]}
+
+
+def cmd_check(a) -> int:
+    """FREE: `batch` without the SmartSkip order (Jodee's daily intake, Jeff 2026-12-24)."""
+    records = json.loads(Path(a.list).read_text(encoding="utf-8"))
+    results = []
+    for r in records:
+        try:
+            results.append(check_one(r))
+        except (Exception, SystemExit) as e:   # noqa: BLE001 - one bad record (even "no DataSift record") never stops the batch
+            results.append({"street": r.get("street", ""), "city": r.get("city", ""),
+                            "record_uuid": r.get("record_uuid", ""), "status": "error",
+                            "why": f"{type(e).__name__}: {e}"[:300]})
+        if a.out:   # written after every record, so a stopped run still leaves what it checked
+            Path(a.out).write_text(json.dumps(results, indent=2, default=str), encoding="utf-8")
+    ready = sum(1 for x in results if x["status"] == "ready")
+    print(f"CHECKED {len(results)} record(s): {ready} ready, "
+          f"{sum(1 for x in results if x['status'] == 'held')} held, "
+          f"{sum(1 for x in results if x['status'] == 'skipped')} skipped, "
+          f"{sum(1 for x in results if x['status'] == 'error')} error(s). "
+          f"SmartSkip would be up to ${order_cost_cents(ready) / 100:.2f}. NOTHING ORDERED.")
+    return 0
+
+
 def cmd_start(a) -> int:
     """One record alone, only when there truly is only one (Jeff, 2026-11-02)."""
     if not a.only_one:
@@ -1064,6 +1124,10 @@ def main(argv=None) -> int:
                    "cleared a record the title check held; root_owner = the search person is a "
                    "decedent or root owner who may not be on title (an off-title match is then "
                    "held for Jeff instead of skipped)")
+    k = sub.add_parser("check", help="FREE: batch's checks for every record, NO SmartSkip order")
+    k.add_argument("--list", required=True, help="JSON list like batch's; a row with no search_person "
+                   "searches the board's Decedent (at the property) or else the owner")
+    k.add_argument("--out", help="write the per-record results (ready/held/skipped/error) here as JSON")
     s = sub.add_parser("start", help="FREE: batch of one, only with --only-one")
     s.add_argument("--only-one", action="store_true", help="there truly is only one record to deep prospect")
     s.add_argument("--street", required=True)
@@ -1137,7 +1201,7 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     logging.getLogger("ddgs").setLevel(logging.ERROR)
-    return {"batch": cmd_batch, "start": cmd_start, "charge": cmd_charge, "finish": cmd_finish,
+    return {"batch": cmd_batch, "check": cmd_check, "start": cmd_start, "charge": cmd_charge, "finish": cmd_finish,
             "recheck": cmd_recheck}[a.cmd](a)
 
 

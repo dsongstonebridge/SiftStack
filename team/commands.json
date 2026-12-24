@@ -2,12 +2,12 @@
  "about": "GENERATED from src/*.py by python src/agents/commands.py --write. Do not edit by hand.",
  "counts": {
   "browser": 40,
-  "package": 2,
-  "paid": 23,
+  "package": 1,
+  "paid": 24,
   "retired": 18,
-  "runnable": 80,
+  "runnable": 83,
   "wired": 32,
-  "writes": 32
+  "writes": 34
  },
  "scripts": {
   "_debug_login": {
@@ -2873,6 +2873,25 @@
       }
      ]
     },
+    "check": {
+     "args": [
+      {
+       "flags": [
+        "--list"
+       ],
+       "help": "JSON list like batch's; a row with no search_person searches the board's Decedent (at the property) or else the owner",
+       "kind": "value",
+       "required": true
+      },
+      {
+       "flags": [
+        "--out"
+       ],
+       "help": "write the per-record results (ready/held/skipped/error) here as JSON",
+       "kind": "value"
+      }
+     ]
+    },
     "finish": {
      "args": [
       {
@@ -2999,6 +3018,38 @@
        "flags": [
         "--commit"
        ],
+       "kind": "switch"
+      }
+     ]
+    },
+    "recheck": {
+     "args": [
+      {
+       "flags": [
+        "--root"
+       ],
+       "help": "run folders (default )",
+       "kind": "value"
+      },
+      {
+       "flags": [
+        "--only"
+       ],
+       "help": "one street, e.g. \"123 Main St\"",
+       "kind": "value"
+      },
+      {
+       "flags": [
+        "--commit"
+       ],
+       "help": "BILLS Trestle on family numbers, writes",
+       "kind": "switch"
+      },
+      {
+       "flags": [
+        "--scheduled"
+       ],
+       "help": "the daily Windows task: --commit, once a day, toast when family is added",
        "kind": "switch"
       }
      ]
@@ -3662,6 +3713,78 @@
    ],
    "writes": "commit"
   },
+  "dp_cloud_sync": {
+   "args": [],
+   "class": "runnable",
+   "cli": "argparse",
+   "complete": true,
+   "dry_flags": [
+    "--dry-run"
+   ],
+   "subcommand_required": true,
+   "subcommands": {
+    "push": {
+     "args": [
+      {
+       "flags": [
+        "folders"
+       ],
+       "kind": "positional",
+       "nargs": "+"
+      }
+     ]
+    },
+    "sync": {
+     "args": [
+      {
+       "flags": [
+        "--dry-run"
+       ],
+       "kind": "switch"
+      },
+      {
+       "flags": [
+        "--mark-current"
+       ],
+       "help": "record every folder as already copied, copying nothing (first setup only)",
+       "kind": "switch"
+      }
+     ]
+    }
+   },
+   "summary": "Copy deep prospect run folders up to the cloud box, where the SMS agent now runs.",
+   "write_flags": [
+    "--mark-current"
+   ],
+   "writes": "commit"
+  },
+  "dp_primary_gate": {
+   "args": [
+    {
+     "flags": [
+      "--list"
+     ],
+     "help": "JSON list of {street, city, state} or {uuid}",
+     "kind": "value",
+     "required": true
+    },
+    {
+     "flags": [
+      "--restore"
+     ],
+     "help": "WRITE: put blocked records' status and call attempts back (default: report only)",
+     "kind": "switch"
+    }
+   ],
+   "class": "runnable",
+   "cli": "argparse",
+   "complete": true,
+   "summary": "Primary-number gate: never deep prospect a record whose owner we already reached.",
+   "write_flags": [
+    "--restore"
+   ],
+   "writes": "commit"
+  },
   "dpd_live": {
    "args": [
     {
@@ -4202,12 +4325,9 @@
      "kind": "switch"
     }
    ],
-   "class": "package",
+   "class": "runnable",
    "cli": "argparse",
    "complete": true,
-   "needs": [
-    "ddgs"
-   ],
    "paid": [
     "Claude",
     "OpenRouter"
@@ -4216,7 +4336,6 @@
     "OpenAI"
    ],
    "summary": "Top 25 Wholesale-Friendly Cash Buyer List Generator.",
-   "why": "imports ddgs, which the brain image does not install",
    "writes": ""
   },
   "export_full_demo": {

@@ -40,6 +40,8 @@ EXTRA: dict[str, tuple[str, str, str, bool, bool]] = {
     "goals": ("goals", "run_goals", "free", False, True),
     # Stonebridge (Jeff 2026-12-23): Dylan keeps the cold caller's lists stocked, ask-first
     "refill": ("refill", "run_refill", "paid", False, False),
+    # Stonebridge (Jeff 2026-12-24): Jodee's deep prospect intake, the free check (piece 4a)
+    "dpintake": ("dp_intake", "run_dpintake", "free", False, False),
     "dealsource": ("dealsource", "run_dealsource", "free", False, False),
     "cadence": ("cadence", "run_cadence", "free", False, True),
     "coachpick": ("coachpick", "run_coachpick", "free", False, False),

@@ -71,6 +71,7 @@ Every agent on docs/agents.json (the public org chart), the team workflow that r
 | estate_owner_swap | autopilot stage | Research Agent (researchagent) |
 | phone_cleanup | autopilot stage | none: not on the org chart yet |
 | complete_records | autopilot stage | none: not on the org chart yet |
+| jodee_dp_intake | autopilot stage | none: not on the org chart yet |
 
 ## Russell (Sales Assistant)
 

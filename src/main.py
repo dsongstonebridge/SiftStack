@@ -12,6 +12,7 @@ import os
 import sys
 from datetime import datetime
 from pathlib import Path
+from typing import Optional  # used in annotations; Python 3.12 on the agents box evaluates them at load
 
 import config
 from config import (

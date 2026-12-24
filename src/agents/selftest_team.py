@@ -318,8 +318,8 @@ def run(check, tmp: Path) -> None:
                   and "icon_emoji" not in p, "with a public address a post carries the employee's portrait, not the emoji")
             slack_app.post("CROMA", "the morning relay")
             p = fake_slack.posts()[-1]
-            check("username" not in p and p.get("icon_url", "").startswith("https://team.example.com/assets/datasift.png?v="),
-                  "the app's own post carries the app icon (the DataSift mark) and no employee name")
+            check("username" not in p and p.get("icon_url", "").startswith("https://team.example.com/assets/stonebridge.png?v="),
+                  "the app's own post carries the app icon (the Stonebridge logo) and no employee name")
         finally:
             config.PUBLIC_URL = saved_url
         check(slack_app.icon_url("team/roster.yaml") == "" and slack_app.icon_url("team/assets/../roster.yaml") == ""

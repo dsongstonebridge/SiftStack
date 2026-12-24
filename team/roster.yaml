@@ -9,9 +9,10 @@
 # a handoff to the owner on the same thread.
 
 team_channel: ai-team
-# The picture beside the app's own posts (relays, alerts): the DataSift mark. Slack's app
+# The picture beside the app's own posts (relays, alerts): the Stonebridge logo (Jeff 2026-12-24;
+# was the DataSift mark). Gitignored like the portraits, ships only in the Fly image. Slack's app
 # icon itself is set by hand in the app's settings (Basic Information, Display Information).
-app_icon: team/assets/datasift.png
+app_icon: team/assets/stonebridge.png
 
 employees:
   analysis:

@@ -39,13 +39,18 @@ NOISE = {"REVOCABLE", "REV", "LIVING", "FAMILY", "FAM", "TRUST", "TRUSTEE", "TRU
          "DATED", "DTD", "UA", "UAD", "U/A", "UTD", "AGREEMENT", "AGMT", "THE", "OF", "LT", "RLT", "RT", "IRREVOCABLE",
          "IRREV", "JOINT", "DECLARATION", "INTER", "VIVOS", "ETAL", "ET", "AL", "SURVIVORS", "SURVIVOR", "SUCCESSOR",
          "CO-TRUSTEES", "COTRUSTEES", "CO", "AS", "AND/OR", "UNDER", "AMENDED", "RESTATED", "SEPARATE", "PROPERTY",
-         "TRST", "TRUSTS", "LIV", "REVOC", "REVOC.", "IRR"}
+         "TRST", "TRUSTS", "LIV", "REVOC", "REVOC.", "IRR", "SPECIAL", "NEEDS", "SUPPLEMENTAL"}
+# A "LIKELY" death counts only when a hit is an obituary, grave or funeral page (12-24 replay: a LinkedIn profile
+# and an advisor listing were scored as an obituary for a living investor).
+OBIT_SITE = re.compile(r"legacy\.com|obit|findagrave|funeral|mortuary|memorial|tribute|cemetery|ancestry|dignity|"
+                       r"echovita|everhere|tulsaworld\.com/obituaries|floralhaven|ninde|moore", re.I)
 SUFFIX = {"JR", "SR", "II", "III", "IV"}
 SPECIAL_NEEDS = re.compile(r"SPECIAL\s+NEEDS|SUPPLEMENTAL\s+NEEDS", re.I)
 CUSTODIAN = re.compile(r"\bCUSTODIAN\b.*\bFBO\b\s+(.+)$", re.I)
 CO_RE = re.compile(r"\bC/?O\b\s+(.+)$", re.I)
 FBO_RE = re.compile(r"\bFBO\b\s+(.+)$", re.I)
-DEAD = ("CONFIRMED", "POSSIBLE", "LIKELY")
+DEAD = ("CONFIRMED", "LIKELY")          # a name-only "POSSIBLE" is shown as a check, never treated as dead
+MAYBE = ("POSSIBLE",)
 TODAY = date.today
 
 
@@ -67,8 +72,8 @@ def people_from_name(text: str, natural: bool = False) -> list[dict]:
     natural=True: the text is written first-name-first (what follows "c/o" or "FBO": "FBO Pat Green").
     Returns [] when the text names no person (a business, or only trust words)."""
     raw = (text or "").strip()
-    if not raw or BUSINESS.search(raw.upper()):
-        return []
+    if not raw or BUSINESS.search(raw.upper()) or re.search(r"\d", raw):
+        return []                                    # a business, or an address ("325 E 40th Street Land Trust")
     if "," in raw:                                    # "SAMPLE, PAT MARIE DEMO REV TRUST"
         last_part, rest = raw.split(",", 1)
         last = [t for t in _tokens(last_part) if t not in NOISE and t not in (",", "&")]
@@ -122,8 +127,13 @@ def _split_and(toks: list[str]) -> list[list[str]]:
 
 
 def _owner_text(owner: dict) -> str:
-    return " ".join(x for x in [owner.get("company") or "", owner.get("first_name") or "", owner.get("last_name") or ""]
-                    if x).strip()
+    """What the owner record says. DataSift often copies the trust name, cut to 30 characters, into last_name
+    ("Golasinski Robert E & Geraldin"): that copy is dropped, so the name is read once."""
+    company = (owner.get("company") or "").strip()
+    first, last = (owner.get("first_name") or "").strip(), (owner.get("last_name") or "").strip()
+    if company and (not last or company.upper().startswith(last.upper())) and not first:
+        return company
+    return " ".join(x for x in [first, last, company] if x).strip()
 
 
 def is_person(owner: dict) -> bool:
@@ -144,14 +154,34 @@ def _dead(summary: str) -> bool:
     return str(summary or "").upper().startswith(DEAD)
 
 
-def assessor_people(street: str, city: str, section=None) -> dict:
-    """The Assessor owner of record + deeds, and the people they name. section = owner_profile.assessor_section."""
+def _maybe(summary: str) -> bool:
+    return str(summary or "").upper().startswith(MAYBE)
+
+
+def _words(p: dict) -> set:
+    return {w.lower() for w in p["full"].split()}
+
+
+def assessor_people(street: str, city: str, section=None, owner_text: str = "", parcel=None) -> dict:
+    """The Assessor owner of record + deeds, and the people they name. section = owner_profile.assessor_section.
+    When the address does not match exactly but ONE nearby parcel (same house number) is owned by the same trust
+    ("110 E Forest St" vs "110 E FOREST AV S", owner CROSSMAN FAMILY TRUST), that parcel is used."""
     if section is None:
         import owner_profile  # noqa: PLC0415
         section = owner_profile.assessor_section
     sec = section(street, city, "")
     data = sec.get("data") or {}
     sit = data.get("situs") or {}
+    if not sit and owner_text:
+        same = [n for n in data.get("near_situs") or []
+                if re.sub(r"\W", "", str(n.get("owner") or "").upper()) == re.sub(r"\W", "", owner_text.upper())]
+        if len(same) == 1 and same[0].get("account"):
+            if parcel is None:
+                import tulsa_assessor as ta  # noqa: PLC0415
+                parcel = (ta.get_parcel_situs, ta.get_parcel_sales_history)
+            acct = same[0]["account"]
+            sit = parcel[0](acct) or {"owner": same[0].get("owner")}
+            data = {"account": acct, "situs": sit, "sales": parcel[1](acct) or []}
     title = sit.get("owner") or ""
     out = {"title": title, "account": data.get("account") or "", "co": [], "fbo": [], "deed": [], "deeds": []}
     for m, key in ((CO_RE.search(title), "co"), (FBO_RE.search(title), "fbo")):
@@ -186,7 +216,7 @@ def propose_one(r: dict, api=None, death=None, section=None) -> dict:
     source = "the trust name itself" if named else ""
     asr = {"title": "", "co": [], "fbo": [], "deed": [], "deeds": [], "account": ""}
     try:
-        asr = assessor_people(street, city, section)
+        asr = assessor_people(street, city, section, owner_text=was)
     except Exception as e:  # noqa: BLE001 - free source, never fatal
         logger.warning("assessor failed for %s: %s", street, e)
     note = ""
@@ -199,19 +229,24 @@ def propose_one(r: dict, api=None, death=None, section=None) -> dict:
     if not named and asr["title"] and asr["title"].upper() != was.upper():
         named = people_from_name(asr["title"])
         source = "the Assessor owner of record" if named else ""
-    if not named and asr["deed"]:
+    business_title = bool(BUSINESS.search(asr["title"].upper())) and not people_from_name(asr["title"])
+    if not named and asr["deed"] and not business_title:
         named, source = asr["deed"], "the Assessor deed history ($0 transfer into the trust)"
     # The county writes LAST FIRST every time; a trust name may not ("John Smith Ttee"). When the Assessor title
     # names the same two words in the other order, its order wins.
     county = people_from_name(asr["title"]) if asr["title"] else []
     fixed = []
     for p in named:
-        flip = next((c for c in county if {c["first"].lower(), c["last"].lower()} == {p["first"].lower(), p["last"].lower()}
-                     and c["first"].lower() != p["first"].lower()), None)
+        flip = next((c for c in county if (_words(c) == _words(p) or
+                                           {c["first"].lower(), c["last"].lower()} == {p["first"].lower(), p["last"].lower()})
+                     and (c["first"].lower(), c["last"].lower()) != (p["first"].lower(), p["last"].lower())), None)
         fixed.append(flip or p)
     named = fixed
     others = []
     for p in (asr["co"] + asr["fbo"] + asr["deed"]):
+        w = p["full"].lower().split()
+        if len(w) != len(set(w)) or len(w) > 4:
+            continue
         if p["full"] not in [x["full"] for x in named] + others:
             others.append(p["full"])
     deaths = []
@@ -219,14 +254,18 @@ def propose_one(r: dict, api=None, death=None, section=None) -> dict:
         try:
             res = death(p["full"], city=city, state=state, street=street,
                         known=[x["full"] for x in named if x is not p])
-            deaths.append({"name": p["full"], "summary": res.get("summary") or ""})
+            summ = res.get("summary") or ""
+            urls = [str(c.get("url") or "") for c in res.get("candidates") or []]
+            if summ.upper().startswith("LIKELY") and urls and not any(OBIT_SITE.search(u) for u in urls):
+                summ = "POSSIBLE (the hits are not obituary pages: %s) - %s" % (", ".join(urls[:2]), summ)
+            deaths.append({"name": p["full"], "summary": summ})
         except Exception as e:  # noqa: BLE001
             deaths.append({"name": p["full"], "summary": "death check failed: %s" % str(e)[:80]})
     living = [p for p, d in zip(named, deaths) if not _dead(d["summary"])]
     proposed = living[0] if living else None
     if SPECIAL_NEEDS.search(was) or SPECIAL_NEEDS.search(asr["title"]):
         group, note, proposed = "C", "special needs trust: leave alone (the named person is usually the beneficiary, Jeff 12-18)", None
-    elif not named and BUSINESS.search(was.upper()):
+    elif not named and (BUSINESS.search(was.upper()) or business_title):
         group, note = "D", "a business (LLC / Inc), not a trust: no person on the name, the Assessor title or the deeds"
     elif not named:
         group, note = "D", "no person named in the trust name, Assessor title or deeds; LOCCAT deed pictures by hand, only with your yes"
@@ -240,6 +279,10 @@ def propose_one(r: dict, api=None, death=None, section=None) -> dict:
         group = "A"
     else:
         group = "B"
+    maybe = [d["name"] for d in deaths if _maybe(d["summary"]) and proposed and d["name"] == proposed["full"]]
+    if maybe and group in ("A", "B", "C"):
+        note = ((note + "; ") if note else "") + ("a death record matches the name %s only (place not confirmed): "
+                                                  "check before you say yes" % maybe[0])
     return {**base, "group": group, "proposed": proposed, "named": [p["full"] for p in named], "others": others,
             "source": source, "deaths": deaths, "assessor_title": asr["title"], "account": asr["account"],
             "deeds": asr["deeds"][:3], "note": note}

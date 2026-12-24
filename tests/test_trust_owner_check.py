@@ -135,6 +135,36 @@ api.props["p9"], api.owners["o9"] = {"owner_uuid": "o9"}, owner("o9", company="A
 llc = t.propose_one({"record_uuid": "p9", "street": "p9 Main St", "city": "Tulsa"}, api=api, death=death, section=section_for({}))
 ok(llc["group"] == "D" and llc["note"].startswith("a business"), "an LLC is labeled a business, not a trust")
 
+# found on the 12-18 replay (invented names, same shapes)
+ok(t._owner_text({"company": "Demo Robert E & Geraldine Revocable Trust", "last_name": "Demo Robert E & Geraldin"})
+   == "Demo Robert E & Geraldine Revocable Trust", "DataSift's cut copy of the trust name in last_name is read once")
+ok(names("123 E 4th Street Land Trust") == [], "a trust named for an address names no person")
+nat = t.propose_one({"record_uuid": "pA", "street": "pA Main St", "city": "Tulsa"},
+                    api=type("A", (), {"get_property": lambda self, u: {"owner": owner("oA", company="Pat Allen Sample Trust")}})(),
+                    death=death, section=section_for({"pA Main St": "SAMPLE, PAT ALLEN TRUST"}))
+ok(nat["proposed"]["first"] == "Pat" and nat["proposed"]["last"] == "Sample", "first-name-first trust name: the Assessor's reading wins")
+near = t.assessor_people("9 Oak St", "Tulsa", lambda s_, c, p_: {"data": {"near_situs": [{"account": "R9", "street": "9 OAK AV S",
+                         "owner": "OAK FAMILY TRUST"}]}}, owner_text="Oak Family Trust",
+                         parcel=(lambda a: {"owner": "OAK FAMILY TRUST"}, lambda a: [{"grantor": "OAK SEAN & MIA", "grantee": "OAK FAMILY TRUST", "sale_price": 0}]))
+ok(near["account"] == "R9" and [x["full"] for x in near["deed"]] == ["Sean Oak", "Mia Oak"], "near address owned by the same trust is used")
+maybe = t.propose_one({"record_uuid": "pB", "street": "pB Main St", "city": "Tulsa"},
+                      api=type("B", (), {"get_property": lambda self, u: {"owner": owner("oB", company="Sample Lee Trust")}})(),
+                      death=lambda n, **k: {"summary": "POSSIBLE (name matches, place not confirmed)"}, section=section_for({}))
+ok(maybe["group"] == "A" and maybe["proposed"]["full"] == "Lee Sample" and "check before you say yes" in maybe["note"],
+   "a name-only POSSIBLE death is a check note, not treated as dead")
+
+li = t.propose_one({"record_uuid": "pC", "street": "pC Main St", "city": "Tulsa"},
+                   api=type("C", (), {"get_property": lambda self, u: {"owner": owner("oC", company="Sample Kim Trust")}})(),
+                   death=lambda n, **k: {"summary": "LIKELY THE OWNER'S OBITUARY", "candidates": [{"url": "https://www.linkedin.com/in/x"}]},
+                   section=section_for({}))
+ok(li["group"] == "A" and li["proposed"]["full"] == "Kim Sample", "a LIKELY death from a non-obituary page is only a check")
+biz = t.propose_one({"record_uuid": "pD", "street": "pD Main St", "city": "Tulsa"},
+                    api=type("D", (), {"get_property": lambda self, u: {"owner": owner("oD", company="9 E 1st Street Land Trust")}})(),
+                    death=death, section=section_for({"pD Main St": "9 E 1ST STREET LAND TRUST DEMO HOLDINGS LLC"},
+                                                     {"pD Main St": [{"grantor": "DOE PAT & LEE", "grantee": "9 E 1ST STREET LAND TRUST", "sale_price": 0}]}))
+ok(biz["group"] == "D" and biz["note"].startswith("a business") and "Pat Doe" in biz["others"],
+   "an LLC on the Assessor title: no person proposed from the deeds, deed names still shown")
+
 # owner changed since the table -> left alone
 owners["o2"]["first_name"] = "Someone"
 out = t.apply([dict(by["p2"], decision="yes")], commit=True, api=api, backup_dir=Path(tempfile.mkdtemp()))

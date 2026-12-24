@@ -43,6 +43,16 @@ def fetch(street: str, city: str, state: str = "OK", *, client=None) -> dict:
         hit = next((h for h in hits if owner_profile.same_street(
             (h.get("title") or "").split(",")[0], street)), None)
         if not hit:
+            # The CRM's wording can differ from SiftMap's ("105th East Ave" vs
+            # "105th Ave E", Whitewater 2026-12-18): retry with SiftMap's own.
+            import siftmap_address
+            alt = siftmap_address.siftmap_street(street, city, client=c)
+            if alt and alt.lower() != street.lower():
+                more = c.autocomplete(f"{alt}, {city}, {state}", limit=5) or []
+                hit = next((h for h in more if owner_profile.same_street(
+                    (h.get("title") or "").split(",")[0], alt)), None)
+                hits = hits + more
+        if not hit:
             out.update(status="no_parcel",
                        error=f"no SiftMap parcel for {street} (saw: "
                              f"{[h.get('title') for h in hits[:3]]})")

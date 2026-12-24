@@ -35,3 +35,4 @@ google-auth>=2.0.0
 # scraper at load, which imports playwright; the trace never opens a browser, so only the package (no
 # 'playwright install', no browsers) is needed for main.py to load.
 playwright==1.58.0
+ddgs>=9.0.0              # Jodee 12-24: obituary_check's free web search (deep prospecting)

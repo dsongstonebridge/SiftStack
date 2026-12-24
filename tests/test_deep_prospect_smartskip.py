@@ -225,12 +225,16 @@ check("write: post on the PROPERTY board, owner of record first",
 check("write: research status is on the post", "STATUS: Robert Testman: DEAD, died 08/02/2026 (filing)" in post_lines)
 check("write: post names everyone with a number, scored or not",
       all(dp._fmt(n) in fake.board[0] for n in ALL) and "Kyle Testman" in fake.board[0])
+# Susan's Dial First number is on the record: her name in capitals, the number
+# between stars (Jeff, 2026-12-09).
 check("write: research label replaces SmartSkip's",
-      any(l.startswith("Susan Testman, Daughter, PR (filing): ") for l in post_lines))
+      any(l.startswith("SUSAN TESTMAN, Daughter, PR (filing): ") for l in post_lines))
 check("write: each person named once",
-      sum(l.startswith("Susan Testman,") for l in post_lines) == 1)
+      sum(l.startswith("SUSAN TESTMAN,") for l in post_lines) == 1)
 check("write: post shows each scored number's dial tier",
-      f"{dp._fmt(DAUGHTER)} (Dial First)" in fake.board[0])
+      f"{split.STAR} {dp._fmt(DAUGHTER)} {split.STAR} (Dial First)" in fake.board[0])
+check("write: a board-only number gets no star",
+      not any(dp._fmt(NEPHEW) in l and split.STAR in l for l in post_lines))
 check("write: post leaves an unscored number with no tier",
       any(dp._fmt(NEPHEW) in l and "(" not in l.split(": ", 1)[1] for l in post_lines))
 check("write: post shows a litigator number as DO NOT CALL",
@@ -399,6 +403,78 @@ fake2 = FakeAPI(board=["just a petition post"])
 dp._api = fake2
 check("promote with no relatives post is refused",
       raises(lambda: dp.promote_record("100 Fake St", "Tulsa", "OK", dry_run=False)))
+
+# ── living owner, no Dial First/Second: close family next (Jeff, 2026-12-18) ──
+LIVE_RESEARCH = {"status": ["Robert Testman: LIVING (filing)"], "basis": "b", "labels": {}}
+live_plan = dp.build_plan(REC, ["subject"], OVR)
+live_fb = dp.build_plan(REC, ["subject"], OVR, close_family=True)
+
+TIER_BY.update({OWNER: "Dial Third", SHARED: "Dial Fourth"})
+fb_fake = FakeAPI()
+dp._api = fb_fake
+scored_numbers[:] = []
+res = dp.write_record(REC, live_plan, research=LIVE_RESEARCH, dry_run=False, fallback_plan=live_fb)
+fb = res["family_fallback"]
+check("fallback: owner below Dial Second -> close family scored", fb["status"] == "used")
+check("fallback: children scored, nephew never", DAUGHTER in scored_numbers and SON in scored_numbers
+      and NEPHEW not in scored_numbers)
+check("fallback: each number scored once (owner's not re-bought in round two)",
+      len(scored_numbers) == len(set(scored_numbers)))
+check("fallback: daughter's Dial First number reaches the record, tagged Daughter",
+      "Daughter" in fb_fake.tag_calls[0].get(DAUGHTER, []))
+check("fallback: board post says why family was added",
+      "CLOSE FAMILY ADDED" in fb_fake.board[0] and "Dial Third" in fb_fake.board[0])
+check("fallback: the living owner's own numbers are never removed",
+      OWNER not in res["removable"] and SHARED not in res["removable"])
+
+# An owner number Tracerfy found (SmartSkip did not return it), Dial Fourth,
+# stays when a family number lands Dial First.
+TIER_BY.update({OWNER: "Dial Third", SHARED: "Dial Fourth"})
+OLD = "9185559777"
+old_fake = FakeAPI(phones=[{"number": OLD, "tags": ["Tracerfy", "Dial Fourth"], "status": "UNKNOWN"}])
+dp._api = old_fake
+scored_numbers[:] = []
+res = dp.write_record(REC, live_plan, research=LIVE_RESEARCH, dry_run=False, fallback_plan=live_fb)
+check("fallback: an owner number already on the record (not in SmartSkip) is never removed",
+      res["family_fallback"]["status"] == "used" and OLD not in res["removable"]
+      and not old_fake.removed and OLD in {p["number"] for p in old_fake.phones})
+
+# Owner already has a Dial First on the record: family is NOT scored.
+TIER_BY.clear()
+ok_fake = FakeAPI(phones=[{"number": OWNER, "tags": ["Dial First"]}])
+dp._api = ok_fake
+scored_numbers[:] = []
+res = dp.write_record(REC, live_plan, research=LIVE_RESEARCH, dry_run=False, fallback_plan=live_fb)
+check("fallback: not needed when the owner has a Dial First",
+      res["family_fallback"]["status"] == "not needed" and DAUGHTER not in scored_numbers
+      and "CLOSE FAMILY ADDED" not in ok_fake.board[0])
+
+# A Dial First owner number Tracerfy found (not in SmartSkip): family NOT scored.
+TIER_BY.update({OWNER: "Dial Third", SHARED: "Dial Fourth"})
+tr_fake = FakeAPI(phones=[{"number": "9185559888", "tags": ["Tracerfy", "Dial First"]}])
+dp._api = tr_fake
+scored_numbers[:] = []
+res = dp.write_record(REC, live_plan, research=LIVE_RESEARCH, dry_run=False, fallback_plan=live_fb)
+check("fallback: not needed when a Tracerfy owner number on the record is Dial First",
+      res["family_fallback"]["status"] == "not needed" and DAUGHTER not in scored_numbers)
+TIER_BY.clear()
+
+# Dry run with unscored owner numbers: nothing bought, family round only counted.
+dry_fake = FakeAPI()
+dp._api = dry_fake
+scored_numbers[:] = []
+res = dp.write_record(REC, live_plan, research=LIVE_RESEARCH, dry_run=True, fallback_plan=live_fb)
+fb = res["family_fallback"]
+check("fallback dry run: pending, the family round counted",
+      fb["status"] == "pending" and fb["family_numbers"] == 2 and DAUGHTER not in scored_numbers)
+
+# Known tiers from an earlier finish (Whitewater): decided in the dry run itself.
+dry_fake = FakeAPI()
+dp._api = dry_fake
+res = dp.write_record(REC, live_plan, research=LIVE_RESEARCH, dry_run=True, fallback_plan=live_fb,
+                      known_tiers={OWNER: "Dial Third", SHARED: "Dial Fourth"})
+check("fallback dry run with known owner tiers: used, says why",
+      res["family_fallback"]["status"] == "used" and "CLOSE FAMILY ADDED" in res["post_text"])
 
 check("nothing is ever posted to an OWNER board (Jeff, 2026-10-21/23)", not OWNER_POSTS)
 

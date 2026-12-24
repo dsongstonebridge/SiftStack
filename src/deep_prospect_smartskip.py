@@ -110,6 +110,17 @@ def pick_record(recs: list[dict], input_name: str | None) -> dict:
 SPOUSE_RELS = {"Spouse", "Husband", "Wife"}
 CLOSE_RELS = SPOUSE_RELS | {"Child", "Son", "Daughter", "Parent", "Mother", "Father",
                             "Sibling", "Brother", "Sister"}
+#: A relative this old is almost surely dead: never scored, whatever the
+#: relationship (Jeff, 2026-12-21: one owner's "parents" were 109 and 105).
+#: --score still forces one in.
+TOO_OLD_AGE = 100
+
+
+def _age(person: dict) -> int | None:
+    try:
+        return int(str(person.get("age") or "").strip())
+    except ValueError:
+        return None
 
 
 def _match(want: str, people: list[dict]) -> list[dict]:
@@ -204,6 +215,8 @@ def build_plan(rec: dict, primary: list[str], rel_overrides: dict[str, str] | No
         else:
             p["scored"] = (p["relationship"] or "").strip().title() in (
                 CLOSE_RELS if dead_owner else SPOUSE_RELS)
+            if (_age(p) or 0) >= TOO_OLD_AGE:
+                p["scored"], p["too_old"] = False, True
     for want in score_add or []:
         find(want, "--score")["scored"] = True
     # Research trumps SmartSkip: a name it rules out need not be in the results at all.
@@ -248,6 +261,8 @@ def build_plan(rec: dict, primary: list[str], rel_overrides: dict[str, str] | No
         board_out.append({
             "name": p["name"], "relationship": label, "deceased": p["deceased"],
             "extra": ", ".join(x for x in (f"age {p['age']}" if p.get("age") else "",
+                                            "age 100+, likely deceased, not scored"
+                                            if p.get("too_old") and not p["scored"] else "",
                                             " ".join(x for x in (p.get("city"), p.get("state")) if x))
                                if x),
             "phones": [ph["number"] for ph in p["phones"] if ph["number"] not in primary_numbers],
@@ -541,9 +556,106 @@ def _write_phones(property_uuid: str, owner_uuid: str, rec: dict, people: list[d
     return out
 
 
+#: Living owner, owner + spouse came back with no Dial First/Second: close family
+#: is scored too, the deceased-owner scope (Jeff, 2026-12-18, after Jeffrey
+#: Whitewater: Dial Third and Fourth only, parents/children/siblings never scored).
+FALLBACK_NOTE = ("CLOSE FAMILY ADDED: the owner and spouse numbers scored no better than {best}, "
+                 "so close family (parents, children, siblings) was scored too. Rule for a living or not-verified owner: "
+                 "when the owner and spouse have no Dial First or Dial Second, family is called next.")
+#: Same rule when callers find the Dial First/Second numbers bad (Jeff, 2026-12-21,
+#: an owner whose Dial First was Wrong and both Dial Seconds Dead, family never tried).
+FALLBACK_NOTE_BAD = ("CLOSE FAMILY ADDED ({today}): every Dial First/Second number for the owner and spouse "
+                     "was marked Wrong or Dead by callers ({bad}), so close family (parents, children, siblings) "
+                     "was scored too. Rule for a living or not-verified owner: when the owner and spouse have no "
+                     "working Dial First or Dial Second, family is called next.")
+#: Caller marks that make a Dial First/Second number count as no number at all.
+BAD_PHONE_STATUSES = {"WRONG", "DEAD"}
+
+
+def bad_numbers(rec: dict) -> set[str]:
+    """Numbers on the record that callers marked Wrong or Dead."""
+    return {sta.norm_phone(p.get("number"))
+            for p in ((rec.get("owner") or {}).get("phones") or [])
+            if str(p.get("status") or "").upper() in BAD_PHONE_STATUSES} - {None}
+
+
+def scored_numbers(plan: dict) -> set[str]:
+    """Every number a plan sends to the phone list (and so to Trestle)."""
+    nums = {ph["number"] for p in plan["primary"] if p.get("scored", True) for ph in p["phones"]}
+    return nums | {ph["number"] for b in plan["board"] for ph in b["phone_list"]}
+
+
+def record_tiers(rec: dict) -> dict[str, str]:
+    """Dial tier (or litigator tag) each number already carries on the record."""
+    out = {}
+    for p in ((rec.get("owner") or {}).get("phones") or []):
+        n = sta.norm_phone(p.get("number"))
+        tags = [t.get("title") if isinstance(t, dict) else t for t in (p.get("tags") or [])]
+        if sta.PHONE_TAG_LITIGATOR_RISK in tags:
+            t = sta.PHONE_TAG_LITIGATOR_RISK
+        else:
+            t = next((x for x in tags if x and (x.startswith("Dial ") or x == "Drop")), "")
+        if n and t:
+            out[n] = t
+    return out
+
+
+def choose_living_plan(crm: dict, plan: dict, fallback_plan: dict, known_tiers: dict | None,
+                       *, dry_run: bool) -> tuple[dict, dict, dict]:
+    """Owner + spouse first; close family only when none of their numbers is
+    Dial First/Second. Returns (plan to write, known tiers, info).
+
+    Round one's unscored numbers are scored here (billed, --commit only) and
+    handed back as known tiers, so the write never pays for them twice. A dry
+    run cannot know a new number's tier: info says "pending" and counts what
+    the family round would cost."""
+    known = {n: t for n, t in (known_tiers or {}).items() if t}
+    first = scored_numbers(plan)
+    tiers = {**record_tiers(crm), **known}
+    # A number callers marked Wrong/Dead counts as no number (Jeff, 2026-12-21).
+    bad = bad_numbers(crm)
+    unknown = sorted(n for n in first if n not in tiers and n not in bad)
+    if unknown and not dry_run:
+        subjects = [{"name": plan["subject"], "property_address": "", "people": [{"phones": [
+            {"number": n, "type_raw": "", "sources": [SOURCE_SMARTSKIP]} for n in unknown]}]}]
+        sta.score_phones(subjects, dry_run=False)
+        for ph in subjects[0]["people"][0]["phones"]:
+            t = sta.PHONE_TAG_LITIGATOR_RISK if ph.get("litigator_risk") else ph.get("tier")
+            if t:
+                tiers[ph["number"]] = known[ph["number"]] = t
+        unknown = sorted(n for n in first if n not in tiers and n not in bad)
+    on_record = {sta.norm_phone(p.get("number"))
+                 for p in ((crm.get("owner") or {}).get("phones") or [])} - {None}
+    extra = sorted(scored_numbers(fallback_plan) - first - on_record - set(tiers))
+    extra_people = [b["name"] for b in fallback_plan["board"]
+                    if any(ph["number"] in extra for ph in b["phone_list"])]
+    # On a living owner's record every number already there is the owner's
+    # (Tracerfy/DataSift found it): a Dial First there means family is not needed.
+    rec_t = record_tiers(crm)
+    got = ([tiers[n] for n in first if n in tiers and n not in bad]
+           + [t for n, t in rec_t.items() if n not in first and n not in bad])
+    best = min(got, key=lambda t: split.TIER_ORDER.get(t, 99)) if got else "no score"
+    # Dial First/Second numbers that would have counted but callers marked bad.
+    bad_keep = sorted(n for n in bad if (tiers.get(n) or rec_t.get(n)) in split.KEEP)
+    info = {"round_one": len(first), "round_one_best": best, "round_one_unscored": len(unknown),
+            "bad_keep_numbers": bad_keep,
+            "family_numbers": len(extra), "family_people": extra_people,
+            "family_cost": round(len(extra) * 0.015, 2)}
+    if any(t in split.KEEP for t in got):
+        return plan, known, {**info, "status": "not needed"}
+    if unknown:
+        # A dry run (or a failed score): decided once round one is scored.
+        return plan, known, {**info, "status": "pending"}
+    note = (FALLBACK_NOTE_BAD.format(today=date.today().isoformat(),
+                                     bad=", ".join(f"{n[:3]}-{n[3:6]}-{n[6:]}" for n in bad_keep))
+            if bad_keep else FALLBACK_NOTE.format(best=best))
+    return fallback_plan, known, {**info, "status": "used", "owner_numbers": sorted(first),
+                                  "note": note}
+
+
 def write_record(rec: dict, plan: dict, *, research: dict, dry_run: bool = True, repost: bool = False,
                  status_line: str = "", known_tiers: dict | None = None,
-                 county_holder: str = "") -> dict:
+                 county_holder: str = "", fallback_plan: dict | None = None) -> dict:
     """`write`: Dial First/Second to the phone list, everything else on the board, with
     our research over SmartSkip. A number leaves the record only after the post is
     confirmed on the board, and only on this deep prospected record.
@@ -553,6 +665,12 @@ def write_record(rec: dict, plan: dict, *, research: dict, dry_run: bool = True,
     try:
         uuid, owner_uuid, crm = _resolve(rec["property_address"], rec["property_city"],
                                          rec["property_state"])
+        fallback = None
+        if fallback_plan is not None:
+            plan, known_tiers, fallback = choose_living_plan(crm, plan, fallback_plan, known_tiers,
+                                                             dry_run=dry_run)
+            if fallback.get("note"):
+                status_line = "\n".join(x for x in (status_line, fallback["note"]) if x)
         # Only SCORED people reach the phone list (2026-10-23 scope); a call-first
         # person outside the scope is named on the board post only.
         people = [p for p in plan["primary"] if p.get("scored", True)] + [
@@ -566,6 +684,14 @@ def write_record(rec: dict, plan: dict, *, research: dict, dry_run: bool = True,
 
         rows = split.phone_rows(_api.get_property(uuid)) if not dry_run else split.phone_rows(crm)
         remove = split.removable_after_post(rows)
+        if fallback and fallback["status"] == "used":
+            # The owner is alive: their own numbers stay even below Dial Second,
+            # and on a living owner's record every number there before this run
+            # is the owner's (Tracerfy/DataSift found it, SmartSkip may not have).
+            before = {sta.norm_phone(p.get("number"))
+                      for p in ((crm.get("owner") or {}).get("phones") or [])}
+            keep = set(fallback["owner_numbers"]) | before
+            remove = [n for n in remove if n not in keep]
         kept = split.on_record_now(rows) - set(remove)
         people_rows = split.people_from_plan(plan, res.get("tiers") or {}, research)
         holder = split.title_holder(_api.get_message_board(owner_uuid)) or county_holder
@@ -601,7 +727,7 @@ def write_record(rec: dict, plan: dict, *, research: dict, dry_run: bool = True,
                 _api.remove_phones(owner_uuid, remove)
                 res["removed"] = remove
         res.update(property_uuid=uuid, rows_before=rows, holder=holder, post_text=text,
-                   people=people_rows)
+                   people=people_rows, family_fallback=fallback, removable=remove)
         return res
     finally:
         _api.set_dry_run(False)

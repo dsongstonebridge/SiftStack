@@ -65,13 +65,36 @@ check("then alive or dead", lines[1] == "STATUS: Bruce Bear: DEAD, died 05/31/20
 check("title holder read off the owner board", s.title_holder(
     [{"message": "x"}, {"message": "DECEDENT" + chr(10) + "  Title Holder of Record: BEAR, BRUCE"}]) == "BEAR, BRUCE")
 gone = s.build_post(old, rows[:1], s.plan_numbers(rows[:1]), owner_of_record="B", statuses=["x"])
+ST = s.STAR
 check("tier survives from the old post after removal",
-      "918-331-7781 (Dial First); 918-336-4181 (Dial Fourth)" in gone)
+      f"{ST} 918-331-7781 {ST} (Dial First); 918-336-4181 (Dial Fourth)" in gone)
 check("one line per person, semicolons, best first",
-      "ELISE BEAR, Daughter: 918-331-7781 (Dial First); 918-336-4181 (Dial Fourth)" in lines)
+      f"ELISE BEAR, Daughter: {ST} 918-331-7781 {ST} (Dial First); 918-336-4181 (Dial Fourth)" in lines)
 check("unscored numbers carry no tier",
       "Bruce Bear, Decedent (traced subject): 918-743-0822; 918-764-9859" in lines)
-check("corrected label replaces SmartSkip's", "WILLIAM BEAR, Died before him (obituary), age 92, TULSA OK: no numbers" in lines)
+check("corrected label replaces SmartSkip's", "William Bear, Died before him (obituary), age 92, TULSA OK: no numbers" in lines)
+
+# Jeff, 2026-12-09: a number on the record AND Dial First/Second is starred every
+# time it appears, and its person's name is in capitals every time. Everyone else
+# SmartSkip sent in capitals is written in normal case, so capitals mean one thing.
+check("legend line explains the stars", f"{ST} number {ST} and a name in capitals = on the record." in lines)
+check("on-record person in capitals in the Traced line too", "Traced: Bruce Bear. Call first: ELISE BEAR." in lines)
+check("board-only relative from SmartSkip's capitals is normal case",
+      any(l.startswith("Jamie Bear, Relative") for l in lines) and "JAMIE BEAR" not in post)
+check("a Dial Fourth number is never starred", f"{ST} 918-336-4181" not in post)
+check("a removed number is never starred", not any(ST in l for l in lines if l.startswith("918-242-3770")))
+not_on = s.build_post(old, rows, plan, owner_of_record="B", statuses=["x"], on_record={"9183364181"})
+check("Dial First but not on the record: no star, no capitals, no legend",
+      ST not in not_on and "Elise Bear, Daughter" in not_on)
+check("nothing starred: still no capitals, so capitals never mislead",
+      "ELISE BEAR" not in s.build_post(old, [], s.plan_numbers([]), owner_of_record="B", statuses=["x"]))
+check("a shared-number reference to a starred number is starred",
+      s.mark_on_record(["Tom Doe, Son, also holds ...7781: 918-555-0101"],
+                       [{"name": "ELISE BEAR", "numbers": [{"number": "9183317781"}]}], {"9183317781"})
+      == [f"Tom Doe, Son, also holds {ST} ...7781 {ST}: 918-555-0101"])
+check("a longer name is a different person",
+      s._caps_name(["John Smith Jr, Son", "John Smith Brown, Nephew", "Owner John Smith, alive"], "John Smith")
+      == ["John Smith Jr, Son", "John Smith Brown, Nephew", "Owner JOHN SMITH, alive"])
 check("people SmartSkip missed are listed", "Barbara, Mother (obituary)" in lines)
 check("number from another skip trace is on the post",
       any(l.startswith("918-242-3770 (Dial Fourth)") and "DataSift" in l for l in lines))

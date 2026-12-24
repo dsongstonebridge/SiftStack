@@ -1905,8 +1905,8 @@ stages:
     transcribe_statuses: [new_lead, Warm Lead, Hot Lead]   # Jeff 2026-12-10: ONLY these, at the call or set within the window after it; not Cold Lead, not No Contact New Lead, no prospect calls
     status_window_minutes: 60
     # Jeff 2026-12-11: Diego's and Jeff's calls are noted from smrtPhone's own transcript (free, needs the
-    # SMRTPHONE_COOKIES secret); anyone else (a cold caller) is transcribed with Gemini via OpenRouter.
-    smrtphone_callers: ["49dc300f-a1e1-422d-a7f6-c78991a40905", "a8b50d91-e051-40fa-975d-b92c8e6b0aa4"]   # Diego, Jeff
+    # SMRTPHONE_COOKIES secret). Jeff 2026-12-24: Frank too; lead notes run on smrtPhone transcripts, not OpenRouter.
+    smrtphone_callers: ["49dc300f-a1e1-422d-a7f6-c78991a40905", "a8b50d91-e051-40fa-975d-b92c8e6b0aa4", "4b88dcbc-18e3-4b14-bdb9-4efae231f748"]   # Diego, Jeff, Frank
     overwrite_fields: false       # a value a person or another stage put in a field is kept; Unknown is replaced
     handoff_statuses: [Hot Lead, underwrite]   # add under_contract and push_deal for the transactions and dispo handoffs (C8.21)
     handoff_delay_minutes: 45     # so the call that made the lead hot is noted first

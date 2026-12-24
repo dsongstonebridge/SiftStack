@@ -51,6 +51,7 @@ The whole team also listens in #ai-team.
 | tax_sale_results | The Knox tax sale results read row by row; every former owner who can still redeem tagged Tax Sale Redemption for the research queue with the deadline on the record, the winning bidders added to the buyer registry as cash buyers. | schedule (07:50 Mon-Fri), ask in Slack | free | live |
 | top1000_refresh | The Top 1,000 owners re-ranked once a month on deal odds (the chance an investor buys one of their houses within six months, learned from what sold), one owner one slot; who would gain and lose the tag is listed, with the ranking as a file. | schedule (1st 00:20), schedule (1st 03:20), schedule (2nd 00:20), schedule (3rd 00:20), ask in Slack | free | live |
 | top1000_feeds | Each morning the county records that arrived since yesterday (condemned, evictions, code violations, tax sale and tax delinquent notices, substitute trustee appointments, new liens) put in the Top 1,000 for its Smarter Contact texts. | schedule (07:35 daily), schedule (21:35 daily), ask in Slack | free | live |
+| dylan_refill | Keeps the cold caller a little ahead of his real pace. Counts the callable Dial 1st/2nd numbers on every call ladder, reads his dials per day from the saved KPI snapshots, works out the fewest records that keep every calling day until the next refill above his pace, picks them from the waiting room (still matching a SiftMap feeder, not traced, not listed or recently sold) and asks in | schedule (06:30 Mon,Thu), ask in Slack | paid, inside the caps | live |
 
 ### Diggs (Research)
 

@@ -31,3 +31,7 @@ shapely>=2.0        # buildable_lots: vacant_land.py's parcel geometry (2.1.2 is
 2captcha-python>=2.0.7   # tulsatax: solves the Tulsa Treasurer's Turnstile captcha (about $0.0015 a solve)
 gspread>=6.0.0       # kpi-engine/fill_sheet.py + kpi-bot (Quinn 3b)
 google-auth>=2.0.0
+# Stonebridge (2026-12-23): Dylan's refill runs Jeff's 'main.py skip-trace' on the box. main.py imports the
+# scraper at load, which imports playwright; the trace never opens a browser, so only the package (no
+# 'playwright install', no browsers) is needed for main.py to load.
+playwright==1.58.0

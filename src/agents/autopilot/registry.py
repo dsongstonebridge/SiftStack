@@ -38,6 +38,8 @@ EXTRA: dict[str, tuple[str, str, str, bool, bool]] = {
     # KPIs, alarms and measurement (plan phase 6, 3.11)
     "alarms": ("alarms", "run_alarms", "free", False, False),
     "goals": ("goals", "run_goals", "free", False, True),
+    # Stonebridge (Jeff 2026-12-23): Dylan keeps the cold caller's lists stocked, ask-first
+    "refill": ("refill", "run_refill", "paid", False, False),
     "dealsource": ("dealsource", "run_dealsource", "free", False, False),
     "cadence": ("cadence", "run_cadence", "free", False, True),
     "coachpick": ("coachpick", "run_coachpick", "free", False, False),

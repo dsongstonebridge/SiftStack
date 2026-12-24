@@ -2647,3 +2647,24 @@ stages:
     schedule: "09:05 Mon"
     summary: Each Monday, last week's cold email numbers (sent, replies, hand raises, bounces, stops) and the leads and ZeroBounce credits left.
     campaign: "Agency queue email 1"
+
+  # ---------------------------------------------------------------- Stonebridge: Dylan (analysis)
+  dylan_refill:
+    kind: refill
+    owner: analysis
+    mode: "live"     # Stonebridge (Jeff 2026-12-23): ask-first. It only STAGES; nothing is spent until a person on
+                     # AGENTS_RELEASERS types "release batch N" then "confirm N". Runs live only where AGENTS_LIVE_STAGES names it.
+    schedule: "06:30 Mon,Thu"     # Jeff 12-23: Monday covers Mon-Wed, Thursday covers Thu-Fri (Monday's own refill feeds Monday)
+    summary: Keeps the cold caller a little ahead of his real pace. Counts the callable Dial 1st/2nd numbers on every call ladder, reads his dials per day from the saved KPI snapshots, works out the fewest records that keep every calling day until the next refill above his pace, picks them from the waiting room (still matching a SiftMap feeder, not traced, not listed or recently sold) and asks in #dylan-data; on a release it runs Jeff's skip-trace pipeline (dry run, then --commit) and reads every record back.
+    channel: dylan-data
+    ladders:
+      - ["P1- 02 Ready to Call", "P1- 03 Call Attempt 1", "P1- 04 Call Attempt 2", "P1- 05 Call Attempt 3", "P1- 06 Call Attempt 4"]
+      - ["P2- 02 Ready To Call", "P2- 03 Call Attempt 1", "P2- 04 Call Attempt 2", "P2- 05 Call Attempt 3", "P2- 06 Call Attempt 4"]
+      - ["FTM- 02 Ready to Call", "FTM- 03 Call Attempt 1", "FTM- 04 Call Attempt 2", "FTM- 05 Call Attempt 3", "FTM- 06 Call Attempt 4"]
+      - ["09 DP R2C", "10 DP Call Attempt 1", "11 DP Call Attempt 2", "12 DP Call Attempt 3", "13 DP Call Attempt 4"]
+    waiting: ["P1- 00 Needs Skipped", "P2- 00 Needs Skipped"]          # traced here, P1 first, newest first
+    foreclosure_waiting: ["FTM- 00 Needs Skipped"]                     # listed only: the daily foreclosure command traces these
+    feeders: ["Absentee + Free & Clear + Other Lien", "Free & Clear + Out-of-State + Tax Delinquent", "Other Lien + Vacant"]
+    floor: 200
+    max_records: 100
+    off_days: ["2026-12-24", "2026-12-25", "2026-12-31", "2027-01-01"]   # no calling (holidays); add days Frank is off

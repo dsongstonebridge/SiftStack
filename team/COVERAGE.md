@@ -38,6 +38,7 @@ Every agent on docs/agents.json (the public org chart), the team workflow that r
 | tax_sale_results | autopilot stage | none: not on the org chart yet |
 | top1000_refresh | autopilot stage | none: not on the org chart yet |
 | top1000_feeds | autopilot stage | none: not on the org chart yet |
+| dylan_refill | autopilot stage | none: not on the org chart yet |
 
 ## Diggs (Research)
 

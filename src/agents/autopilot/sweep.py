@@ -197,7 +197,7 @@ TEAM_REPORT_KINDS = {"auction", "capture", "goals", "callbacks", "contactrate", 
 QUIET_LIVE_KINDS = {"attemptlog", "primaryphone"}
 # Stages that post for themselves: the KPI tracker's sinks keep ONE message a day edited in place and send
 # the run's problems to the issues channel once a day (autopilot/kpisinks.py), so the sweep posts nothing.
-OWN_POST_KINDS = {"kpitracker"}
+OWN_POST_KINDS = {"kpitracker", "refill"}   # refill: Dylan posts his own ask in #dylan-data
 # Live stages whose run IS a list for a person to work today: the 4:30 full-attempt list of the owners
 # still short of a full attempt. On the board their section is the head and the whole list, replaced by
 # every run, never one more line in a log of runs (which would show the head and drop the list).

@@ -51,6 +51,7 @@ RELEASE: dict[str, tuple[str, str]] = {
     "newhire": ("autopilot.newhire", "release"),       # a new hire's day of coaching notes, after the owner reads them
     "closer_text": ("autopilot.handoff", "release"),   # the closer's "I'll call you in a few minutes" text at the handoff
     "curative_mail": ("autopilot.curative", "release"),   # the Curative Title board's letters, one per verified heir
+    "refill": ("autopilot.refill", "release"),           # Stonebridge: Dylan's refill, Jeff's skip-trace pipeline on the approved records
 }
 # Kinds whose release has two steps because a person uploads a file between them: the second step
 # (after the upload) is the confirm with "uploaded".
@@ -59,7 +60,8 @@ LABELS = {"mail": "mail piece(s)", "attempts": "call counter correction(s)", "te
           "leadclock": "card move(s)", "drip": "text(s) and email(s)", "heir_mail": "heir letter(s)",
           "heir_text": "heir text(s)", "obituary_mail": "obituary letter(s)", "probate": "probate change(s)",
           "command": "command(s)", "agency": "owner(s) for the calling agency",
-          "newhire": "day(s) of new hire notes", "closer_text": "handoff text(s)", "curative_mail": "curative letter(s)"}
+          "newhire": "day(s) of new hire notes", "closer_text": "handoff text(s)", "curative_mail": "curative letter(s)",
+          "refill": "record(s) to skip trace and score"}
 
 
 def label(kind: str) -> str:

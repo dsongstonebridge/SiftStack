@@ -130,179 +130,63 @@ CSV files land in `output/` (gitignored). Logs go to `logs/` with timestamped fi
 
 **Date Semantics (build 1.0.30+):** `date_added` = the date WE added the record (the pipeline run date, stamped in `run_enrichment_pipeline`), so a daily run shows today. The legal notice's publication date lives in its own field/column, `date_published` / "Notice Publish Date" (parsed by `notice_parser` / the scraper results grid). PDF/photo imports set `date_added` explicitly (preserved, not re-stamped); CSV re-import preserves both columns. Downstream that needs the filing date (DOD sanity check, DataSift Probate Open Date, the month tag, dedup tie-break) uses `date_published` (fallback `date_added`).
 
-## Tulsa Buyer Finder skill (2026-10-16, built, not yet run on Tulsa)
+## AI team Slack room (#ai-team, LIVE 2026-12-24)
 
-"Find buyers for my deal", "who's buying in 74112", "refresh my buyer list" = the personal skill
-`tulsa-buyer-finder` (live copy `~/.claude/skills/tulsa-buyer-finder/`, backup in
-`skills/tulsa-buyer-finder/`). Read-only SiftMap sweep of single-family sales in the last 12 months,
-ranks business buyers (an ORDER, never a score), CSV + PDF. Proven on Park Hill 74451 (Cherokee
-County) on 2026-10-16: 24 buyers, 241 lookups, zero account changes. Rules: SiftMap only, never CRM
-records; the sweep script has exactly two calls (search, detail); three control searches first;
-stop and report counts before the detail lookups; every paid next step asked first.
+The four agents on the Fly box (`stonebridge-ai-team`, code on branch `roma-agents` in
+`C:\Users\dsong\SiftStack-agents`): **Dylan** (data manager, was Atlas), **Jodee** (research, was
+Diggs, renamed 2026-12-24, not built yet), **Russell** (deals/leads), **Micah** (operations).
+No people talk in #ai-team, so (Jeff 2026-12-24):
 
-## TinStar sheriff-sale check (weekly, 2026-10-21)
+- **A message there that names nobody goes to Micah first.** He answers it or passes it to the
+  agent who owns it. Every pass shows in the thread ("Passing to Dylan: ..."), and an agent can
+  pass it back. Limit 6 passes (`AGENTS_MAX_HOPS`), then whoever has it answers or asks Jeff.
+- **"Hey everyone"** (also "hey yall", "morning everyone", "good evening everyone", a one-letter typo
+  OK) = free roll call (no AI): each agent says "<name> here, ..." from `team/roster.yaml`
+  `introduction:`. Jeff wrote those intros; keep his wording.
+- **Replying under any agent's post, including a scheduled job's report, in any channel** goes to
+  the agent who posted it (unless the reply names another agent), and the agent gets the thread
+  above the reply (Slack `conversations.replies`, free) so it knows what it posted. A later
+  reply in that thread stays with the same agent. Only cost: the normal AI turn, a little bigger
+  for the thread text.
+- Naming an agent first ("Russell, ...") still goes straight to that agent.
 
-`src/tinstar_sale_check.py` + personal skill `tinstar-sale-check` (full rules there) +
-the **auction-date-agent** (`.claude/agents/`), which does this job and nothing else.
-**Posts go on the PROPERTY record's Message Board, NEVER the owner's.** Nothing is ever
-written to an OWNER record unless Jeff explicitly says so (Jeff, 2026-10-21: "We never,
-ever, ever write anything to the owner records without explicitly saying so"). The
-first four posts went to owner boards via `post_message_board` and nobody could see
-them; the team works on the property board. `datasift_api.post_property_message_board`
-/ `get_property_message_board` (`/api/internal/property/{uuid}/message/`, the route
-`probate_pr_note.py` and `obituary_crm_push.py` use; it is NOT in the published
-spec.yaml, which lists only the owner board). **The CRM is otherwise READ-ONLY here**;
-a test fails if the script calls any other DataSift write or any owner-board call. Not on Ty's org chart (Jeff's call).
-Live copies: `~/.claude/skills/tinstar-sale-check/` and `.claude/agents/auction-date-agent.md`
-(`.claude/` is gitignored). Backups committed in `skills/tinstar-sale-check/` (agent under
-`agents/`); after editing a live copy, copy it there and commit. No dist archive on purpose
-(private tool with machine paths; same as tulsa-buyer-finder).
-The Sheriff's "Foreclosure Sales List" (tcso.org -> tinstar.io/reports) lists every
-sale for the next six weeks; a sale date is the first sign an OK foreclosure is really
-going to auction. Each Monday the check marks which CRM records now have one.
+## Micah (the ops agent on the Fly box `stonebridge-ai-team`): standing rules (2026-12-21)
 
-- **Data:** the report page loads `tinstar.io/api/cases`, plain JSON, no login, no
-  CAPTCHA (verified 2026-10-21; ~93 upcoming sales over 7 Wednesdays). The feed also
-  carries bidder names/phones/emails and every case since 2020: only the public-report
-  columns are kept (`KEEP`). Appraisal = `appraisalTinstar` (what the report shows).
-  Zero upcoming sales = failure.
-- **Matching is by ADDRESS** (not every record has a CJ number): one house-number
-  search per sale, compared through `datasift_api._norm_street`. Exactly one record,
-  same street and city = posted to its PROPERTY Message Board (sale date + appraisal + case).
-  Street type/direction/spelling/unit/city differences or two records at one address =
-  FLAGGED, posted only after Jeff confirms (`post --confirm N`) or skipped for good
-  (`dismiss N`). A confirmed or dismissed flag stays that way on later Mondays (the
-  first re-run re-asked about a flag already posted; fixed and tested).
-- **First live run 2026-10-21:** 93 sales (Oct 21 to Dec 2, 6 recalled), 3 exact
-  matches posted (1834 W 64th St, 5334 Redbud Dr, 9243 S 86th E Ave), flag #67
-  (TinStar typo "6306 E 24TH PL ST") posted on Jeff's yes, flag #54 (unit number
-  written differently) dismissed. Those first posts landed on the OWNER boards (the
-  mistake above); all four were re-posted to the PROPERTY boards the same morning and
-  read back: one sheriff-sale post each, newest on the board. The four owner-board
-  posts are listed in `output/tinstar/state.json` under
-  `owner_board_posts_2026_10_21_MISTAKE`.
-- A sale can land on a Thursday: holiday Wednesdays move to the next business day
-  (Nov 11 Veterans Day -> Nov 12). The post prints the real weekday from the date.
-- One post per record per sale date; moved date = change post; recalled after posting =
-  one recall post; every post read back off the board.
-- **Schedule:** Windows task "TinStar sale check Mondays 9 AM" (`tools/register_tinstar_task.ps1`),
-  same triggers as the KPI task (Mon 9 AM, logon, unlock, wake, every 15 min, never
-  wakes the PC), launched hidden via `tools/run_hidden.vbs`. Runs from THIS (foreclosure)
-  worktree with the OneDrive `.venv` python. Done-state `output/tinstar/state.json`.
-  When done it shows a reminder toast (`tools/toast_notify.ps1`) that stays until clicked.
-- `search_by_address` has no retry of its own; one CRM 502 killed the first run.
-  `_search()` retries; a failed lookup is "error", never "not in the CRM", and more
-  than 10% errors fails the run so the next tick retries.
-- The old `src/tinstar_scraper.py` (Playwright + regex guesses, never found the feed)
-  and its `main.py`/`config.py` hooks were deleted (Jeff, 2026-10-21).
+Code: branch `roma-agents` in `C:\Users\dsong\SiftStack-agents`; step log `output/quinn_setup_log.md` there.
+Deploy: `fly deploy -c fly.agents.toml --remote-only` after the selftest. No deploys, restarts or
+secret changes 8 AM-7 PM weekdays unless Jeff okays it.
 
-## Assignee Slack Alerts (LIVE 2026-11-24)
+- **Turning a job on needs BOTH: `mode: "live"` in `team/autopilot.yaml` AND the job's id in the
+  `AGENTS_SCHEDULE_ONLY` Fly secret** (plus `AGENTS_LIVE_STAGES` when it spends). The clock fires
+  only jobs on that list. Missed twice: `new_hire_week` + `coaching_picks` (found 12-21 morning) and
+  `lead_stabm` (live 12-16, never fired at 7:47 until added 12-21; Jeff noticed). After switching a
+  job live, read the box secret back and check the job's next run.
+- **A commit to `roma-agents` is not on Micah until deployed.** Before saying a Micah fix is done,
+  check the box file matches (md5 of `/app/<path>` vs the repo). The 12-21 8 AM cold-call rubric fix
+  sat undeployed until 12-21 afternoon.
+- **The box KPI copy (`kpi-engine/pull_kpis.py` in roma-agents) must match main's.** Micah's KPI
+  keeper tries GitHub (main's copy) first and builds the post on the box when GitHub refuses; as of
+  12-21 its health reads `"via": "box"`, so the BOX copy is what posts. Change main, copy the file
+  to roma-agents, then deploy, or the post does not change.
+- **Diego's calls are left out of the KPI post's call numbers while a cold caller (Frank) is on the
+  team** (Jeff 12-21): `calls_left_out` in `pull_kpis.py`. Details in `docs/claude/kpi.md`.
 
-When a DataSift property is assigned to Diego or Jeff, a private Slack channel gets an
-instant alert tagging them, with the address, owner and a link
-(`https://app.reisift.io/records/properties/<uuid>/details`). Runs with Jeff's PC off.
+## Every program-made message board post is SIGNED (Jeff, 2026-12-21, standing rule)
 
-```
-DataSift sequence (trigger property.assigned, condition assignee = X)
-  -> "Send a webhook" action -> Google Apps Script web app -> Slack incoming webhook
-```
-
-- **Sequences** "Assignee alert - Diego" and "Assignee alert - Jeff" (default folder), created
-  over the API (`POST /api/internal/sequence/`, which works). Shapes, read out of the app's own
-  `main.min.js` and verified by read-back:
-  trigger `property.assigned`; condition
-  `{"condition":"equals_to","payload":{"field":"assigned_to","label":"property.assignee","value":"<user uuid>","resource":true}}`;
-  action `{"action":"send-webhook","payload":{"label":"send.webhook","webhook_uuid":"<uuid>"}}`.
-  Unassigning does not fire it (condition fails).
-- **Webhooks** "Assignee alert Diego" / "Assignee alert Jeff": one per person, added BY JEFF in the
-  app (Settings > Integrations > Webhooks). DataSift's acceptable-use page lists creating webhooks
-  as app-only, so never create them by API or Playwright, even though
-  `/api/internal/integration/webhook/` answers. Same Apps Script URL, differing only in the end:
-  `?k=<token>&who=diego` or `&slack=<Slack member id>`.
-- **Apps Script** (Jeff's Google account, script.google.com): secret-free copy in
-  `deploy/assignee_alert_webhook.gs`; the live copy with the Slack URL + token is gitignored at
-  `output/assignee_alert_webhook.gs`. Checks the `?k=` token (Apps Script cannot read headers, so
-  the Ed25519 signature is not verifiable), dedupes on `event_id` (CacheService), and posts
-  `webhook.test` events raw with no mention. Google answers POSTs with a 302; DataSift logged it as
-  success, 1 attempt. **Updating the script: Deploy > Manage deployments > pencil > New version.
-  "New deployment" makes a new URL and breaks every webhook.**
-- **The Slack webhook must point at a CHANNEL the person is in (fixed 2026-11-25).** The first
-  webhook link was made for the Slack app's own messages window, not a channel: the alert
-  rendered "@Diego Hoemann" but only Jeff could see it, so Diego's phone never buzzed, and
-  Slack offers no way to add people there. Fix: a private channel with Jeff + Diego, and a NEW
-  incoming webhook for it in the SAME Slack app (api.slack.com/apps > the app > Incoming
-  Webhooks > Add New Webhook > pick the channel). Each webhook link is tied to one place, so
-  adding the app to a channel does not move an old link. Keep the app: it owns the link. The
-  new URL is in `.env` `ASSIGNEE_SLACK_WEBHOOK` and the Apps Script's `SLACK_WEBHOOK` (Jeff
-  redeployed as New version). Touched nothing in DataSift. The old link is unused, harmless.
-- **Checking a delivery:** `GET /api/internal/property/{uuid}/logs/` shows
-  `property.webhook.delivery.success` with `status_code` and `attempts`.
-- **Adding a person:** Jeff adds a webhook with `&slack=<member id>`; clone a sequence with their
-  user uuid. No script edit. Test by unassigning one of their properties and assigning it back.
-- **Known behaviour:** bulk-assigning N properties sends N messages. If the Slack webhook or a
-  sequence is turned off, alerts stop silently (the script still answers DataSift 200).
-- **Changes made BY a sequence do not seem to fire other sequences.** "Assignee alert - Jeff"
-  showed only our 2 test runs even though "Call New Lead" had moved many records to Jeff. So a
-  record a sequence assigns gets no Slack alert. Jeff accepted this (Eric almost always assigns
-  by hand), so no webhook step was added to Call New Lead.
-- **"Call New Lead" assigned every new lead to JEFF (fixed 2026-11-25).** The Lead Management
-  sequence (uuid `78ff451b-...`, trigger: status changes to New Lead) has had a
-  `property-assign` step set to Jeff since it was built on 2026-06-02. When Eric assigned Diego
-  and then set New Lead, the sequence put the record on Jeff in the same second, so the CRM
-  disagreed with Diego's alert. Diego had been moving some back by hand. Jeff's rule: **every
-  new lead goes to the lead manager (Diego today)**. Only that one value changed, Jeff -> Diego,
-  via `PATCH /api/internal/sequence/{uuid}/` with `{"actions": [...]}` (the full list sent back
-  with one value swapped). All 40 sequences were diffed before and after, and that value is the
-  only difference. Backups are in `output/backups/*_2026-11-25.json`. The task this sequence
-  creates (task preset "Call New Lead") was already assigned to Diego. Jeff went through the
-  records the sequence had moved and reassigned them by hand on 2026-11-25. 4 went back to
-  Diego, and the rest stay on Jeff on purpose. **Lead flow (Jeff): every new lead goes to Diego,
-  the lead manager, first, and Jeff takes it over after.** So a lead sitting on Jeff later is
-  normal, not a bug to flag. **When the lead manager changes, update this step.** A sequence keeps no edit
-  history, so a record's `/logs/` (events with `extra_info.source.title`) is the only way to
-  see what a sequence did.
-- `src/assignee_alerts.py` is the earlier polling version (every 15 min, needs the PC). Its
-  Windows task "Assignee alerts" is DISABLED, kept as a fallback; enabling it double-alerts.
-
-## Incomplete / trust owners -> a person's name (Jeff's method, first run 2026-12-18)
-
-"Fix the trust owners in <preset>" / "the incomplete records" = this method, done by hand with
-Jeff on preset "P1- 00 Needs Skipped" (38 records, 22 incomplete; 20 renamed, 1 deleted on
-his say, 1 special needs trust left alone). **Jeff's standing rule: when this is handed to an
-AI agent (likely Atlas, the data manager), it must do EXACTLY these steps on his behalf**, and
-still stop for his numbered answers. Jeff explicitly OK'd these owner-record edits; the
-"never write to owner records" rule still applies to everything else.
-
-1. Read ONLY the preset Jeff names (never sweep the account). Incomplete = owner `type` not
-   `person` (trust, incomplete, single-name).
-2. Name sources, in order: the trust name itself ("Smith John Rev Trust" -> John Smith; "Ttee"
-   = the trustee; two people -> the first named); then the Tulsa Assessor owner of record
-   (OwnerName1/2: "c/o James & Linda ...", "FBO <name>", full names for single-name records);
-   then the Assessor Sales/Documents deed history (`tulsa_assessor.get_parcel_sales_history`)
-   for insider transfers, e.g. a $0 quit claim from the couple into their family trust.
-3. Free death check (`src/obituary_check.py`, search the mailing-address state, and read any
-   Tulsa funeral-home hit, e.g. Floral Haven) on every name BEFORE the table, not after the
-   edit. "No record found" is not proof of life. On 12-18 it ran after the edit and found 2 of
-   17 names already dead (a trust's first-named husband who died in 2018; a widow who died in
-   2024): a dead first-named person -> propose the living co-trustee/spouse; no living person
-   named -> it is an heir case, say so in the table.
-4. ONE numbered table, most obvious first: A one person named / B two+ people / C judgment
-   call / D no person. Wait for Jeff's answers by number.
-5. Edit only what he approves: `datasift_api.update_owner_name(first, last)` with the trust
-   name KEPT in `company` (so type often stays "trust"); mailing address, phones, tags, status
-   untouched. Back up each owner first, skip if it changed since read, read back owner AND
-   property. A shared owner record (one trust, several houses) is one edit.
-6. One PROPERTY Message Board post per property (also on ones checked but not changed),
-   starting "OWNER NAME UPDATE <date>.": was -> now, where the name came from, and every
-   spouse / co-trustee / co-owner found on the trust or deeds. Read each back.
-7. No trustee anywhere: the deed picture via LOCCAT in Chrome
-   (`ais-usc-tulsacounty-web.azurewebsites.net/ParcelDocuments?parcel=<acct without R>`),
-   only with Jeff's yes that session. Delete only records Jeff names (confirm, then 404 read-back).
-
-Judgment calls Jeff accepted: special needs trust = leave alone (the named person is usually
-the beneficiary, not the decision maker); "Equity Trust Company Custodian FBO X" = X (a
-self-directed IRA investor). The record list and backups stay out of the repo (owner data):
-`output/backups/p1_trust_owner_backup_2026-12-18.json`.
+Every post goes out under one CRM user's API key, so a program's note looked like a person wrote it.
+**Any message board post (property or owner) that a person did not type starts with "<name> here,"
+on its own first line:** an agent on Micah's box signs as itself (Atlas, Diggs, Russell, Micah; a
+box job with no agent = Micah); anything run on this PC or by Claude in a session signs "Claude here,".
+- Built once, in `src/board_sign.py`, called by every CRM connection that writes a board
+  (`datasift_api._request`, `datasift_api_upload.Api.call`, `sms_agent/crm_standalone`). The box
+  worker sets the agent per task (`agents/worker.py run_task`); a released script gets
+  `AGENTS_BOARD_SIGNER`. Never hand-write the signature into a post, and never add a new CRM client
+  that posts to a board without calling `board_sign.sign_request` / `strip_response`.
+- Board READS come back with our signature taken off (kept in `signed_by`), so every "is my post
+  already there?" check compares bare text and an old unsigned post still counts. People's posts are
+  never changed; only our names (Claude, Micah, Atlas, Diggs, Russell, Quinn) are stripped.
+- Left out on purpose: the dialer's note box (`src/dialer/sift.py`): a caller types those.
+- Old posts are not re-signed. Tests: `agents/selftest_boardsign.py` (roma-agents).
 
 ## Backup / safety net (set up 2026-11-24/25)
 
@@ -359,7 +243,7 @@ From Call coaching (docs/claude/datasift.md, "Tulsa call coaching"):
 
 From Probate (docs/claude/probate.md): "SmartSkip: one order, paid from the balance, never the card (2026-11-02)" and "Never deep prospect a record whose number was ever Primary (Jeff, 2026-12-10)" are hard rules; read those subsections before any SmartSkip order or deep prospect.
 
-Deep prospecting Trestle scope (Jeff, 2026-12-18; details in docs/claude/ty-upstream.md, "Trestle scope"): a living owner scores only the owner + spouse, BUT when the owner is alive or not verified and none of the owner + spouse numbers is Dial First/Second (and the record has no Dial First/Second from any other source), `deep_prospect_run.py finish` automatically scores close family too: parents, children, siblings, never in-laws or catch-all relatives. The property board post and the PDF say "CLOSE FAMILY ADDED" and why, and the owner's own numbers are never removed. It came from Jeffrey Whitewater. On 12-18 it was back-applied to Whitewater, Thang Lian Khup, Mitchell Hauke, Michael Monroe, Rebecca Harris and Claude Slayton (40 numbers, about $0.60). Wanda Figueroa had no close-family numbers to score.
+Deep prospecting Trestle scope (Jeff, 2026-12-18; details in docs/claude/ty-upstream.md, "Trestle scope"): a living owner scores only the owner + spouse, BUT when the owner is alive or not verified and none of the owner + spouse numbers is Dial First/Second (and the record has no Dial First/Second from any other source), `deep_prospect_run.py finish` automatically scores close family too: parents, children, siblings, never in-laws or catch-all relatives. The property board post and the PDF say "CLOSE FAMILY ADDED" and why, and the owner's own numbers are never removed. It came from Jeffrey Whitewater. On 12-18 it was back-applied to Whitewater, Thang Lian Khup, Mitchell Hauke, Michael Monroe, Rebecca Harris and Claude Slayton (40 numbers, about $0.60). Wanda Figueroa had no close-family numbers to score. **Extended 2026-12-21 (Jeff):** a Dial First/Second number callers marked **Wrong or Dead** counts as no number, so when every one of them goes bad, close family is scored the same way; and a relative aged **100+** is never scored (likely dead; `--score` still forces one in). **The re-check is AUTOMATIC: Jeff's standing yes (2026-12-21) covers this one Trestle spend without asking.** Limits: living or not-verified owners of deep-prospected records only (the run folders, never an account sweep), only when every Dial First/Second on the record is marked Wrong or Dead, close family only (parents, children, siblings; never in-laws, catch-all relatives, research-ruled-out people or anyone 100+), ~$0.015 a number, only numbers never scored before (old scores are read off the board post). `python src/deep_prospect_run.py recheck` (dry run) / `--commit`; Windows task "Deep prospect family re-check daily" (`tools/register_dp_family_recheck_task.ps1`) runs `recheck --scheduled` from SiftStack-deepprospect once a day, one write attempt per record per day, two in all, and a toast when family is added. Results in `output/deep_prospect/family_recheck.json`. First live run 2026-12-21: 6 records, 44 numbers, ~$0.65, every board read back. **Jeff: this job moves to Diggs (skip trace / Trestle agent) when Diggs is built; the Windows task is the stopgap until then.** Tests: `tests/test_dp_family_recheck.py`.
 
 ## Moved reference: topic files (NOT loaded at startup)
 
@@ -369,39 +253,10 @@ Moved word for word, nothing deleted. Open the file when a task touches the topi
 - `docs/claude/probate.md`: Tulsa Probate Pipeline (OSCN), all subsections. Open for any probate run or probate code.
 - `docs/claude/kpi.md`: Tulsa KPI Engine + KPI Bot. Open for KPI posts, the sheet, or the Windows trigger task.
 - `docs/claude/datasift.md`: Knox FTM pull + DataSift API upload contract, Call Coaching Engine, the Offer Sheet, THE WORKING PIPELINE (capability table, negative findings 1-16, spend and verification discipline) and the REST API gotchas (incl. the superseded 2026-08-19/20 investigation). Open before touching any DataSift API code or when a DataSift call behaves strangely.
+- `docs/claude/ops-tools.md`: Tulsa Buyer Finder, TinStar sheriff-sale check, Assignee Slack Alerts. Open for any of those three tools.
+- `docs/claude/trust-owners.md`: Jeff's exact method for incomplete / trust owners -> a person's name ("fix the trust owners in <preset>"). Open before doing it; an AI agent must follow it exactly.
+- Also moved 2026-12-24: Text Reply Playbook (end of `docs/claude/sms-agent.md`); DataSift Key Files, CSV columns, Contact Logic, Post-Upload, CLI Flags, Environment Variables (end of `docs/claude/datasift.md`).
 - `docs/claude/ty-upstream.md`: Ty's upstream sections (list below).
-
-## Text Reply Playbook (Word doc for callers, started 2026-10-13)
-
-"Edit the text reply doc" / "the reply playbook" means
-**`C:\Users\dsong\OneDrive\Desktop\Text Reply Playbook.docx`**. It is the team's
-copy-paste guide for answering seller text replies. It is deliberately NOT in
-this repo (the repo is public and this is a team document); it syncs through
-OneDrive.
-
-- **Jeff writes the responses, not Claude.** He rejected a version where I
-  filled them in. Only add response text when he dictates it or explicitly asks
-  for a draft.
-- **Seven types, in this order:** 1 in the process of a loan modification,
-  2 not right now, 3 call this other person or number, 4 it's not for sale,
-  5 unreasonably high asking price, 6 already have a buyer, 7 listed or going
-  to list it. He found a 15-type version "wayyy too broad"; add a type only
-  when he asks.
-- **Keep it visually simple:** title + one grey line, then per type a bold
-  numbered heading, the real replies in small grey italics, a bold "Response"
-  label with blank lines under it, a bold "Then" label, and a thin grey rule
-  between types. No tables, shaded boxes, quick finder or change log (all
-  removed at his request).
-- Example replies come from real inbound texts (`messages` table,
-  `direction='in'`, in `output/sms_agent/sms_agent.db`), with names and
-  numbers replaced by `[name]` / `[number]`.
-- **Editing safely:** the file now holds Jeff's own writing, so EDIT IT IN
-  PLACE with python-docx (`.venv`), never regenerate it from a script, or his
-  responses are wiped. Read it first and show him what is there. Word holds an
-  exclusive lock: if the save raises PermissionError, ask him to close Word
-  rather than force-closing it. After saving, open it for him
-  (`Start-Process` on the path) and give the link as
-  `[Text Reply Playbook.docx](file:///C:/Users/dsong/OneDrive/Desktop/Text%20Reply%20Playbook.docx)`.
 
 ## DataSift.ai (REISift) Integration
 
@@ -645,49 +500,6 @@ gate.
 
 **apiv2 JWT (shared with the Deal Room project):** any script hitting `apiv2.reisift.io` reads the shared auth store at `Deal Room Coaching Call/_api/clients/config/reisift_auth.json` (`datasift-admin` = staff ty+1, ~48h access token; NEVER hardcode a Bearer in SiftStack). Refresh: app.reisift.io DevTools -> Copy as cURL -> `python _api/clients/reisift_auth.py add datasift-admin <jwt>` (run with `PYTHONIOENCODING=utf-8`; the checkmark-glyph crash after "saved account" is cosmetic, the save succeeded). Then re-impersonate before client-account calls. Last refresh 2026-07-21, exp 2026-07-23 19:41 UTC.
 
-### Key Files
-- `src/datasift_formatter.py` — Transforms `NoticeData` → DataSift CSV (76 columns) and, via `build_api_payload()`, the REST API's create-property payload shape
-- `src/datasift_api.py` — REST API client (Open API key auth): properties, owners/phones, tags, lists, notes, custom fields, skip trace, phone tags, filter presets, SiftMap
-- `src/datasift_uploader.py` — Both the API-based functions (default) and their original Playwright implementations (kept as `*_playwright()` rollback functions, not dead code) — upload, **enrich**, skip trace, phone read, phone tags, preset discovery, plus the still-Playwright-only sequence/preset-exclusion/SiftMap-sold workflows
-- `test_datasift_api.py` — Phase A proof harness: create/tag/notes/custom-field/skip-trace/phone-tag round trip against throwaway test records
-- `test_datasift_cutover.py` — Phase B proof: the shared `upload_to_datasift()`/`skip_trace_records()`/`read_record_phone_numbers()`/`upload_phone_tags()` functions end to end
-- `test_datasift_upload.py` — Headed browser test (legacy Playwright upload + enrich + skip trace)
-- `test_manage_presets.py` — Headed browser test (preset discovery + sold exclusion + sequence creation)
-- `test_manage_sold.py` — Headed browser test (SiftMap sold property tagging)
-
-### CSV Column Structure (76 columns — CLAUDE.md said 42 through 2026-08-19; verify against `DATASIFT_COLUMNS` in `datasift_formatter.py` if this drifts again)
-- **Core auto-mapped (12):** Property Street/City/State/ZIP, Owner First/Last Name, Owner Type, Company Name, Mailing Street/City/State/ZIP
-- **Phone/Email (14):** Phone 1-9, Email 1-5 (Tracerfy skip trace output)
-- **Tags/Lists/Notes (3)**
-- **Built-in fields (18):** Estimated Value, MSL Status, Last Sale Date/Price, Equity Percentage, Tax Deliquent Value, Tax Delinquent Year, Tax Auction Date, Foreclosure Date, Probate Open Date, Personal Representative, Parcel ID, Structure Type, Year Built, Living SqFt, Bedrooms, Bathrooms, Lot (Acres)
-- **Custom fields (16):** Notice Type, County, Date Added, Owner Deceased, Date of Death, Decedent Name, Decision Maker, DM Relationship, DM Confidence, DM 2/3 Name/Relationship, Obituary URL, Source URL, Notice Screenshot
-- **Deep prospecting (10):** DM 1/2/3 Status, DM 1 Source, Heir Count, Heirs Living, Signing Chain Count/Names, DM Confidence Reason, Data Flags
-- **Entity research (3):** Entity Type, Entity Contact, Entity Contact Role
-
-### Contact Logic
-- **Deceased owners:** Contact = decision maker (first/last name + mailing address from DM)
-- **Living owners:** Contact = property owner (owner mailing address, falls back to property address)
-
-### Post-Upload: Enrich + Skip Trace
-
-After upload, the pipeline runs two DataSift actions, both ON by default when `--upload-datasift` is set:
-
-1. **Enrich Property Information** (REST API as of 2026-08-26, scoped — see the REST API section; `enrich_records_playwright()` kept as rollback): Adds SiftMap property data (beds, baths, Zestimate, sqft, sale history) to uploaded records. **Owner enrichment is ON by default as of 2026-09-24, gated per record** — it is the only way to get a real mailing address, and the petition's person name is restored afterwards so nothing is lost. See "Enrich toggles" below.
-2. **Skip Trace** — see "THE WORKING PIPELINE" above. Scoped over the REST API; `properties` must be nested inside `query.must` or it goes account-wide. Always `estimate_skip_trace()` first. Runs asynchronously — verify via `has_phones`/`skiptraced` on a re-read or `datasift_api.get_skip_trace_stats()`, not the submit call's response alone.
-
-   **THIS SPENDS REAL MONEY. Corrected 2026-08-21 — this file previously claimed an "unlimited plan ($97/mo)", which is wrong.** The account runs on **prepaid credits**, so every submitted record draws down a finite balance and an over-large or repeated submission is unrecoverable spend. Treat it as a billed action under the no-unapproved-spend rule: never submit speculatively, never submit test/throwaway records, and never re-submit a batch to "make sure" — check `skiptraced`/`has_phones` first. Note that `skip_trace` defaults to **True** in `upload_to_datasift()` and its variants, so an upload spends credits unless `--no-skip-trace` is passed. `submit_skip_trace()` logs the record count as billable before sending; there is no server-side balance check available, so the count in that log line is the only pre-flight signal.
-
-Both run in background — tracked in Activity tab.
-
-### CLI Flags
-```bash
-python src/main.py daily --upload-datasift        # upload + enrich + skip trace
-python src/main.py daily --upload-datasift --no-enrich       # upload only, skip enrichment
-python src/main.py daily --upload-datasift --no-skip-trace   # upload + enrich, skip skip trace
-python src/main.py daily --notify-slack            # send run summary to Slack/Discord
-python src/main.py daily --deep-heirs               # resolve deceased-owner heirs via Enformion ($0.10/match DataSift rate, ~$0.35 rack)
-```
-
 ### Single-Command Pipeline: `skip-trace --create` (build 1.0.35+)
 
 **THIS IS THE ONLY DataSift pipeline. There is no other one to reach for.** Runs raw-CSV-to-scored-and-tagged in one command: create (bulk-create + petition notes + custom fields + lists) → API enrich → Tracerfy → DataSift skip trace → Trestle scoring → phone tags (source + tier) → Message Board. **Dry run by default; `--commit` is the spend gate.** Drop `--create` when the records already exist in the CRM. Built from the manual trial-run pipeline proven live in the 2026-08-13/14 session; every step reuses the same functions (`upload_to_datasift()`, `read_record_phone_numbers()`, `run_phone_validation()`, `upload_phone_tags()`), not a reimplementation. As of build 1.0.34, `upload_to_datasift()`, `skip_trace_records()`, `read_record_phone_numbers()`, and `upload_phone_tags()` are the REST API versions — same functions, same signatures, same per-record safety discipline (no bulk selection, exact-match lookup before any write), now backed by direct API calls instead of Playwright clicks. `enrich_records()` is also the REST API version as of 2026-08-26, so this pipeline no longer launches a browser at all.
@@ -732,12 +544,6 @@ origin is unknown), so a second pass over an already-traced record appends
 `Pre-existing` beside the real `Tracerfy`/`DataSift` tag. Phone tags are
 append-only, so that permanently muddies the provider comparison the tags exist
 to produce.
-
-### Environment Variables
-- `DATASIFT_API_KEY` — REST API Open API key (build 1.0.34+, early access) — required for upload/tags/notes/custom-fields/skip-trace/phone-tags/`discover_presets()`
-- `DATASIFT_EMAIL` / `DATASIFT_PASSWORD` — **required for the API path too**: `bulk_create_properties()` needs a Bearer JWT minted from these via `POST /api/token/`, so an API-only run still depends on them. Also used by the remaining Playwright paths (`create_sold_sequence()`, `update_all_presets_sold_exclusion()`, `manage_sold_properties()` (SiftMap)) and as a rollback for any `*_playwright()` function. Must resolve to the same user as `DATASIFT_API_KEY` — compare `whoami()` **uuid**, not email.
-- `SLACK_WEBHOOK_URL` — Slack/Discord webhook for run summaries
-
 
 ## Moved reference: Ty's upstream sections (NOT loaded at startup)
 

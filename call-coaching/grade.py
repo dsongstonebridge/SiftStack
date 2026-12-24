@@ -134,7 +134,7 @@ def transcript_quotes(report_body: str) -> list[str]:
         if head.startswith(("TOP 3 STRENGTHS", "TOP 3 IMPROVEMENT", "WHAT HAPPENED", "ONE FIX",
                             "CRITERION SCORES", "OPENER", "PILLAR", "UMBC")):
             section = head
-        elif head.startswith(("ONE DRILL", "SCORES", "CONVERSION ATTEMPT", "```")):
+        elif head.startswith(("ONE DRILL", "SCORES", "CONVERSION ATTEMPT", "CRM DISPO", "```")):
             section = "skip"
         if section == "skip" or not section:
             continue
@@ -196,6 +196,8 @@ def check_report(path: Path, call: dict | None) -> list[str]:
     for k, v in crit.items():
         if v is not None and (not isinstance(v, int) or not 0 <= v <= 5):
             errs.append(f"criterion {k} score {v!r} must be a whole number 0-5 or null")
+        elif v is not None and k in spec.get("binary", ()) and v not in (0, 5):
+            errs.append(f"criterion {k} is right (5) or a mistake (0), JSON has {v}")
 
     if ctype == "short":
         short = spec["short"]
@@ -252,6 +254,8 @@ def check_report(path: Path, call: dict | None) -> list[str]:
                             f"categories), JSON has {got}")
         if not re.search(r"(?i)N/A criteria and weight redistribution\s*:", body):
             errs.append("missing the line 'N/A criteria and weight redistribution: ...'")
+        if spec.get("crm_evidence") and not re.search(r"(?m)^\s*CRM DISPO\b", body):
+            errs.append("missing the CRM DISPO table (run dispo_check.py for this call)")
         if pipe == "closing":
             flag = js.get("ok_disclosure_missed", "absent")
             if flag == "absent":
@@ -275,6 +279,10 @@ def check_report(path: Path, call: dict | None) -> list[str]:
         want = "N/A" if v is None else str(v)
         if (score or "").upper().replace("NA", "N/A") != want:
             errs.append(f"table shows {k} = {score}, JSON has {want}")
+        if k in spec.get("crm_evidence", ()):
+            if not re.match(r"(?i)\s*(crm|n/a)\s*:", evidence):
+                errs.append(f"criterion {k} evidence must start with CRM: (what DataSift shows) or N/A:")
+            continue
         if not QUOTE.search(evidence) and not re.match(r"(?i)\s*(absent|n/a)\b", evidence):
             errs.append(f"criterion {k} evidence must quote the call or start with ABSENT: / N/A:")
 

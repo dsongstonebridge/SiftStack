@@ -22,6 +22,8 @@ from typing import Optional
 
 import requests
 
+import board_sign
+
 log = logging.getLogger(__name__)
 
 BASE = "https://apiv2.reisift.io"
@@ -78,6 +80,9 @@ class StandaloneCRM:
         timeout: float = 30.0,
     ) -> dict:
         url = self._base + path
+        # Jeff 2026-12-21: a program's message board post is signed; board reads come back unsigned.
+        if not method_override:
+            body = board_sign.sign_request(method, path, body)
         for attempt in range(4):
             self._throttle()
             headers = self._headers()
@@ -126,7 +131,8 @@ class StandaloneCRM:
             if not resp.content:
                 return {}
             try:
-                return resp.json()
+                got = resp.json()
+                return got if method_override else board_sign.strip_response(method, path, got)
             except ValueError:
                 return {}
         raise StandaloneCRMError(f"gave up after retries on {method} {path}")

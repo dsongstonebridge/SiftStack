@@ -35,7 +35,7 @@ QUEUE_JSON = OUT / "grading_queue.json"
 BUSINESS_TZ = ZoneInfo("America/Chicago")
 CALLING_START = "2026-09-28"               # consistent calling began; nothing useful before
 
-PIPELINES = ("cold_call", "lead_management", "combined", "closing")
+PIPELINES = ("cold_call", "relative_call", "lead_management", "combined", "closing")
 
 # Windows consoles default to cp1252; force utf-8 so names and quotes never crash a run.
 for _s in (sys.stdout, sys.stderr):

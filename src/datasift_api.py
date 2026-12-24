@@ -80,6 +80,8 @@ from typing import Any
 
 import requests
 
+import board_sign
+
 import config
 
 logger = logging.getLogger(__name__)
@@ -215,6 +217,9 @@ def _request(method: str, url: str, *, json_body: Any = None,
     """
     if mutating is None:
         mutating = method.upper() in _MUTATING_METHODS
+    # Jeff 2026-12-21: a program's message board post is signed ("Claude here,"); a board read comes back
+    # with our signatures taken off, so every "already posted?" check keeps comparing the bare text.
+    json_body = board_sign.sign_request(method, url, json_body)
     if _DRY_RUN and mutating:
         logger.info("DRY RUN - would %s %s%s", method, url,
                      f" body={_json.dumps(json_body)[:300]}" if json_body is not None else "")
@@ -272,7 +277,7 @@ def _request(method: str, url: str, *, json_body: Any = None,
             )
         if resp.status_code == 204 or not resp.content:
             return None
-        return resp.json()
+        return board_sign.strip_response(method, url, resp.json())
     raise DataSiftAPIError(f"Gave up on {method} {url} after {max_retries} attempts (rate limited)")
 
 

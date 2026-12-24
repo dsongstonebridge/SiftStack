@@ -949,6 +949,23 @@ and only for:
   family numbers to score). A dry run whose owner numbers are not scored yet prints
   `PENDING` with the family round's count and cost (that is the most it can spend);
   `--commit` scores the owner + spouse first and only then decides.
+  **Extended 2026-12-21 (Jeff):** Dial First/Second numbers callers marked Wrong or Dead
+  count as no number (No Answer does not), relatives aged 100+ are never scored, and the
+  re-check runs by itself every day (`deep_prospect_run.py recheck --scheduled`, Windows
+  task "Deep prospect family re-check daily"). Jeff's standing yes covers that Trestle spend
+  with no asking, within these limits: living / not-verified owners of deep-prospected
+  records only, every Dial First/Second marked Wrong or Dead, close family only, never 100+,
+  never a person research ruled out (dead, not_family, a label saying "not scored", or
+  `--no-score`, which `finish` now saves as `finish_args` in state.json), never a number
+  scored before (old runs saved blank tiers, so tiers are read off the board post, only to
+  avoid paying twice, never to tag a number). Post starts "CLOSE FAMILY ADDED (<date>)",
+  naming the bad numbers. One write attempt per record per day, two in all. First found on
+  a record (property uuid ae4598e4) whose Dial First was Wrong and both Dial Seconds Dead; its only
+  family were "parents" aged 109/105 (now excluded) and a same-name relative the research
+  ruled out, so nothing to add. Dry run 12-21: 149 records checked, 138 still have a working
+  Dial First/Second, 6 to add (44 numbers, ~$0.65), 5 with no family to add. Run live the
+  same evening on Jeff's yes; all 6 boards read back with one CLOSE FAMILY ADDED post each.
+  **Owner: Diggs when built (Jeff, 2026-12-21); the Windows task is the stopgap.**
 - **Deceased owner:** never the dead owner's own numbers; close family only: spouse,
   children, parents, siblings, PR. No catch-all relatives, no in-laws.
 "Deceased" means deceased by Claude's research first (obituary, probate, board,

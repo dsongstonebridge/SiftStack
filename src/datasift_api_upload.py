@@ -35,6 +35,8 @@ import time
 import urllib.error
 import urllib.request
 
+import board_sign
+
 BASE = "https://apiv2.reisift.io"
 CREATE_ROUTE = "/api/internal/property/"   # verified open 2026-09-05
 LEGACY_CREATE_ROUTE = "/property/"          # Open API; 403 for everyone since 2026-09-01
@@ -128,6 +130,9 @@ class Api:
         # JWTs are short-lived; refresh transparently rather than dying mid-run.
         if time.time() - self.minted > 1800:
             self._mint()
+        # Stonebridge (Jeff 2026-12-21): a program's message board post is signed ("Claude here,") and
+        # a board read comes back with our signatures taken off, so dedupe checks compare bare text.
+        body = board_sign.sign_request(method, path, body)
         data = json.dumps(body).encode() if body is not None else None
         hdrs = {"Authorization": "Bearer " + self.token,
                 "Content-Type": "application/json"}
@@ -136,7 +141,8 @@ class Api:
         try:
             with urllib.request.urlopen(req, timeout=60) as r:
                 t = r.read().decode()
-                return json.loads(t) if t.strip().startswith(("{", "[")) else t
+                got = json.loads(t) if t.strip().startswith(("{", "[")) else t
+                return board_sign.strip_response(method, path, got)
         except urllib.error.HTTPError as e:
             if e.code == 401 and _retry:
                 self._mint()

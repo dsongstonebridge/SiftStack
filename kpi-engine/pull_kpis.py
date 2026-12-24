@@ -73,6 +73,16 @@ DEFAULT_BENCHMARKS = {
                       "Cold Lead", "Warm Lead", "Hot Lead", "Ghosting Lead"],
     "qualified_statuses": ["Cold Lead", "Warm Lead", "Hot Lead"],
     "excluded_callers": [],
+    # Calls these people make or answer are left out of the CALLS numbers (dials, dial hours,
+    # reached, conversations, talk time, records reached out to, contact rate) and their BY CALLER
+    # dial line. Their Correct marks and the leads they set still count. Jeff, 2026-12-21: Diego
+    # is the lead manager, not a cold caller, and his calls muddy the cold-call stats while a cold
+    # caller (Frank) is on the team. Empty this list to count Diego's calls again.
+    # Matched on the name (DataSift and smrtPhone) or the login email, any capital letters.
+    "calls_left_out": ["Diego Hoemann"],
+    # Jeff 2026-12-23: a lead set by someone else still goes to the cold caller who talked to the owner
+    # in the days before and wrote that conversation up on the property's Message Board.
+    "lead_credit_days": 7,
 }
 
 CORRECT_STATES = {"CORRECT", "CORRECT_DNC"}
@@ -282,17 +292,30 @@ def local_dt(ts: str, tz):
         return None
 
 
+def _login(email) -> str:
+    """One spelling per person. smrtPhone sent Frank's login as "Getsumkiko@..." and
+    DataSift as "getsumkiko@...", so his 12-18 dials and his 9 Correct marks landed on two
+    rows (Jeff, 2026-12-21). Every caller/author key goes through here."""
+    return str(email or "").strip().lower()
+
+
 def caller_of(ev):
     call = (ev.get("payload") or {}).get("call") or {}
     if call.get("direction") == "inbound":
         return ("inbound", "Inbound")
     eu = call.get("external_user") or {}
-    return (eu.get("email") or "unknown", eu.get("name") or eu.get("email") or "Unknown")
+    return (_login(eu.get("email")) or "unknown", eu.get("name") or eu.get("email") or "Unknown")
+
+
+def calls_left_out(bench: dict, *who) -> bool:
+    """Is this person on bench["calls_left_out"]? who = their email and/or name."""
+    left = {str(s).strip().lower() for s in bench.get("calls_left_out") or [] if str(s).strip()}
+    return bool(left) and any(str(w or "").strip().lower() in left for w in who)
 
 
 def author_of(ev):
     info = ev.get("author_extra_info") or {}
-    email = info.get("email") or ev.get("author") or "system"
+    email = _login(info.get("email") or ev.get("author")) or "system"
     return (email, (f"{info.get('first_name', '')} {info.get('last_name', '')}".strip() or email))
 
 
@@ -414,6 +437,10 @@ def _is_vm_note(text: str) -> bool:
     # line. Soft words ("said", "wants") are not enough: "VM greeting said his name" is a
     # voicemail (Jeff, 2026-10-02).
     return bool(_VM_NOTE.search(text)) and not _STRONG_TALK.search(_talk_words(text))
+
+
+# A board note about a wrong number is not a conversation with the owner (lead credit, Jeff 2026-12-23).
+_WRONG_NOTE = _re.compile(r"\b(wrong (number|#|person)|not the owner|doesn'?t own|disconnected|not in service)\b", _re.I)
 
 
 def _message_text(ev) -> str:
@@ -618,8 +645,14 @@ def pull(token: str, day_from: str, day_to: str, tz, bench: dict) -> dict:
                     seen.add((et, k))
             if et in CALL_EVENTS:
                 email, name = caller_of(ev)
-                names[email] = name
                 call = (ev.get("payload") or {}).get("call") or {}
+                # outbound: the caller; inbound: whoever answered
+                eu = call.get("external_user") or {}
+                if calls_left_out(bench, eu.get("email"), eu.get("name")):
+                    if _login(eu.get("email")):   # still shown by name on his BY CALLER line
+                        names[_login(eu.get("email"))] = eu.get("name") or eu.get("email")
+                    continue
+                names[email] = name
                 if et == "owner.call.made":
                     bump(email, day, "dials")
                     sp = dial_span.setdefault((email, day), [dt, dt])
@@ -640,7 +673,7 @@ def pull(token: str, day_from: str, day_to: str, tz, bench: dict) -> dict:
                         # number's status: callbacks often come from a number that is not
                         # marked Correct, or not on the record at all (Jeff, 2026-10-02).
                         # Credit it to whoever answered, when DataSift says who.
-                        who = (call.get("external_user") or {}).get("email")
+                        who = _login((call.get("external_user") or {}).get("email"))
                         if who:
                             email = who
                             names[who] = (call.get("external_user") or {}).get("name") or who
@@ -681,7 +714,7 @@ def pull(token: str, day_from: str, day_to: str, tz, bench: dict) -> dict:
                     bump(email, day, "noanswer")
             elif et == "owner.sms.sent":
                 eu = ((ev.get("payload") or {}).get("sms") or {}).get("external_user") or {}
-                bump(eu.get("email") or author_of(ev)[0], day, "sms_sent")
+                bump(_login(eu.get("email")) or author_of(ev)[0], day, "sms_sent")
             elif et == "owner.sms.received":
                 acct["sms_received"] += 1
             elif et == "owner.phone.status.updated":
@@ -725,11 +758,56 @@ def pull(token: str, day_from: str, day_to: str, tz, bench: dict) -> dict:
             bump(email, day, "dead_numbers")
         elif ns == "DNC":
             bump(email, day, "dnc_numbers")
+    # Jeff, 2026-12-23: a lead is the cold caller's when he talked to the owner (an answered outbound
+    # call) in the `lead_credit_days` before it was set and wrote that conversation up on the board, even
+    # when the lead manager set the status, or changed the caller's own (Frank marked Not Interested on a
+    # seller who said "after January 7"; Diego made it a Cold Lead). The lead manager calling back before
+    # setting it is the normal handoff and does not take the lead away. Read from the record's own log.
+    credit_days = int(bench.get("lead_credit_days", 7) or 0)
+    credited_leads = []
+
+    def caller_credit(uuid, set_dt, setter):
+        if credit_days <= 0:
+            return None
+        evs = rec_all.get(uuid) or []
+        talks = []
+        for e in evs:
+            if e.get("event_type") != "owner.call.answered":
+                continue
+            call = (e.get("payload") or {}).get("call") or {}
+            if call.get("direction") == "inbound":
+                continue
+            em, nm = caller_of(e)
+            eu = call.get("external_user") or {}
+            if em in (setter, "unknown", "inbound", "system") or em.lower() in excluded                     or calls_left_out(bench, em, nm, eu.get("name")):
+                continue
+            cdt = local_dt(e.get("timestamp", ""), tz)
+            if cdt and set_dt - datetime.timedelta(days=credit_days) <= cdt <= set_dt and int(call.get("duration") or 0) > 0:
+                talks.append((cdt, em, nm))
+        for cdt, em, nm in sorted(talks, reverse=True):
+            for e in evs:
+                if not str(e.get("event_type", "")).startswith("property.message") or not _human_author(e)                         or author_of(e)[0] != em:
+                    continue
+                ndt = local_dt(e.get("timestamp", ""), tz)
+                if not ndt or not (cdt - datetime.timedelta(minutes=10) <= ndt <= set_dt + datetime.timedelta(days=1)):
+                    continue
+                txt = _message_text(e)
+                if txt and not _is_vm_note(txt) and not _WRONG_NOTE.search(txt) and _TALK_NOTE.search(txt):
+                    return em, nm
+        return None
+
     status_contacts = set()   # records newly set to a lead status or Not Interested
     for uuid, (dt, ns, email) in prop_final.items():
         day = dt.date().isoformat()
         started = str((prop_first.get(uuid) or (None, ""))[1] or "").lower()
         if ns.lower() in lead_set and started not in lead_set:   # newly became a lead
+            got = caller_credit(uuid, dt, email)
+            if got:
+                credited_leads.append({"record": uuid, "address": (rec_meta.get(uuid) or {}).get("address", ""),
+                                       "status": ns, "day": day, "caller": got[1], "caller_email": got[0],
+                                       "set_by": names.get(email, email)})
+                names.setdefault(got[0], got[1])
+                email = got[0]
             bump(email, day, "leads")
             for scope in (acct, per[email], daily[day]):
                 scope["leads_by_status"][ns.lower()] += 1
@@ -819,6 +897,9 @@ def pull(token: str, day_from: str, day_to: str, tz, bench: dict) -> dict:
             email = caller_of(e)[0]
             if email.lower() in excluded or email in ("system", "unknown"):
                 continue
+            eu = c.get("external_user") or {}
+            if calls_left_out(bench, eu.get("email"), eu.get("name")):
+                continue
             log_dials += 1
         if log_dials != acct["dials"]:
             log(f"WARNING: account log shows {log_dials} dials, engine counted {acct['dials']}")
@@ -829,7 +910,8 @@ def pull(token: str, day_from: str, day_to: str, tz, bench: dict) -> dict:
             "marked_wrong": set().union(*wrong_by_rec.values()) if wrong_by_rec else set(),
             "records_detail": details, "live_pickups": live_pickups, "rpc_cands": rpc_cands,
             "correct_marked": correct_marked, "status_contacts": status_contacts,
-            "dial_span": dial_span, "known_records": set(rec_events), "rec_logs": rec_all}
+            "dial_span": dial_span, "known_records": set(rec_events), "rec_logs": rec_all,
+            "credited_leads": credited_leads}
 
 
 # ---- smrtPhone: the call log is the source of truth for talk time ----
@@ -917,14 +999,18 @@ def add_smrtphone(res: dict, day_from: str, day_to: str, bench: dict) -> None:
     missed_in = {}                                       # number -> (day, user, earliest missed time)
     for c in calls:
         user = str(c["user"] or "").strip()
+        left_out = calls_left_out(bench, user)
         if c["direction"] == "outbound":
-            out_dials += 1
-            sp_ = span.setdefault((user, c["day"]), [c["when"], c["when"]])
-            sp_[0], sp_[1] = min(sp_[0], c["when"]), max(sp_[1], c["when"])
+            if not left_out:
+                out_dials += 1
+                sp_ = span.setdefault((user, c["day"]), [c["when"], c["when"]])
+                sp_[0], sp_[1] = min(sp_[0], c["when"]), max(sp_[1], c["when"])
         elif (c["duration"] <= 0 or str(c["status"]).lower() in MISSED_STATUSES) and _digits10(c["number"]):
             n = _digits10(c["number"])
             if n not in missed_in or c["when"] < missed_in[n][2]:
                 missed_in[n] = (c["day"], user, c["when"])
+        if left_out:      # missed callbacks above still count; the call itself does not
+            continue
         kind = _sp_is_talk(c, res.get("marked_correct", set()), res.get("marked_wrong", set()),
                            res.get("vm_note_days", set()), res.get("num_recs", {}))
         if c["duration"] >= mean_s and kind in (None, "vm"):
@@ -1341,6 +1427,10 @@ def slack_lines(res: dict, bench: dict, texts: tuple, note: str = "", ledger: di
     if callers:
         lines += ["", "*BY CALLER*"]
         for email, c in callers:
+            if calls_left_out(bench, email, res["names"].get(email)):   # Jeff 2026-12-21: lead manager
+                lines.append(f"• {res['names'].get(email, email)}: calls not counted (lead manager) · "
+                             f"{c['correct_numbers']} correct marked · {c['leads']} leads")
+                continue
             if not c["dials"]:       # marked numbers / set statuses but didn't dial: no dial goals
                 lines.append(f"• {res['names'].get(email, email)}: no dials · {c['correct_numbers']} correct "
                              f"marked · {c['leads']} leads")
@@ -1351,6 +1441,15 @@ def slack_lines(res: dict, bench: dict, texts: tuple, note: str = "", ledger: di
                          f"({'✅' if c['dials'] >= floor else '⚠️'} floor {floor}) · "
                          f"{c['conversations']} convos ({'✅' if c['conversations'] >= 5 * nd else '⚠️'} goal {5 * nd}) · "
                          f"{c['correct_numbers']} correct · {c['leads']} leads · {fmt_hms(c['dial_seconds'])} dialing")
+    moved = res.get("credited_leads") or []
+    if moved:
+        by: dict = defaultdict(list)
+        for m in moved:
+            by[m["caller"]].append(m)
+        for who, ms in by.items():
+            lines.append(f"    _{who}: {len(ms)} lead{'' if len(ms) == 1 else 's'} credited from his calls "
+                         f"(set by {', '.join(sorted({m['set_by'] for m in ms}))}): "
+                         f"{'; '.join(m['address'] for m in ms)}_")
     # Texts: their own section, separate from the call numbers (Jeff, 2026-10-16)
     lines += ["", f"*💬 TEXTS*  |  {period}"]
     lines.extend(sms_kpis.render_lines(texts[0], texts[1]))
@@ -1411,6 +1510,8 @@ def write_json(res: dict, bench: dict, texts: tuple, path: Path) -> None:
            "missed_not_returned": a.get("missed_not_returned", 0),
            "contact": {k: v for k, v in (res.get("contact") or {}).items() if isinstance(v, (int, float, bool))},
            "texts_note": texts[1] or "",
+           "credited_leads": [{k: m[k] for k in ("day", "address", "status", "caller", "set_by")}
+                              for m in res.get("credited_leads") or []],
            "bench": {"dials_floor_per_caller": bench["dials_floor_per_caller"],
                      "conversations_floor_per_caller": bench.get("conversations_floor_per_caller", 5),
                      "leads_per_caller_day": bench["leads_per_caller_day"]}}

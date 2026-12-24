@@ -294,9 +294,19 @@ def post_recalls(sales: list[dict], state: dict, checked: date) -> list[str]:
         sale = by_key.get(f"{case}|{sdate}")
         if not sale or key in done or info.get("board") != "property":
             continue
-        _post_verified(uuid, recall_text(sale, checked))
+        street = clean_street(sale.get("address"))
+        try:                                # one bad record must not stop the rest
+            _post_verified(uuid, recall_text(sale, checked))
+        except Exception as e:
+            logger.exception("recall post failed for %s", street)
+            if "No Property matches" in str(e):     # record deleted from the CRM
+                done[key] = f"record no longer in CRM {checked.isoformat()}"
+                out.append(f"{street} ({case}): RECALL POST FAILED, record no longer in the CRM")
+            else:                                   # left undone, retried next week
+                out.append(f"{street} ({case}): RECALL POST FAILED: {str(e)[:120]}")
+            continue
         done[key] = checked.isoformat()
-        out.append(f"{clean_street(sale.get('address'))} ({case})")
+        out.append(f"{street} ({case})")
     return out
 
 
@@ -546,6 +556,7 @@ def _scheduled_run(now: datetime, cycle: str, state: dict) -> int:
               if str(r.get("post", "")).startswith("POST FAILED"))
     posted = sum(1 for f in res["findings"] for r in f["records"]
                  if str(r.get("post", "")).startswith("posted"))
+    bad += sum(1 for r in res.get("recall_posts", []) if "RECALL POST FAILED" in r)
     lookup_note = f", {c['error']} lookups failed" if c.get("error") else ""
     body = (f"{res['sales']} sales checked. {c['match']} already in your CRM "
             f"({posted} new posts), {c['flag'] + c['duplicate']} need your OK"

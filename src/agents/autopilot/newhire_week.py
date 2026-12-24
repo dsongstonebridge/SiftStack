@@ -5,16 +5,22 @@ are up, and only when the stage says `weekly: true`, the same person gets one pa
 the two best and the two worst calls of the week before, graded on the same rubric, with the same
 free smrtPhone transcripts and voicemail check, written up as the same PDF in the same channel.
 
-HOW THE CALLS ARE PICKED (Jeff's rules, 2026-12-23):
+HOW THE CALLS ARE PICKED (Jeff's rules, 2026-12-23, worst calls changed 2026-12-24):
 
     best    a call after which the owner became a lead. Settled where it is now: Hot Lead first,
             then Warm Lead, then New Lead, then Cold Lead (a slow week fills from Cold Leads), the
-            longer call breaking a tie. Only the picked calls are graded. A lead the call set and
-            undid (Cold Lead, then Not Interested eight minutes later) is not a best call.
-    worst   first the missed leads, free: a call Frank marked Not Interested that the team later
-            turned into a lead anyway. Then the lowest scores among every other call of the week
-            that ended Not Interested or with the number marked Correct but not made the owner's
-            primary (a relative, or someone who is not the decision maker).
+            longer call breaking a tie. A lead the call set and undid (Cold Lead, then Not
+            Interested eight minutes later) is not a best call. Fewer than `weekly_best` leads ->
+            the rest are the week's highest SCRIPT scores (Jeff 12-24: Frank's first pack had none).
+    worst   the week's lowest SCRIPT scores: where the caller struggled most with the script,
+            objection handling or a relative. The script score is the call's grade with the CRM
+            Dispo category left out (the rubric's other categories, re-weighted to 100), so a
+            wrong status never makes a call a worst call. Jeff 12-24: the old rule (a call marked
+            Not Interested that the team later made a lead goes first) picked two calls Frank had
+            handled fairly well. Each worst call names its weakest category.
+
+Every answered call of the week is graded (calls already graded are reused, free), lead calls
+first, then the longest, up to `weekly_max_graded` new grades a week.
 
 A status change is credited to the caller's last call to that owner before it, whoever set the
 status: callers mark Correct, the lead manager sets the lead statuses. The statuses are read from
@@ -142,25 +148,52 @@ def ranked_best(judged: list[dict]) -> list[dict]:
     return sorted([c for c in judged if c["kind"] == "best"], key=lambda c: (-c["rank"], -c["seconds"], c["when"]))
 
 
-def ranked_missed(judged: list[dict]) -> list[dict]:
-    return sorted([c for c in judged if c["kind"] == "missed"], key=lambda c: (-c["rank"], -c["seconds"], c["when"]))
+def ranked_rest(judged: list[dict], taken: set) -> list[dict]:
+    """Every other call, longest first: the long conversations are where the script and objections show."""
+    return sorted([c for c in judged if c["call"] not in taken], key=lambda c: (-c["seconds"], c["when"]))
+
+
+def script_score(stored: dict) -> dict | None:
+    """The call's score on the script alone: {"score", "weakest", "points", "weight"}, or None when the
+    stored grade carries no category scores. CRM Dispo is left out and the rest re-weighted to 100
+    (grade.recompute); the weakest category is the one with the lowest share of its points, the
+    heavier one breaking a tie."""
+    from call_coaching import grade as g
+    scores = next((b for b in g.json_blocks(stored.get("report") or "") if "call_type" in b), None)
+    cats = (scores or {}).get("categories") or {}
+    pipeline = str(stored.get("pipeline") or "")
+    try:
+        text = g.rubric(pipeline)
+    except (KeyError, OSError):
+        return None
+    w, names = g.weights(text), g.category_names(text)
+    crm = g.crm_category(text)
+    mine = {str(k): v for k, v in cats.items() if str(k) != crm and str(k) in w and g._number(v) is not None}
+    total = g.recompute(mine, w)
+    if total is None:
+        return None
+    k = min(mine, key=lambda k: (g._number(mine[k]) / 5.0, -w[k]))
+    return {"score": total, "weakest": names.get(k, "Category %s" % k),
+            "points": round(g._number(mine[k]) / 5.0 * w[k], 1), "weight": w[k]}
 
 
 def _when(c: dict, tz: str) -> str:
     return "%s %s" % (c["when"].astimezone(nh.ZoneInfo(tz)).strftime("%a"), nh._clock(c["when"], tz))
 
 
-def why_line(c: dict) -> str:
-    if c["kind"] == "best":
-        word = BEST_WORDS.get(c["top"], "a lead")
-        return "Why this call: the owner became %s after it." % word
-    if c["kind"] == "missed":
-        return ("Why this call: it was marked Not Interested, and the team later made the owner %s. A lead that was let go."
-                % BEST_WORDS.get(c["top"], "a lead"))
-    if c["kind"] == "no":
-        return "Why this call: the lowest score among the week's Not Interested and relative calls (it ended Not Interested)."
-    return ("Why this call: the lowest score among the week's Not Interested and relative calls (the number was marked "
-            "Correct but is not the owner's primary: a relative or someone who is not the decision maker).")
+def _pts(v: float) -> str:
+    return ("%.1f" % v).rstrip("0").rstrip(".")
+
+
+def why_line(c: dict, pick: str = "", ss: dict | None = None) -> str:
+    """pick: "lead" (the owner became a lead), "top" (a high script score filling a slow week), "low" (worst)."""
+    if pick == "lead":
+        return "Why this call: the owner became %s after it." % BEST_WORDS.get(c["top"], "a lead")
+    if pick == "top":
+        return ("Why this call: one of your highest script scores this week (%s of 100). Not enough calls became a lead "
+                "to fill the best calls." % _pts(ss["score"]))
+    return ("Why this call: one of your lowest script scores this week (%s of 100). You struggled most with %s (%s of %s)."
+            % (_pts(ss["score"]), ss["weakest"], _pts(ss["points"]), _pts(ss["weight"])))
 
 
 # ---------------------------------------------------------------------- the week
@@ -207,83 +240,68 @@ def work_week(ctx, run: dict, person: dict, monday: date, cfg: dict, wk: dict, d
     if reads.get("skipped"):
         ctx.out.problem("%d status changes could not be tied to an owner (the hour's CRM reads ran out); the picks may miss "
                         "a lead" % reads["skipped"])
-    primaries: dict = {}
-    for c in judged:
-        if c["kind"] == "relative":
-            p = is_primary(ctx, c["owner"], c["number"], primaries)
-            if p is None:
-                ctx.out.problem("an owner's primary phone could not be read, so one Correct call was left out of the worst calls")
-            c["kind"] = "relative" if p is False else ""
-    best, missed = ranked_best(judged), ranked_missed(judged)
-    pool = [c for c in judged if c["kind"] in ("no", "relative")]
-    counts = {"best": len(best), "missed": len(missed), "pool": len(pool)}
+    best = ranked_best(judged)
+    lead_ids = {c["call"] for c in best}
+    rest = ranked_rest(judged, lead_ids)
+    counts = {"best": len(best), "rest": len(rest)}
     if not run["pay"]:
-        plan = best[:wk["best"]] + missed[:wk["worst"]] + pool
+        plan = best + rest
         p = nh._plan_day(ctx, run, person, key, plan, dict(cfg, max_calls=wk["max_graded"]))
         run["would"] += p["would"]
         run["would_usd"] += p["usd"]
-        run["items"].append("Would pick %s: %d calls became leads, %d were missed leads, %d ended Not Interested or with a "
-                            "relative; would grade up to %d, at most about $%.2f." % (
-                                label, counts["best"], counts["missed"], counts["pool"], p["would"], p["usd"]))
+        run["items"].append("Would pick %s: %d calls became leads, %d other calls; would grade up to %d new, at most "
+                            "about $%.2f." % (label, counts["best"], counts["rest"], p["would"], p["usd"]))
         if not ctx.live:
             nh._set_day(person["name"], key, False, "planned")
         return
     wcfg = dict(cfg, max_calls=wk["max_graded"])
-
-    def grade(c: dict) -> dict:
+    graded, pending = {}, 0
+    for c in best + rest:                  # lead calls first, then the longest; the week's cap stops the rest
         nh._live_day(ctx, run, person, key, [c], wcfg)
         stored = nh._stored(c["call"])
-        final, why = nh._final(nh._rows(person["name"], key).get(c["call"]), stored)
-        return {"call": c, "final": final, "why": why, "stored": stored}
-
-    picked_best, picked_worst, pending = [], [], 0
-    for c in best:
-        if len(picked_best) >= wk["best"]:
-            break
-        e = grade(c)
-        pending += e["final"] in nh.RETRY
-        if e["final"] == "graded":
-            picked_best.append(e)
-    for c in missed:
-        if len(picked_worst) >= wk["worst"]:
-            break
-        e = grade(c)
-        pending += e["final"] in nh.RETRY
-        if e["final"] == "graded":
-            picked_worst.append(e)
-    scored = []
-    if len(picked_worst) < wk["worst"]:
-        for c in pool:
-            e = grade(c)
-            pending += e["final"] in nh.RETRY
-            if e["final"] == "graded" and e["stored"].get("total") is not None:
-                scored.append(e)
-        scored.sort(key=lambda e: (float(e["stored"]["total"]), e["call"]["when"]))
-        picked_worst += scored[:wk["worst"] - len(picked_worst)]
+        final, _why = nh._final(nh._rows(person["name"], key).get(c["call"]), stored)
+        pending += final in nh.RETRY
+        ss = script_score(stored) if final == "graded" else None
+        if ss:
+            graded[c["call"]] = {"call": c, "final": final, "why": _why, "stored": stored, "ss": ss}
+    picked_best = [graded[c["call"]] for c in best if c["call"] in graded][:wk["best"]]
+    for e in picked_best:
+        e["pick"] = "lead"
+    taken = {e["call"]["call"] for e in picked_best}
+    others = [e for e in graded.values() if e["call"]["call"] not in taken]
+    # The worst calls are picked first, so a thin week still shows where the caller struggled.
+    picked_worst = sorted(others, key=lambda e: (e["ss"]["score"], e["call"]["when"]))[:wk["worst"]]
+    for e in picked_worst:
+        e["pick"] = "low"
+    taken |= {e["call"]["call"] for e in picked_worst}
+    if len(picked_best) < wk["best"]:
+        top = sorted([e for e in others if e["call"]["call"] not in taken
+                      and not str(e["stored"].get("auto_fail") or "").strip().upper().startswith("FAIL")],
+                     key=lambda e: (-e["ss"]["score"], e["call"]["when"]))[:wk["best"] - len(picked_best)]
+        for e in top:
+            e["pick"] = "top"
+        picked_best += top
     if pending and not (picked_best or picked_worst):
         ctx.out.problem("%s were not graded yet (%d calls waiting); the next run tries again" % (label, pending))
         return
     entries = picked_best + picked_worst
     if not entries:
-        run["items"].append("%s: no call became a lead, and no Not Interested or relative call held a conversation to grade."
-                            % (label[0].upper() + label[1:]))
+        run["items"].append("%s: no call held a conversation to grade." % (label[0].upper() + label[1:]))
         nh._set_day(person["name"], key, True, "nothing_graded")
         return
     heads, whys = {}, {}
     for i, e in enumerate(picked_best, 1):
         heads[e["call"]["call"]] = "Best call %d" % i
-        whys[e["call"]["call"]] = why_line(e["call"])
+        whys[e["call"]["call"]] = why_line(e["call"], e["pick"], e["ss"])
     for i, e in enumerate(picked_worst, 1):
         heads[e["call"]["call"]] = "Worst call %d" % i
-        whys[e["call"]["call"]] = why_line(e["call"])
-    graded_all = sum(1 for r in nh._rows(person["name"], key).values() if r["status"] == "graded")
+        whys[e["call"]["call"]] = why_line(e["call"], e["pick"], e["ss"])
     summary = ["%d answered call%s of 30 seconds or more this week." % (len(calls), "" if len(calls) == 1 else "s"),
-               "%d became a lead, %d %s a missed lead, %d ended Not Interested or with a relative." % (
-                   counts["best"], counts["missed"], "was" if counts["missed"] == 1 else "were", counts["pool"])]
-    if len(picked_best) < wk["best"]:
-        summary.append("Only %d best call%s this week: no other call became a lead." % (
-            len(picked_best), "" if len(picked_best) == 1 else "s"))
-    summary.append("%d call%s graded to pick these." % (graded_all, "" if graded_all == 1 else "s"))
+               "%d became a lead." % counts["best"]]
+    if any(e["pick"] == "top" for e in picked_best):
+        summary.append("Not enough calls became a lead, so the best calls are filled with your highest script scores.")
+    summary.append("%d call%s graded to pick these. Worst calls are your lowest script scores (the CRM Dispo part is "
+                   "left out)." % (len(graded), "" if len(graded) == 1 else "s"))
     week = {"key": key, "monday": monday, "heads": heads, "whys": whys, "summary": summary, "tz": tz,
             "title": "%s, here are your best and worst calls for the week of %s." % (person["first"], nh._day_label(monday)),
             "pdf_title": "%s: best and worst calls, week of %s" % (person["name"], nh._day_label(monday))}

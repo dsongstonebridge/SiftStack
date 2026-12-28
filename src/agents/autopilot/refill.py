@@ -538,7 +538,8 @@ def run_refill(ctx: Ctx) -> None:
     mix = ", ".join("%s %d" % (k.rstrip("-"), n) for k, n in by.items())
     head = ("%s refill: trace %d records (%s) for about $%.2f (Tracerfy + Trestle; the DataSift trace is free)?"
             % (weekday, len(take), mix, usd))
-    ask = "To approve: type *release batch %d*, then *confirm %d*. Anything else = no, and nothing is spent." % (bid, bid)
+    ask = ("To approve: reply *yes* right here (also: that's fine, go ahead, sure, release, refill, go, reload). "
+           "*release batch %d* then *confirm %d* works too. Anything else = no, and nothing is spent." % (bid, bid))
     ctx.out.batch = bid
     ctx.out.head = head
     ctx.out.lines += lines

@@ -244,6 +244,30 @@ def _stage(check, store, refill) -> None:
         pass
     check(not calls and ledger.batch(b["id"])["status"] == "staged", "a release without confirm runs nothing")
 
+    # a plain "yes" under the refill ask releases that batch in one step (Diego 2026-12-28)
+    from . import slack_app
+    from . import config as cfg
+    said, saved_q = [], (slack_app.thread_messages, slack_app.post, release_mod.rule, cfg.RELEASERS)
+    slack_app.thread_messages = lambda ch, th, **k: [{"who": "Dylan", "person": False,
+                                                       "text": "ask ... *release batch %d*, then *confirm %d*" % (b["id"], b["id"])}]
+    slack_app.post = lambda ch, t, thread_ts=None, **k: said.append(t)
+    release_mod.rule = lambda *a, **k: (True, "", "")
+    try:
+        cfg.RELEASERS = "UBOSS"
+        check(all(release_mod.is_approval(t) for t in ("yes", "Yes!", "yess", "thats fine", "that's fine", "go ahead", "go ahed",
+                                                       "sure", "release", "relase", "refill", "refil", "go", "reload", "relod")),
+              "every approval word and its typos reads as approval")
+        check(not any(release_mod.is_approval(t) for t in ("no", "not yet", "wait", "stop", "yes but wait", "don't release", "maybe",
+                                                          "yes free to do the refill. Also, give me links to the 4")),
+              "a no, a wait, or a yes with another ask is not an approval")
+        check(release_mod.slack_quick_approve("yes", "USTRANGER", "C1", "111.1")["why"] == "not a releaser"
+              and ledger.batch(b["id"])["status"] == "staged", "someone who is not a releaser releases nothing")
+        check(release_mod.slack_quick_approve("maybe", "UBOSS", "C1", "111.1") is None, "a non-approval is left to Dylan")
+        q = release_mod.slack_quick_approve("yes", "UBOSS", "C1", "111.1")
+        check(q and q["release"] == "queued" and q["batch"] == b["id"], "a releaser's yes under the ask queues the release")
+    finally:
+        slack_app.thread_messages, slack_app.post, release_mod.rule, cfg.RELEASERS = saved_q
+
     # the dry run would trace more than approved: refused, nothing spent
     def greedy(cmd):
         calls.append(cmd)

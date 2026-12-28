@@ -294,3 +294,100 @@ def task_render(task: dict, result: dict) -> str:
     if probs:
         line += "\n" + "\n".join(":small_orange_diamond: %s" % x for x in probs[:3])
     return line
+
+
+# ------------------------------------------------------------------ one-word approval of Dylan's refill (Jeff/Diego 2026-12-28)
+# Diego answered Dylan's refill ask with "yes" and Dylan said that was not enough (the ask wanted
+# "release batch N", then "confirm N"). A plain approval word, typed under the refill ask itself, now
+# releases that one batch. Read by a pattern, never by a model. Only refill batches; every other kind
+# keeps the two steps. The same checks run: a releaser, a staged batch, the box rule.
+APPROVAL_PHRASES = ("yes", "thats fine", "go ahead", "sure", "release", "refill", "go", "reload")
+_SHORT_TYPOS = {"yes": {"yes", "yess", "yesss", "yse", "yees", "yez", "yeas", "yesh", "eys"},
+                "go": {"go", "goo", "gooo", "gp", "ggo", "og"}}
+_FILLER = {"ok", "okay", "please", "pls", "plz", "thanks", "thank", "you", "thx", "it", "the", "batch", "now", "do", "and"}
+_NEGATIVE = {"no", "not", "dont", "don", "stop", "wait", "hold", "cancel", "nope", "never", "nah", "isnt", "wont"}
+_REFILL_ASK_RX = re.compile(r"release batch\s+#?(\d+)", re.I)
+
+
+def _norm(text: str) -> str:
+    t = (text or "").lower().replace("\u2019", "'").replace("'", "")
+    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9 ]+", " ", t)).strip()
+
+
+def _close(a: str, b: str) -> bool:
+    import difflib
+    return difflib.SequenceMatcher(None, a, b).ratio() >= 0.82
+
+
+def is_approval(text: str) -> bool:
+    """True when the whole message is one of the approval words (typos allowed), with at most a little
+    filler (please, thanks, ok). Any "no/not/stop/wait" in it is never an approval."""
+    t = _norm(text)
+    if not t or len(t) > 40:
+        return False
+    words = t.split()
+    if any(w in _NEGATIVE for w in words):
+        return False
+    core = [w for w in words if w not in _FILLER] or []
+    if not core:                                    # "ok" alone, "please" alone: not a release
+        return False
+    joined = " ".join(core)
+    for ph in APPROVAL_PHRASES:
+        if joined == ph or joined.replace(" ", "") == ph.replace(" ", ""):
+            return True
+        if ph in _SHORT_TYPOS:
+            if joined in _SHORT_TYPOS[ph]:
+                return True
+            continue
+        if _close(joined, ph) or _close(joined.replace(" ", ""), ph.replace(" ", "")):
+            return True
+    return False
+
+
+def refill_batch_of_thread(channel: str, thread: str) -> int | None:
+    """The refill batch a thread is about: its opening post is Dylan's ask, which names "release batch N"."""
+    from . import slack_app
+    from .autopilot import ledger
+    if not thread:
+        return None
+    opening = slack_app.thread_messages(channel, thread, limit=1)
+    if not opening or opening[0].get("person"):
+        return None
+    m = _REFILL_ASK_RX.search(opening[0].get("text") or "")
+    if not m:
+        return None
+    b = ledger.batch(int(m.group(1)))
+    return int(m.group(1)) if b and b.get("kind") == "refill" else None
+
+
+def slack_quick_approve(text: str, user: str, channel: str, thread: str) -> dict | None:
+    """A plain approval word under a refill ask releases that batch in one step. None = not for us."""
+    if not (thread and is_approval(text)):
+        return None
+    batch_id = refill_batch_of_thread(channel, thread)
+    if batch_id is None:
+        return None
+    from . import slack_app
+    from .autopilot import ledger
+
+    def say(msg: str) -> None:
+        slack_app.post(channel, msg, thread_ts=thread)
+
+    b = ledger.batch(batch_id)
+    if user not in releasers():
+        say("Only a person named as a releaser can release a batch, and you are not on that list yet. "
+            "The owner adds a person by their Slack id (AGENTS_RELEASERS).")
+        return {"release": "refused", "why": "not a releaser"}
+    if b["status"] != "staged":
+        say("Batch %d is %s, so there is nothing to release." % (batch_id, b["status"]))
+        return {"release": "refused", "why": "not staged"}
+    ok, code, why = rule(b)
+    if not ok:
+        say("Nothing was released: %s. Batch %d is still staged." % (why, batch_id))
+        return {"release": "refused", "why": code}
+    store.kv_set(_key(user, batch_id), "")
+    tid, _ = store.enqueue("ops", WORKFLOW, "", subject="release batch %d" % batch_id,
+                           payload={"batch": batch_id, "uploaded": False, "by": user},
+                           mode="direct", source="slack", slack_channel=channel, slack_thread=thread)
+    say("Got it. Releasing batch %d now (task %d). I will post the result here." % (batch_id, tid))
+    return {"release": "queued", "batch": batch_id, "task": tid, "quick": True}

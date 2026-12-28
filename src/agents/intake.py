@@ -61,6 +61,10 @@ def slack_event(event: dict, roster) -> dict:
     cmd = release.parse(team.clean(text))
     if cmd:
         return release.slack_command(cmd, user, channel, thread or ts)
+    # A plain "yes" (and the other approval words) under Dylan's refill ask releases that batch.
+    quick = release.slack_quick_approve(team.clean(text), user, channel, thread)
+    if quick:
+        return quick
     # "edit N: <notes>" replaces a staged new hire draft with the owner's own version; read by a pattern
     # too, so it costs no model turn and no employee answers it.
     from .autopilot import newhire

@@ -149,6 +149,15 @@ No people talk in #ai-team, so (Jeff 2026-12-24):
   reply in that thread stays with the same agent. Only cost: the normal AI turn, a little bigger
   for the thread text.
 - Naming an agent first ("Russell, ...") still goes straight to that agent.
+- **Releasing a batch (2026-12-28, Diego):** under Dylan's refill ask, a plain approval word
+  (yes, thats fine, go ahead, sure, release, refill, go, reload; typos OK; any no/wait/stop = not an
+  approval) releases that refill batch in one step. Other batch kinds keep `release batch N`, then
+  `confirm N`. Code: `release.py` (`is_approval`, `slack_quick_approve`), hooked in `intake.py`.
+  Only Slack ids in the `AGENTS_RELEASERS` Fly secret can release. Diego uses two Slack accounts
+  on two laptops, and both are releasers: **`U0BDZ4DS1B4` = "Diego Hoemann"** and
+  **`U0BDSPJ7FEF` = "Diego Data PC"** (shows as "Diego" on his messages). The third id,
+  `U0BDHL4JMP1`, was already on the list. The secret is `U0BDHL4JMP1,U0BDZ4DS1B4,U0BDSPJ7FEF`;
+  a new releaser means a new `fly secrets set` (restarts the box).
 
 ## Micah (the ops agent on the Fly box `stonebridge-ai-team`): standing rules (2026-12-21)
 

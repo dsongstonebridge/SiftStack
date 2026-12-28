@@ -119,6 +119,47 @@ def handled_on_record(crm, prop_uuid: str, last_in: datetime) -> str:
     return ""
 
 
+PARKED_TAG = "portfolio secondary"
+
+
+def pick_house(crm, rows: list) -> dict:
+    """The house we actually work, for an owner who holds several (Jeff, 2026-12-28).
+
+    The search lists an owner's houses in any order. Taking rows[0] put a parked Portfolio Secondary
+    house in the Slack line for a four-house owner (a parked house listed first, the one the caller works last),
+    so no assignee showed and Frank was not named. The house with a lead status wins; failing that,
+    one with an assignee and not tagged Portfolio Secondary; failing that, the first, as before."""
+    if not rows:
+        return {}
+    if len(rows) == 1:
+        return crm.record(rows[0]["uuid"]) or {}
+    withstatus = [r for r in rows if r.get("status")]
+    if withstatus:
+        return crm.record(withstatus[0]["uuid"]) or {}
+    recs = [crm.record(r["uuid"]) or {} for r in rows[:5]]
+    def parked(x):
+        return any(PARKED_TAG == str((t.get("title") or t.get("name")) if isinstance(t, dict) else t).strip().lower()
+                   for t in (x.get("tags") or []))
+    for x in recs:
+        if x.get("assigned_to") and not parked(x):
+            return x
+    for x in recs:
+        if not parked(x):
+            return x
+    return recs[0]
+
+
+def handled_anywhere(crm, rows: list, main_uuid: str, last_in: datetime) -> str:
+    """handled_on_record over every house the owner holds, the house we work first: a callback note
+    is written on that house, not on the one the search happened to list first."""
+    ids = [main_uuid] + [r["uuid"] for r in rows[:5] if r.get("uuid") and r["uuid"] != main_uuid]
+    for u in ids:
+        why = handled_on_record(crm, u, last_in)
+        if why:
+            return why
+    return ""
+
+
 def describe(evs: list, tz: str) -> str:
     """"missed call 7:42pm", "2 texts, last 8:05am", "voicemail 6:10pm and a text 7:00am"."""
     zone = ZoneInfo(tz)
@@ -160,9 +201,9 @@ def run_callbacks(ctx) -> None:
         for owner, evs in sorted(todo.items(), key=lambda kv: min(x["when"] for x in kv[1]))[:int(st.get("check_owners", 60))]:
             try:
                 rows = ctx.crm.owner_records(owner, cap=5)
-                rec = ctx.crm.record(rows[0]["uuid"]) if rows else {}
+                rec = pick_house(ctx.crm, rows)
                 houses[owner] = rec
-                if rec and handled_on_record(ctx.crm, rec.get("uuid") or rows[0]["uuid"], max(x["when"] for x in evs)):
+                if rec and handled_anywhere(ctx.crm, rows, rec.get("uuid") or rows[0]["uuid"], max(x["when"] for x in evs)):
                     del todo[owner]
                 elif not rec:
                     unread[owner] = evs
@@ -191,7 +232,7 @@ def run_callbacks(ctx) -> None:
                 rec = houses[owner]
             else:
                 rows = ctx.crm.owner_records(owner, cap=5)
-                rec = ctx.crm.record(rows[0]["uuid"]) if rows else {}
+                rec = pick_house(ctx.crm, rows)
             if rec:
                 a = rec.get("address") or {}
                 where = ", ".join(p for p in (a.get("street"), a.get("city")) if p) or where

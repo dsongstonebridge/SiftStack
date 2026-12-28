@@ -43,6 +43,7 @@ def run(check, tmp: Path) -> None:
     try:
         _checks(check)
         _stonebridge_checks(check)
+        _multi_house_checks(check)
     finally:
         config.DATA_DIR, config.DB_PATH = keep
 
@@ -144,3 +145,55 @@ def _stonebridge_checks(check) -> None:
     check("1i Example" not in text, "a person's note after the call is left off")
     check("1j Example" not in text, "a text a person sent by hand is a callback")
     check("1m Example St, Knoxville: missed call" in text, "a call nobody answered stays, as one missed call")
+
+
+class MultiHouseCRM(RecordLogCRM):
+    """One owner, three houses, listed the way DataSift once listed a four-house owner (2026-12-28): the parked houses
+    first, the house a person works (the only one with a lead status, an assignee, a note) last."""
+    LOGS = {"r-z-M": [{"timestamp": "2026-11-16 12:50:00", "event_type": "property.message.added",
+                       "author": "a@b.com", "payload": {"message": "Left voicemail, calling back tomorrow"}}]}
+    TAGS = {"r-q-A": ["Portfolio Secondary"], "r-q-B": ["Portfolio Secondary"], "r-z-A": ["Portfolio Secondary"],
+            "r-z-M": []}
+
+    def owner_records(self, owner, cap=5):
+        key = owner[-1]
+        return [{"uuid": "r-%s-A" % key, "status": None}, {"uuid": "r-%s-B" % key, "status": None},
+                {"uuid": "r-%s-M" % key, "status": "Deep Prospecting"}]
+
+    def record(self, u):
+        main = u.endswith("-M")
+        return {"uuid": u, "address": {"street": "%s Example St" % ("MAIN" if main else "PARKED" + u[-1]),
+                                       "city": "Knoxville"},
+                "assigned_to": "u1" if main else None, "tags": self.TAGS.get(u, [])}
+
+
+def _multi_house_checks(check) -> None:
+    """Jeff 2026-12-28: the callback line named a parked Portfolio Secondary house, so no assignee showed."""
+    from .autopilot import activity, callbacks, policy, sweep
+    from . import store
+    with store._LOCK, store._db() as c:
+        c.execute("DELETE FROM ap_log")
+    activity._store([
+        _sb_ev(31, "2026-11-16 02:00:00", "owner.call.missed", "own-q", call="m1"),   # nobody followed up
+        _sb_ev(32, "2026-11-16 02:01:00", "owner.call.missed", "own-z", call="m2"),   # note on the worked house
+    ])
+    rows = MultiHouseCRM().owner_records("own-q")
+    check(callbacks.pick_house(MultiHouseCRM(), rows)["uuid"] == "r-q-M",
+          "an owner with several houses: the one with a lead status is the house named")
+    nostatus = [{"uuid": "r-q-A"}, {"uuid": "r-q-B"}, {"uuid": "r-q-M"}]
+    check(callbacks.pick_house(MultiHouseCRM(), nostatus)["uuid"] == "r-q-M",
+          "with no lead status anywhere, the assigned house that is not parked is named")
+    check(callbacks.pick_house(MultiHouseCRM(), [{"uuid": "r-x-A"}])["uuid"] == "r-x-A",
+          "an owner with one house is read exactly as before")
+    check(callbacks.pick_house(MultiHouseCRM(), []) == {}, "an owner with no house gives no house")
+    pb = {"business": {"tz": "America/New_York", "hours": "09:00-18:00", "days": ["Mon", "Tue", "Wed", "Thu", "Fri"]},
+          "caps": {"daily_usd": 25, "record_usd": 1.0}, "people": {"callers": ["Emerson"]},
+          "stages": {"cb": {"kind": "callbacks", "owner": "sales", "mode": "plan", "schedule": ["08:15 Mon-Fri"],
+                            "sync": False, "answered_check": True, "texts": False, "record_check": True}}}
+    out = sweep.run("cb", crm=MultiHouseCRM(), now=NOW, pol=policy.parse(pb, EMPLOYEES))
+    text = "\n".join([out.head] + out.lines)
+    check("MAIN Example St, Knoxville: missed call" in text and "Emerson" in text,
+          "the line names the house a person works and who has it, not a parked house")
+    check("PARKED" not in text, "a parked house is never named in the callback line")
+    check(out.found == 1 and "own-z" not in text,
+          "a note on the worked house clears the callback even when the search lists a parked house first")

@@ -85,6 +85,12 @@ def slack_event(event: dict, roster) -> dict:
 
     if thread:
         waiting = store.waiting_on(channel, thread)
+        # Jeff 2026-12-29: a reply that starts with someone else's name ("Dylan, you do it") is for that
+        # person. It went to Jodee because her open question sat on the thread, and she spent a minute
+        # queueing work Jeff had just taken off her.
+        named = team._split_address(roster, team.clean(text))[0] if waiting else None
+        if waiting and named and named.id != waiting.get("agent"):
+            waiting = None
         if waiting:
             tid = bus.resume(waiting, team.clean(text), user, not_before=settle)
             slack_app.react(channel, ts)

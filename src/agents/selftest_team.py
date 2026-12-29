@@ -501,6 +501,18 @@ def run(check, tmp: Path) -> None:
         check("resumed" not in again and store.task(again["queued"])["agent"] == "sales",
               "a later reply in the thread goes back to whoever spoke there, not to a closed question")
 
+        w2, _ = store.enqueue("sales", "ask", "", payload={"text": "screen 9 Elm St"}, mode="agent", source="slack",
+                              slack_channel="CROMA", slack_thread="1700.60")
+        FakeSDK.script = [{"calls": [("ask_operator", {"question": "Run all 34 now?"})], "text": ""}]
+        run_id(w2)
+        named = intake.slack_event({"type": "message", "channel": "CROMA", "ts": "1700.61", "thread_ts": "1700.60",
+                                    "text": "Dylan, you do that one", "user": "U1"}, roster)
+        check("resumed" not in named and store.task(w2)["status"] == "waiting",
+              "a reply that names another employee does not resume the one who is waiting")
+        plain = intake.slack_event({"type": "message", "channel": "CROMA", "ts": "1700.62", "thread_ts": "1700.60",
+                                    "text": "yes run them", "user": "U1"}, roster)
+        check(plain.get("resumed") == w2, "a plain reply still resumes the waiting employee")
+
         print("team: failure and caps")
         FakeSDK.script = [{"text": "", "result": {"is_error": True, "subtype": "error_max_budget_usd"}}]
         f1, _ = store.enqueue("ops", "ask", "", payload={"text": "x"}, mode="agent", source="slack",

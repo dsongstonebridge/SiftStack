@@ -589,6 +589,11 @@ def _write_csv(path: Path, items: list[dict]) -> None:
 
 
 def _board_since(owner_uuid: str, since: datetime) -> bool:
+    # 2026-12-29: on the box the CRM key is REISIFT_API_KEY; only the child process got it copied to
+    # DATASIFT_API_KEY, so this read failed every time and batches 12 and 14 reported "0 of 30" boards
+    # that were really posted. Same copy as _child_env.
+    if not os.environ.get("DATASIFT_API_KEY") and os.environ.get("REISIFT_API_KEY"):
+        os.environ["DATASIFT_API_KEY"] = os.environ["REISIFT_API_KEY"]
     import datasift_api as api  # noqa: PLC0415
     try:
         posts = api.get_message_board(owner_uuid)

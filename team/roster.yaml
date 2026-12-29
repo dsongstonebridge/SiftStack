@@ -25,7 +25,8 @@ employees:
     job: >-
       Finds the data and the market: first-to-market notices, county pulls, list pulls,
       idle records worth working, and the account structure (presets, fields, sequences)
-      that puts the right records in front of the team.
+      that puts the right records in front of the team. Skip tracing and Trestle scoring is his: a filter's
+      records (Jeff 2026-12-29: "when I say skiptrace I'm talking to you, Dylan, never Jodee").
     introduction: >-
       Dylan here, your data manager that works more than 2 hours at a time at a better rate than $20/hr.
       Monday and Thursday mornings I check Frank's call list and ask you in #dylan-data before I refill it
@@ -41,7 +42,7 @@ employees:
     slack_channel: jodee-research
     job: >-
       Finds the people: who owns it, who can legally sign, and which number reaches them.
-      Deep prospecting, skip tracing, entity principals, phone scoring, probate property, buyer research.
+      Deep prospecting, entity principals, phone scoring, probate property, buyer research.
     introduction: >-
       Jodee here. I'm named Jodee because my job is to meddle in everyone's business, find out what's
       going on, and report back to you. I'm not set up yet. When I am, I'll find the people: heirs,
@@ -163,6 +164,16 @@ workflows:
     manual: "python src/dream100.py and src/obituary_opportunity.py (per-list today). dream100 --phase compare prints both weight sets side by side; --weights taught builds on the taught set in its own folder."
     sources: [agents.workflows.idle_records, dream100, dream100_build, obituary_opportunity, d4d_call_list]
     covers: [obitrank, dream100, d4dcalls]
+  trace_preset:
+    owner: analysis
+    summary: Skip trace and Trestle score every traceable record in one named filter (for example P1- 00 Needs Skipped). Quotes the count and cost first and leaves out already traced, MLS-listed, sold in the last 3 years and company-owned records; a person's "yes" then runs Jeff's one pipeline and every record is read back. Foreclosure filters are refused.
+    status: live
+    spend: paid
+    triggers: [slack]
+    inputs: {preset: "The filter (preset) to trace, by its exact title, for example P1- 00 Needs Skipped"}
+    manual: "python src/main.py skip-trace --csv-path <csv> (dry run), then the same with --commit; the CSV has Property Street, Property City, First Name, Last Name for each record in the filter."
+    sources: [agents.workflows.trace_preset, agents.autopilot.refill, skip_trace_agent]
+    covers: [tracerfy]
   sold_cleanup:
     owner: analysis
     summary: Recently sold properties tagged and pulled out of marketing.

@@ -350,14 +350,21 @@ def refill_batch_of_thread(channel: str, thread: str) -> int | None:
     from .autopilot import ledger
     if not thread:
         return None
-    opening = slack_app.thread_messages(channel, thread, limit=1)
-    if not opening or opening[0].get("person"):
+    msgs = slack_app.thread_messages(channel, thread, limit=30)
+    if not msgs:
         return None
-    m = _REFILL_ASK_RX.search(opening[0].get("text") or "")
-    if not m:
-        return None
-    b = ledger.batch(int(m.group(1)))
-    return int(m.group(1)) if b and b.get("kind") == "refill" else None
+    # The opening post is Dylan's ask. Jeff 2026-12-29: a quote Dylan posts INSIDE a thread a person started
+    # (trace_preset) counts too, so the newest app post that names a still-staged refill batch is the one.
+    for m in reversed(msgs):
+        if m.get("person"):
+            continue
+        hit = _REFILL_ASK_RX.search(m.get("text") or "")
+        if not hit:
+            continue
+        b = ledger.batch(int(hit.group(1)))
+        if b and b.get("kind") == "refill" and b.get("status") == "staged":
+            return int(hit.group(1))
+    return None
 
 
 def slack_quick_approve(text: str, user: str, channel: str, thread: str) -> dict | None:

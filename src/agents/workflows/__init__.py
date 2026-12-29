@@ -45,7 +45,8 @@ REGISTRY: dict[str, str] = {
     # Atlas, Analysis (wave 4, 2026-11-13)
     "market_report": "market_report",  # Market Finder over the documented API, scored, the county workbook
     "idle_records": "idle_records",    # one list's idle records ranked, with the owners who hold several
-    "list_pull": "list_pull",          # ids pulled in by id: quoted first, the first record read back
+    "trace_preset": "trace_preset",    # every traceable record in one named filter: quoted, then traced and scored on a yes (Jeff 12-29)
+    "list_pull": "list_pull",         # ids pulled in by id: quoted first, the first record read back
     "visual_distress": "visual_distress",  # DataSift Visual Distress on a list or tag: quoted, by approval
     "land_desk": "land_desk",          # the Builder Land Desk rendered from a finished analysis on the box
     "buildable_lots": "buildable_lots",  # vacant lots screened for buildability, owners, offers, a pull list (2026-11-23)

@@ -15,6 +15,7 @@ Every agent on docs/agents.json (the public org chart), the team workflow that r
 | list_pull | live | Agency Test Pools (aipools) |
 | visual_distress | live | Visual Distress Scorer (visualdistress) |
 | idle_records | live | Obituary Opportunity Ranker (obitrank), Dream 100 Ranker (dream100), D4D Call List (d4dcalls) |
+| trace_preset | live | Tracerfy Skip Trace (tracerfy) |
 | sold_cleanup | own box, daily | SiftMap Sold Tagger (siftmap) |
 | account_setup | live | Schema Setup (schema), Preset Manager (presets), Sequence Builder (sequences), Account Blueprint Export (bpexport), Account Blueprint Apply (bpapply), Upload Wizard Driver (wizard) |
 | land_desk | live | Builder Land Desk (builderland) |

@@ -142,6 +142,7 @@ def run(check, tmp: Path) -> None:
     try:
         _math(check, refill)
         _stage(check, store, refill)
+        _trace_preset(check, store, refill)
     finally:
         (config.DATA_DIR, config.RUNS_DIR, config.MODE, config.DB_PATH, refill.DATA, refill.HISTORY,
          refill.SNAPSHOTS, refill.MAPPER, refill.POST) = saved
@@ -297,3 +298,53 @@ def _stage(check, store, refill) -> None:
         if bb["status"] == "staged":
             ledger.batch_set(bb["id"], "dropped", {})
     config.MODE = "dry"
+
+
+def _trace_preset(check, store, refill) -> None:
+    """Dylan traces every traceable record in one named filter: quoted first, staged, spends nothing (Jeff 12-29)."""
+    from .autopilot import ledger, policy
+    from .workflows import trace_preset
+    print("  trace one named filter")
+    pol = policy.parse(copy.deepcopy(PLAYBOOK), EMPLOYEES)
+    fake = FakeCRM()
+    zs = fake.in_preset["Z1- 00 Needs Skipped"]
+    fake.recs[zs[2]]["owner"]["last_name"] = "Example Holdings LLC"             # a company owner
+    fake.recs[zs[3]]["tags"] = [{"title": "Tracerfy Skipped"}]                   # already traced
+    before = len(ledger.batches(stage="dylan_refill"))
+
+    def ask(preset):
+        return {"id": 77, "subject": "", "payload": json.dumps({"inputs": {"preset": preset}})}
+
+    r = trace_preset.run(ask("z1- 00  needs skipped"), crm=fake, pol=pol, now=MON)
+    why = " ".join(h["why"] for h in r["held"])
+    check(r["ok"] and r["preset"] == "Z1- 00 Needs Skipped" and r["in_filter"] == len(zs),
+          "the filter is found by its title, case and spacing ignored")
+    check("sold 2025-06-01" in why and "on the MLS (Active)" in why and "already traced" in why
+          and "company or trust" in why, "sold, listed, already traced and company-owned records are left out and named")
+    check(r["count"] == len(zs) - 4 and not fake.traced, "everything else is staged, and nothing is traced")
+    check(not any("feeder" in h["why"] for h in r["held"]), "the refill's SiftMap feeder rule does not apply")
+    b = ledger.batch(r["batch"])
+    check(b["kind"] == "refill" and b["status"] == "staged" and len(b["items"]) == r["count"]
+          and len(ledger.batches(stage="dylan_refill")) == before + 1, "one refill-kind batch is staged for a release")
+    text = trace_preset.render({}, r)
+    check("release batch %d" % b["id"] in text and "reply *yes*" in text and "$%.2f" % r["usd"] in text
+          and "Nothing is spent yet" in text, "the quote names the cost and the words that release it")
+    check(refill._usd(r["count"], pol.stage("dylan_refill"), refill.load_history()) == r["usd"], "the quote uses the refill's own cost math")
+    f = trace_preset.run(ask("ZF- 00 Needs Skipped foreclosures"), crm=fake, pol=pol, now=MON)
+    check(not f["ok"] and "foreclosure" in f["say"].lower() and len(ledger.batches(stage="dylan_refill")) == before + 1,
+          "a foreclosure filter is refused and stages nothing")
+    n = trace_preset.run(ask("No Such Filter"), crm=fake, pol=pol, now=MON)
+    check(not n["ok"] and "can't find" in n["say"], "an unknown filter stages nothing")
+
+    # a yes inside a thread a person started finds Dylan's quote there
+    from . import slack_app, release as release_mod
+    saved = slack_app.thread_messages
+    slack_app.thread_messages = lambda ch, th, **k: [
+        {"who": "Jeff", "person": True, "text": "skip trace the P1 records"},
+        {"who": "Dylan", "person": False, "text": text}]
+    try:
+        check(release_mod.refill_batch_of_thread("C1", "5.5") == b["id"], "a quote inside a person's thread is found by a yes")
+        ledger.batch_set(b["id"], "released", {})
+        check(release_mod.refill_batch_of_thread("C1", "5.5") is None, "a batch already released is never found again")
+    finally:
+        slack_app.thread_messages = saved

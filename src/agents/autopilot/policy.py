@@ -62,6 +62,7 @@ SUMMARY_BY_KIND = {
     "capture": "Each caller's day written down from the call log: dials, answers, conversations and talk time, whichever dialer was used.",
     "leadcheck": "Every lead checked for an open task, an assignee and a confirmed number; what is missing goes to the lead manager.",
     "fullattempt": "The owners dialed today who still have a top-tier number nobody tried, listed while there is time to finish them.",
+    "markcheck": "A caller's Wrong, Dead, DNC or Correct mark checked against the calls: it must land on the number just called, not another one.",
 }
 SOURCES = ("smartskip", "tracerfy", "enformion")
 AFTER = ("mail_only", "deep_prospect", "none")

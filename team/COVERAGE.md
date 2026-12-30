@@ -103,6 +103,7 @@ Every agent on docs/agents.json (the public org chart), the team workflow that r
 | closer_handoff | autopilot stage | none: not on the org chart yet |
 | primary_phone | autopilot stage | none: not on the org chart yet |
 | attempt_log | autopilot stage | none: not on the org chart yet |
+| mark_check | autopilot stage | none: not on the org chart yet |
 | cold_email_replies | autopilot stage | none: not on the org chart yet |
 
 ## Micah (Operations)

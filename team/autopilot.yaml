@@ -2455,6 +2455,32 @@ stages:
     sync: true
     sync_calls: 40
 
+  # Jeff 2026-12-29: on 12/28 Frank marked one number DNC without calling it (he meant the number he had just
+  # called). Every phone mark a person sets is compared with the calls on that owner. A mark on a number nobody
+  # called, while the owner's other numbers were dialed, is said once in Slack and on the property board
+  # (Russell signs it). It changes no phone status; a person fixes it. LIVE 2026-12-29 (Jeff: "turn on", "yes now").
+  # Turning it on took BOTH `mode: "live"` here AND `mark_check` in AGENTS_SCHEDULE_ONLY on the Fly box.
+  # Also flags a lock-out mark (DNC/Wrong/Dead) on a number called EARLIER when another number was dialed after
+  # it (a second case, 12/28).
+  mark_check:
+    kind: markcheck
+    owner: sales
+    mode: "live"
+    schedule: "every 15 min 10:00-20:00 Mon-Sat"   # Frank calls 10 AM-8 PM Central
+    summary: A caller's Wrong, Dead, DNC or Correct mark checked against the calls on the record, so a mark never lands on a number nobody just called; a mismatch is posted once in Slack and on the property board.
+    window_min: 15                # a call this long before the mark belongs to it
+    grace_min: 2
+    first_hours: 6
+    max_findings: 20
+    max_reads: 60
+    redial_hours: 72              # a finding is watched this long for a redial of the number that should have been marked
+    read_calls: true              # Jeff said yes 2026-12-29: read smrtPhone's free transcript of ONLY the call tied to a finding, never scored
+    max_transcripts: 5
+    notify: ["U0CT7N4H2A1", "U0BDZ4DS1B4", "U0BDSPJ7FEF"]   # Frank, Diego (his two accounts)
+    notify_names: "Frank, Diego"
+    sync: true
+    sync_calls: 60
+
   call_screen:
     kind: callscreen
     owner: ops

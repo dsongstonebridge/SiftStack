@@ -78,6 +78,8 @@ EXTRA: dict[str, tuple[str, str, str, bool, bool]] = {
     "leadprep": ("leadprep", "run_leadprep", "paid", False, False),
     "closertext": ("handoff", "run_closertext", "outreach", False, False),
     "primaryphone": ("primaryphone", "run_primaryphone", "free", False, False),
+    # the phone-mark check: a caller's Wrong / DNC / Correct mark must land on the number just called (Jeff, 2026-12-29)
+    "markcheck": ("markcheck", "run_markcheck", "free", False, False),
     # account checks and the quarterly business audit (research 2026-11-15, C13.59)
     "accountchecks": ("accountchecks", "run_accountchecks", "free", False, False),
     "bizaudit": ("bizaudit", "run_bizaudit", "free", False, True),

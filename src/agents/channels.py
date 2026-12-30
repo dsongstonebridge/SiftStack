@@ -28,7 +28,7 @@ KIND_DEPARTMENT = {
     # sales: a lead, a caller, an appointment, a deal
     "leadclock": "sales", "callbacks": "sales", "appointments": "sales", "leadcheck": "sales",
     "leadtasks": "sales", "leadnotes": "sales", "leadprep": "sales", "encumbrance": "sales",
-    "closertext": "sales", "attemptlog": "sales", "primaryphone": "sales", "fullattempt": "sales",
+    "closertext": "sales", "attemptlog": "sales", "primaryphone": "sales", "markcheck": "sales", "fullattempt": "sales",
     "assign": "sales", "auction": "sales", "auctiontasks": "sales", "callscreen": "sales",
     "coachpick": "sales", "newhire": "sales", "audit": "sales", "limits": "sales", "exits": "sales",
     "drips": "sales", "secondchance": "sales", "reactivate": "sales", "dealsource": "sales",

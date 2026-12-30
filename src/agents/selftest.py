@@ -143,6 +143,7 @@ EXTRA_SECTIONS: list[tuple[str, str]] = [
     ("the agency's results and its scorecard", "selftest_agencyreturn"),
     ("call review: the attempt log and the evening call screen", "selftest_callreview"),
     ("who wrote a log row: our own key or a person", "selftest_logauthor"),
+    ("the phone-mark check: a mark must land on the number called", "selftest_markcheck"),
     ("contact rate by week", "selftest_contactrate"),
     ("kpi tracker: the page, the sheet and the slack message", "selftest_kpisinks"),
     ("kpi sheet: the DataSift tracker's layout, and the Inputs tab read back", "selftest_kpisheet"),

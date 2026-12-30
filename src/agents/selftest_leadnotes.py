@@ -286,6 +286,7 @@ def run(check, tmp: Path) -> None:
         _pure(check)
         _runs(check)
         _status_gate(check)
+        _smrt_only_and_min_calls(check)
         _smrtphone(check)
     finally:
         leadnotes.FETCH, leadnotes.TRANSCRIBE, leadnotes.ASK = hooks
@@ -383,6 +384,24 @@ def _smrtphone(check) -> None:
     check(ln.mark("call:s5", True).get("status") == "closed"
           and "A lead call was not noted: smrtPhone never made a transcript of the call" in out.problems,
           "a transcript smrtPhone never made after a day is given up on OUT LOUD, never quietly")
+
+
+# ---------------------------------------------------------------------- Jeff 2026-12-30
+def _smrt_only_and_min_calls(check) -> None:
+    """smrtphone_only: every caller (listed or not, uuid or none) reads smrtPhone's transcript, never OpenRouter.
+    summary_min_calls: no What we know note on a record with fewer call notes than that."""
+    from types import SimpleNamespace
+    from .autopilot import leadnotes as ln
+    print("  smrtphone_only and summary_min_calls")
+    ev = lambda who: {"data": {"caller_uuid": who}}  # noqa: E731
+    on = SimpleNamespace(st=dict(ln.DEFAULTS, smrtphone_callers=["u-diego"], smrtphone_only=True))
+    off = SimpleNamespace(st=dict(ln.DEFAULTS, smrtphone_callers=["u-diego"]))
+    check(all(ln._Run.uses_smrtphone(on, ev(w)) for w in ("u-diego", "u-new-hire", "")),
+          "smrtphone_only: a listed caller, a new caller and a call with no caller all use smrtPhone's transcript")
+    check(not ln._Run.uses_smrtphone(off, ev("u-new-hire")) and ln._Run.uses_smrtphone(off, ev("u-diego")),
+          "smrtphone_only off: only the listed callers, as before")
+    check(ln.DEFAULTS["summary_min_calls"] == 1 and ln.DEFAULTS["smrtphone_only"] is False,
+          "the defaults keep Ty's behaviour; Stonebridge's playbook turns the two on")
 
 
 # ---------------------------------------------------------------------- Stonebridge's status gate

@@ -155,6 +155,13 @@ DEFAULTS = {
     # transcript (free, see smrtcalls.py) instead of paying to transcribe the audio. Anyone not listed (a
     # cold caller) still goes through the Gemini transcriber. Empty: every call is transcribed, as Ty built it.
     "smrtphone_callers": [],
+    # Jeff 2026-12-30: true = EVERY call is noted from smrtPhone's own transcript, whoever made it (an unlisted
+    # or new caller, a call with no caller uuid). Never OpenRouter; a call smrtPhone cannot transcribe waits or
+    # closes loudly instead of being paid for. False: only smrtphone_callers, as before.
+    "smrtphone_only": False,
+    # Jeff 2026-12-30: a What we know note merges call notes, so with fewer than this many call notes on the
+    # record it would only repeat the one lead note already on the board. 1 = write one for any handoff, as before.
+    "summary_min_calls": 1,
     "sync": True,
     "sync_calls": 60,
 }
@@ -936,7 +943,9 @@ class _Run:
 
     def uses_smrtphone(self, e: dict) -> bool:
         """The caller is one whose calls are noted from smrtPhone's own transcript (by DataSift user uuid,
-        never by first name)."""
+        never by first name). With smrtphone_only on, every caller is."""
+        if self.st.get("smrtphone_only"):
+            return True
         who = str((e.get("data") or {}).get("caller_uuid") or "")
         return bool(who) and who in {str(x) for x in (self.st.get("smrtphone_callers") or [])}
 
@@ -1157,6 +1166,9 @@ class _Run:
             return "open"
         calls = [c for c in calls_on_file(u) if c.get("answers")]
         street = addr(rec)
+        need = int(st.get("summary_min_calls") or 1)
+        if need > 1 and len(calls) < need and (self.live or calls):
+            return self.skip(subject, "only %s on file: the lead note already says it all" % _plural(len(calls), "call note"))
         if not self.live:
             if not calls and not self.has_call(str(owner.get("uuid") or "")):
                 return self.skip(subject, "moved to %s with no call on file to take notes from" % _status_name(to))

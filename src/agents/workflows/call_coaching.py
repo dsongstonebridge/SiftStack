@@ -101,8 +101,9 @@ def settings() -> dict:
             "max_bytes": int(_f("AGENTS_COACH_MAX_MB", 40) * 1_000_000),
             "roles": _roles(os.environ.get("AGENTS_COACH_ROLES") or ""),
             # Stonebridge: smrtPhone's own transcripts (free) instead of paid audio transcription.
-            # Off unless the box sets AGENTS_COACH_SMRTPHONE=1 (Stonebridge's box does).
-            "smrtphone": (os.environ.get("AGENTS_COACH_SMRTPHONE") or "").strip().lower() in ("1", "on", "true", "yes")}
+            # Jeff 2026-12-30: ON unless the box sets AGENTS_COACH_SMRTPHONE to 0/off/false/no, so a box that
+            # forgot the setting can never fall back to paying OpenRouter.
+            "smrtphone": (os.environ.get("AGENTS_COACH_SMRTPHONE") or "1").strip().lower() not in ("0", "off", "false", "no")}
 
 
 def _now() -> datetime:

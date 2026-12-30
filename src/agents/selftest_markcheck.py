@@ -139,6 +139,15 @@ def _pure(check) -> None:
     fm5 = row("fm5", GOOD, at(1, 56, 47), "DNC")
     check(mc.judge(fm5, fa2, [fm5], w, g)["verdict"] == "ok", "a number dialed only AFTER the mark does not make it wrong")
 
+    # the 12/29 case: the mark on S came 30 sec after the call to D; later calls to X and Y are NOT "meant"
+    ga = [row("h1", MEANT, at(1, 41, 0)), row("h2", MEANT, at(1, 41, 20), duration=20),
+          row("h3", OTHER, at(1, 42, 0)), row("h4", GOOD, at(1, 43, 0))]
+    gm = row("gm1", STRAY, at(1, 41, 30), "NO_ANSWER")
+    r = mc.judge(gm, ga, [gm], w, g)
+    check(r["verdict"] == "mismatch" and r["meant"]["data"]["number"] == MEANT and
+          all(c["when"] <= gm["when"] for c in r["dialed"]),
+          "the number meant is one called BEFORE the mark, never one dialed a minute after it")
+
     print("  reading the call")
     dnc = "AGENT: Hi is this Sam?\nSELLER: Please do not call this number again.\nAGENT: Understood."
     check(mc.read_call(dnc, "DNC")["verdict"] == "supports" and "do not call" in mc.read_call(dnc, "DNC")["quote"].lower(),
@@ -230,6 +239,16 @@ def _stage(check) -> None:
     check(not any("still open" in x for x in again.alerts), "the reminder is said once")
     gone = go("live", now=at(0, 20, 7) + timedelta(hours=80))
     check(json.loads(store.kv_get("autopilot:markcheck:open:mark_check:live") or "[]") == [], "a finding is dropped after redial_hours")
+
+    # a No Answer mark on the wrong row locks nothing out: no redial alert, no "still open" reminder
+    store.kv_set("autopilot:markcheck:open:mark_check:live", json.dumps([
+        {"id": "m-na", "owner": OWNER, "street": "7 Test Rd", "when": at(0, 20, 7).isoformat(), "stray": STRAY, "to": "NO_ANSWER",
+         "meant": "8650000199", "reminded": False}]))
+    na1 = go("live", now=at(1, 31))
+    na2 = go("live", now=at(0, 20, 7) + timedelta(hours=21))
+    check(not any("dialed again" in x or "still open" in x for x in na1.alerts + na2.alerts),
+          "a wrong No Answer mark gets no redial alert and no still-open reminder: %s" % (na1.alerts + na2.alerts))
+    store.kv_set("autopilot:markcheck:open:mark_check:live", "[]")
 
     print("  the call check")
     from .autopilot import leadnotes

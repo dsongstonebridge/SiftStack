@@ -120,7 +120,9 @@ def judge(mark: dict, calls: list[dict], marks: list[dict], window: timedelta, g
         if mine is None or not [c for k, c in before.items() if k != n and c["when"] > mine["when"]]:
             return {"verdict": "ok"}
         kind = "earlier"
-        near = [c for c in near if c["when"] <= t]
+    # only calls made BEFORE the mark can be "the number meant" (the grace window above only lets a mark set
+    # while its own call is still up count as matched); a call a minute later is not what the caller meant
+    near = [c for c in near if c["when"] <= t]
     if not near:
         return {"verdict": "quiet"}
     last: dict[str, dict] = {}
@@ -387,7 +389,8 @@ def _fallout(ctx, st, open_list: list[dict]) -> None:
         owner, stray, meant = f["owner"], f["stray"], f.get("meant") or ""
         later_calls = activity.events(("owner.call.made",), resource=owner, since=at + timedelta(minutes=1), until=ctx.now)
         later_marks = activity.events(activity.PHONE_STATUS, resource=owner, since=at, until=ctx.now)
-        if meant and not f.get("redial_said"):
+        locks = str(f.get("to") or "").upper() in BAD     # a redial / locked-out number matters only for a lock-out mark
+        if meant and locks and not f.get("redial_said"):
             meant_bad = [m for m in later_marks if m["data"].get("number") == meant and str(m["data"].get("to") or "").upper() in BAD]
             redial = [c for c in later_calls if c["data"].get("number") == meant
                       and not [m for m in meant_bad if m["when"] < c["when"]]]
@@ -401,7 +404,7 @@ def _fallout(ctx, st, open_list: list[dict]) -> None:
         restored = stray_now and str(stray_now[-1]["data"].get("to") or "").upper() != str(f["to"]).upper()
         if restored:
             continue                                             # fixed: stop watching
-        if not f.get("reminded") and ctx.now - at >= timedelta(hours=20):
+        if locks and not f.get("reminded") and ctx.now - at >= timedelta(hours=20):
             ctx.out.alert("Phone mark check, still open: %s on %s is still marked %s and was never called. Good number likely locked out "
                           "until a person restores it." % (fmt_number(stray), f["street"], _status(f["to"])))
             f["reminded"] = True
